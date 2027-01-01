@@ -22,6 +22,7 @@ import {
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { collapseRepeatedBlindTenantPlaceholders } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
+import { stripTrailingKoreanParticle } from "@/lib/deal-card/memo-redaction-chips";
 import { projectImDisplaySnapshot } from "@/domain/building/mobile-im/im-snapshot-projector";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import type { EditorUnitTarget } from "@/components/workspace/preview-sync";
@@ -1648,11 +1649,17 @@ export function buildBasicImSlides(params: {
     if (!isBlindSlidePreview && !resolvedSlidePolicy.hideTenantNames) return rawSummary;
     let out = rawSummary;
     for (const row of rentRoll || []) {
-      const name = String(row.tenantName || "").trim();
-      if (!name || name.length < 2 || /^(?:공실|자가사용|미확인|-)$/.test(name)) continue;
+      const rawName = String(row.tenantName || "").trim();
+      if (!rawName || rawName.length < 2 || /^(?:공실|자가사용|미확인|-)$/.test(rawName)) continue;
+      const strippedArea = rawName.replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, "").trim();
+      const coreBrand = stripTrailingKoreanParticle(strippedArea);
       const useLabel = String(row.use || "").trim();
-      const repl = useLabel && useLabel !== "-" && useLabel !== name ? useLabel : "임차업종";
-      out = replaceTenantBrandInKoreanProse(out, name, repl);
+      const repl = useLabel && useLabel !== "-" && useLabel !== rawName && useLabel !== coreBrand ? useLabel : "임차업종";
+      for (const tok of [rawName, strippedArea, coreBrand]) {
+        if (tok.length >= 2 && !/^(?:공실|자가사용|미확인|-)$/.test(tok)) {
+          out = replaceTenantBrandInKoreanProse(out, tok, repl);
+        }
+      }
     }
     out = out.replace(/임차인\s+[가-힣A-Za-z0-9]{2,20}/g, "임차업종");
     return collapseRepeatedBlindTenantPlaceholders(out);

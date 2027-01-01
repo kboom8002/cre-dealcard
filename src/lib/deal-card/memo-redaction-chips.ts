@@ -54,14 +54,14 @@ export function stripTrailingKoreanParticle(raw: string): string {
       return stem;
     }
   }
-  const twoChar = token.replace(/(?:에서는|에서|이랑|하고)$/, "");
+  const twoChar = token.replace(/(?:에서부터|로부터|에서는|에게|한테|에서|이랑|하고)$/, "");
   if (twoChar !== token && twoChar.length >= 2) {
     return twoChar;
   }
   if (PROTECTED_TENANT_NOUN_SUFFIX_RE.test(token)) {
     return token;
   }
-  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|의)$/, "");
+  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|께|의)$/, "");
   if (oneChar !== token && oneChar.length >= 2) {
     return oneChar;
   }

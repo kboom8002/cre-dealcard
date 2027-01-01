@@ -18,6 +18,7 @@ import {
 } from '../export-leak-scanner';
 import { formatPyeong } from '@/lib/utils/area-conversion';
 import { LIVE_LAND_SOURCE_LABEL } from './binder/data-provenance';
+import { stripTrailingKoreanParticle } from '@/lib/deal-card/memo-redaction-chips';
 
 type UnknownRecord = Record<string, unknown>;
 type KvRow = [unknown, unknown];
@@ -355,14 +356,26 @@ export function applyImDisclosurePolicyToDeck(
   const tenantNames: TenantCandidate[] = Array.from(
     new Map(
       floorLeases
-        .map((l) => {
-          const name = String(l.tenant_name ?? l.tenantName ?? l.tenant ?? '').trim();
-          const use = String(l.use ?? l.tenant_type ?? l.sector ?? '').trim();
-          return name && !/^(?:공실|자가사용|-)$/.test(name)
-            ? ([name, { name, use }] as const)
-            : null;
-        })
-        .filter((e): e is readonly [string, TenantCandidate] => Boolean(e)),
+        .flatMap((l) => {
+          const rawName = String(l.tenant_name ?? l.tenantName ?? l.tenant ?? '').trim();
+          const rawUse = String(l.use ?? l.tenant_type ?? l.sector ?? '').trim();
+          if (!rawName || /^(?:공실|자가사용|-)$/.test(rawName)) return [];
+          const strippedArea = rawName
+            .replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, '')
+            .trim();
+          const coreBrand = stripTrailingKoreanParticle(strippedArea);
+          const safeUse =
+            rawUse && rawUse !== rawName && rawUse !== coreBrand && GENERIC_TENANT_OR_USE_TERMS.has(rawUse)
+              ? rawUse
+              : '임차업종';
+          const pairs: Array<readonly [string, TenantCandidate]> = [];
+          for (const variant of [rawName, strippedArea, coreBrand]) {
+            if (variant.length >= 2 && !GENERIC_TENANT_OR_USE_TERMS.has(variant)) {
+              pairs.push([variant, { name: variant, use: safeUse }] as const);
+            }
+          }
+          return pairs;
+        }),
     ).values(),
   ).sort((a, b) => b.name.length - a.name.length);
 
@@ -702,7 +715,28 @@ export function applyImDisclosurePolicyToDeck(
       });
     }
     if (Array.isArray(summary.keyPoints)) {
-      summary.keyPoints = summary.keyPoints.map((pt) => maskProse(String(pt ?? '')));
+      summary.keyPoints = summary.keyPoints.map((pt) => {
+        let masked = maskProse(String(pt ?? ''));
+        if (policy.hideTenantNames && /(?:복수\s*임차|임차업종)[\s\S]{0,20}업종이\s*임대차\s*명부에\s*기재돼\s*있습니다/.test(masked)) {
+          const sectorList = Array.from(
+            new Set(
+              tenantNames
+                .map((t) => t.use)
+                .filter((u) => u && u !== '임차업종' && GENERIC_TENANT_OR_USE_TERMS.has(u)),
+            ),
+          ).slice(0, 3);
+          const uniqueBrandCount = new Set(tenantNames.map((t) => stripTrailingKoreanParticle(t.name))).size;
+          const summaryPhrase =
+            sectorList.length > 0
+              ? `${sectorList.join('·')}${uniqueBrandCount > sectorList.length ? ` 등 ${uniqueBrandCount}개` : ''} 임차인이`
+              : '복수 임차인이';
+          masked = masked.replace(
+            /[^,.!?]{0,100}?(?:복수\s*임차|임차업종)[^,.!?]{0,40}?업종이\s*임대차\s*명부에\s*기재돼\s*있습니다/,
+            `${summaryPhrase} 임대차 명부에 기재돼 있습니다`,
+          );
+        }
+        return collapseRepeatedBlindTenantPlaceholders(masked);
+      });
     }
     if (Array.isArray(summary.callouts)) {
       summary.callouts = summary.callouts.map((c) => maskProse(String(c ?? '')));

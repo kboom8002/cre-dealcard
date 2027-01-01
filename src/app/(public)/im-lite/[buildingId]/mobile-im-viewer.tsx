@@ -82,10 +82,14 @@ import {
   maskImAddressInProse,
   maskImAddressToDong,
   maskImTenantDisplay,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
   scrubExactAreasInProse,
   stripLotNumberForPublicCopy,
 } from "@/domain/building/mobile-im/disclosure-policy";
+import { collapseRepeatedBlindTenantPlaceholders } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
+import { isGenericAssetOrRegionBuildingLabel } from "@/domain/building/mobile-im/export-leak-scanner";
+import { stripTrailingKoreanParticle } from "@/lib/deal-card/memo-redaction-chips";
 
 export { isInAppWebView, buildKakaoExternalOpenUrl };
 
@@ -2448,12 +2452,81 @@ export function MobileIMViewer({
                   (pt: string) =>
                     !/확인\s*필요|확인\s*중|공적장부|검증\s*필요|추후\s*(?:확인|안내)/.test(String(pt || "")),
                 )
-                .map((pt: string, idx: number) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-[#1D4ED8] font-bold">✓</span>
-                    <span>{maskImAddressInProse(pt, disclosurePolicy)}</span>
-                  </li>
-                ))}
+                .map((pt: string, idx: number) => {
+                  let outPt = String(pt || "");
+                  if (disclosurePolicy.hideTenantNames) {
+                    const leaseRows = Array.isArray((initialDoc as any)?.floor_leases)
+                      ? (initialDoc as any).floor_leases
+                      : Array.isArray((initialDoc as any)?.rentRoll)
+                        ? (initialDoc as any).rentRoll
+                        : Array.isArray((initialDoc as any)?.rent_roll)
+                          ? (initialDoc as any).rent_roll
+                          : Array.isArray(rentrollSec?.data?.rows)
+                            ? rentrollSec.data.rows
+                            : [];
+                    const genericSectors = new Set<string>();
+                    const tenantCandidates: Array<{ token: string; sector: string }> = [];
+                    for (const row of leaseRows) {
+                      if (!row || typeof row !== "object") continue;
+                      const rawName = String(
+                        (row as any).tenant_name ?? (row as any).tenantName ?? (row as any).tenant ?? "",
+                      ).trim();
+                      const rawUse = String(
+                        (row as any).use ?? (row as any).tenant_type ?? (row as any).sector ?? "",
+                      ).trim();
+                      const safeSector =
+                        rawUse &&
+                        rawUse.length >= 2 &&
+                        rawUse !== rawName &&
+                        /^(?:카페|커피|베이커리|치과|내과|외과|피부과|정형외과|의원|병원|약국|소매|편의점|음식점|식당|학원|사무실|오피스|법무|세무|회계|스튜디오|미용실|은행|창고|근린생활시설|근생|상가|매장)$/.test(
+                          rawUse,
+                        )
+                          ? rawUse
+                          : "";
+                      if (safeSector) genericSectors.add(safeSector);
+                      const strippedArea = rawName
+                        .replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, "")
+                        .trim();
+                      const coreBrand = stripTrailingKoreanParticle(strippedArea);
+                      for (const tok of [rawName, strippedArea, coreBrand]) {
+                        if (
+                          tok.length >= 2 &&
+                          !/^(?:공실|자가사용|자가|미확인|상호\s*비공개|임차업종|임대\s*중|전세|-)$/.test(tok)
+                        ) {
+                          tenantCandidates.push({ token: tok, sector: safeSector || "임차업종" });
+                        }
+                      }
+                    }
+                    if (/업종이\s*임대차\s*명부에\s*기재돼\s*있습니다/.test(outPt)) {
+                      const secList = Array.from(genericSectors).slice(0, 3);
+                      const totalTenants = new Set(tenantCandidates.map((t) => stripTrailingKoreanParticle(t.token))).size;
+                      const summaryHead =
+                        secList.length > 0
+                          ? `${secList.join("·")}${totalTenants > secList.length ? ` 등 ${totalTenants}개` : ""} 임차인이`
+                          : "복수 임차인이";
+                      outPt = outPt.replace(
+                        /[^,.!?]{1,120}?업종이\s*임대차\s*명부에\s*기재돼\s*있습니다/,
+                        `${summaryHead} 임대차 명부에 기재돼 있습니다`,
+                      );
+                    }
+                    const sortedTenants = tenantCandidates.sort((a, b) => b.token.length - a.token.length);
+                    for (const { token, sector } of sortedTenants) {
+                      outPt = replaceTenantBrandInKoreanProse(outPt, token, sector);
+                    }
+                    outPt = outPt.replace(/(?:임차인\s+)[가-힣A-Za-z0-9]{2,20}/g, "임차업종");
+                    outPt = collapseRepeatedBlindTenantPlaceholders(outPt);
+                  }
+                  if (disclosurePolicy.hideAddressDetail) {
+                    outPt = scrubExactAreasInProse(outPt);
+                  }
+                  outPt = maskImAddressInProse(outPt, disclosurePolicy);
+                  return (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-[#1D4ED8] font-bold">✓</span>
+                      <span>{outPt}</span>
+                    </li>
+                  );
+                })}
             </ul>
           </div>
         </section>
@@ -2494,6 +2567,8 @@ export function MobileIMViewer({
               ).trim();
               if (
                 !explicitProperName ||
+                isGenericAssetOrRegionBuildingLabel(explicitProperName) ||
+                /(?:제안서|투자설명서|매각\s*제안서|요약서|브리핑|\bIM)$/i.test(explicitProperName) ||
                 /^(?:빌딩|근린생활시설|업무시설|단독주택|다가구주택|신축부지|나대지|미상|미확인|건물명 비공개|-)$/.test(
                   explicitProperName,
                 )

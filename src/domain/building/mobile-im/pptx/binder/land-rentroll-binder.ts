@@ -316,9 +316,15 @@ export function bindBrokerExtrasLandAndRentRoll(
               const flLbl = String(fl.unit_label || fl.floor || '').replace(/^(\d+)F$/i, '$1층').trim() || '해당 층';
               const mos = Math.round(Number(fl.rent_free_months ?? fl.rentFreeMonths ?? 1));
               const rentMan = Number(fl.rent_manwon ?? fl.monthly_rent_manwon ?? fl.monthlyRentManwon ?? 0);
+              const noteStr = String(fl.note ?? fl.memo ?? '');
+              const endM = noteStr.match(/\(\s*(?:올해\s*)?(\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*·\s*[^)]*)?\)/);
+              const isOneTime = Boolean(endM) || /첫해|일회성|1회성/.test(noteStr);
+              const periodLabel = isOneTime
+                ? `${flLbl} ${mos}개월${endM?.[1] ? `(${endM[1].replace(/\s+/g, ' ').trim()})` : ''} 렌트프리`
+                : `${flLbl} 연 ${mos}개월 무상임대`;
               return rentMan > 0
-                ? `${flLbl} 연 ${mos}개월 무상임대 (연 ${(rentMan * mos).toLocaleString('ko-KR')}만 원 차감 반영)`
-                : `${flLbl} 연 ${mos}개월 무상임대 약정 반영`;
+                ? `${periodLabel} (${isOneTime ? '첫해 일회성 ' : '연 '}${(rentMan * mos).toLocaleString('ko-KR')}만 원 차감 반영)`
+                : `${periodLabel} 약정 반영`;
             })
             .join(' · ');
           leaseHighlights.push({

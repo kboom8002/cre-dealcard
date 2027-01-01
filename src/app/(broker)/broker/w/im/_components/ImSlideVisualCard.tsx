@@ -32,6 +32,8 @@ import {
   type ImPhotoEntry,
 } from "./im-workspace-types";
 import { pickCanonicalCoverPhoto } from "@/lib/im-lite/canonical-im-fields";
+import { collapseRepeatedBlindTenantPlaceholders } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
+import { stripTrailingKoreanParticle } from "@/lib/deal-card/memo-redaction-chips";
 
 const SLIDE_NO_TO_UNIT_ID: Record<string, string> = {
   "01": "im-unit-cover",
@@ -648,9 +650,13 @@ export function ImSlideVisualCard({
   const numericGfaSqm = Number(String(gfaSqm || "").replace(/,/g, ""));
   const formattedGfaLabel =
     Number.isFinite(numericGfaSqm) && numericGfaSqm > 0
-      ? `${numericGfaSqm.toLocaleString("ko-KR")}㎡ (약 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평)`
+      ? resolvedDisclosure.hideAddressDetail
+        ? formatCanonicalBlindAreaBand(numericGfaSqm)
+        : `${numericGfaSqm.toLocaleString("ko-KR")}㎡ (약 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평)`
       : gfaSqm
-        ? `${gfaSqm}㎡`
+        ? resolvedDisclosure.hideAddressDetail
+          ? "면적 비공개"
+          : `${gfaSqm}㎡`
         : "건축물대장 기준";
 
   const slideFrameEl = (
@@ -813,13 +819,21 @@ export function ImSlideVisualCard({
                   const names = Array.from(
                     new Set(
                       rentRoll
-                        .map((r) => String(r.tenantName || "").trim())
-                        .filter((n) => n.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호 비공개|임차업종|-)$/.test(n)),
+                        .flatMap((r) => {
+                          const raw = String(r.tenantName || "").trim();
+                          const stripped = raw
+                            .replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, "")
+                            .trim();
+                          const core = stripTrailingKoreanParticle(stripped);
+                          return [raw, stripped, core];
+                        })
+                        .filter((n) => n.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호\s*비공개|임차업종|임대\s*중|-)$/.test(n)),
                     ),
                   ).sort((a, b) => b.length - a.length);
                   for (const tName of names) {
                     out = replaceTenantBrandInKoreanProse(out, tName, "임차업종");
                   }
+                  out = collapseRepeatedBlindTenantPlaceholders(out);
                 }
                 return out;
               };
