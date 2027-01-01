@@ -25,7 +25,7 @@ import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import type { EditorUnitTarget } from "@/components/workspace/preview-sync";
 import type { ImFieldSourceMap, ImPublishedBaseline } from "../_lib/im-math-and-copy-helpers";
 
-export type { RentRollRowItem, RentRollMeta };
+export type { RentRollRowItem, RentRollMeta, ImDisclosurePolicy };
 
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
