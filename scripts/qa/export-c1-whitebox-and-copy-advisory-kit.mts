@@ -24,10 +24,17 @@ import {
 } from '@/lib/deal-card/memo-pairing';
 import {
   DEALCARD_FORBIDDEN_EGRESS_NEEDLES,
+  DEFAULT_DEALCARD_RUBRIC_5AXES,
   STERILE_DEALCARD_SEEDS_12,
+  evaluateDealCardWithRubric,
   formatVerifiedPublicFactsContext,
   verifyDealCardCouncilSterility,
 } from '@/lib/qa/dealcard-ref-council';
+
+(process.env as Record<string, string | undefined>).NODE_ENV ??= 'test';
+process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://offline-c1-advisory.supabase.co';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'offline-c1-advisory-anon-key';
+process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'offline-c1-advisory-service-role-key';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, '.data', 'c1-whitebox-advisory');
@@ -79,7 +86,7 @@ function readSterileCodeSlice(relPath: string, startLine = 1, maxLines = 220): s
   const endLine = startLine - 1 + slice.length;
   const note =
     lines.length > endLine
-      ? `\n// ... [truncated: showing lines ${startLine}-${endLine} of ${lines.length} total lines]`
+      ? `\n// ... [truncated: showing lines ${startLine} to ${endLine} of ${lines.length} total lines]`
       : `\n// [total lines: ${lines.length}]`;
   return sterilizeTextForExternalEgress(slice.join('\n') + note);
 }
@@ -257,24 +264,53 @@ ${locInventory.join('\n')}
 }
 
 async function main() {
+  const {
+    DEFAULT_IM_COPY_RUBRIC_5AXES,
+    STERILE_IM_SEEDS_15,
+    buildSeedDeterministicBaseline,
+    verifyImCopyCouncilSterility,
+  } = await import('@/lib/qa/im-copy-ref-council');
+
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.mkdirSync(PROMPTS_DIR, { recursive: true });
   fs.mkdirSync(RESPONSES_DIR, { recursive: true });
 
-  const seedsWithBaseline = STERILE_DEALCARD_SEEDS_12.map((seed) => {
-    const parsedCard = parseMemoIntoCard4(seed.memo, seed.postureHint);
-    const structuredFacts = extractMemoStructuredFacts(seed.memo, parsedCard.area);
+  const dealcardSeedsWithBaseline = STERILE_DEALCARD_SEEDS_12.map((seed) => {
+    const parsedCard = parseMemoIntoCard4(seed.sterileBrokerMemo, seed.posture);
+    const structuredFacts = extractMemoStructuredFacts(seed.sterileBrokerMemo, parsedCard.area);
     const publicFactsContext = formatVerifiedPublicFactsContext(seed.verifiedPublicFacts);
+    const factContext = [
+      seed.regionBlind,
+      seed.useLabel,
+      seed.areaBand,
+      seed.priceBand,
+      seed.sterileBrokerMemo,
+      publicFactsContext,
+    ].join(' ');
+    const rubricScorecard = evaluateDealCardWithRubric({
+      headline: parsedCard.headline || '',
+      points: parsedCard.points,
+      posture: seed.posture,
+      region: seed.regionBlind,
+      use: seed.useLabel,
+      factContext,
+    });
+
     return {
-      id: seed.id,
+      seedId: seed.seedId,
       priceTier: seed.priceTier,
-      regionGroup: seed.regionGroup,
-      postureHint: seed.postureHint,
-      memo: sterilizeTextForExternalEgress(seed.memo),
-      verifiedPublicFacts: seed.verifiedPublicFacts,
+      posture: seed.posture,
+      regionBlind: sterilizeTextForExternalEgress(seed.regionBlind),
+      useLabel: sterilizeTextForExternalEgress(seed.useLabel),
+      areaBand: sterilizeTextForExternalEgress(seed.areaBand),
+      priceBand: sterilizeTextForExternalEgress(seed.priceBand),
+      edgeTags: seed.edgeTags,
+      knownFailureTraps: seed.knownFailureTraps.map((t) => sterilizeTextForExternalEgress(t)),
+      sterileBrokerMemo: sterilizeTextForExternalEgress(seed.sterileBrokerMemo),
+      verifiedPublicFacts: seed.verifiedPublicFacts ?? null,
       verifiedPublicFactsPromptBlock: sterilizeTextForExternalEgress(publicFactsContext),
-      challengeTags: seed.challengeTags,
       currentT1DeterministicBaseline: {
+        parsedPosture: parsedCard.posture,
         headline: sterilizeTextForExternalEgress(parsedCard.headline),
         region: sterilizeTextForExternalEgress(parsedCard.region),
         use: sterilizeTextForExternalEgress(parsedCard.use),
@@ -284,12 +320,98 @@ async function main() {
         structuredFactsSnapshot: JSON.parse(
           sterilizeTextForExternalEgress(JSON.stringify(structuredFacts)),
         ),
+        rubricScorecard,
       },
     };
   });
 
+  // 헌법 v1.2: 모든 IM 시드를 단일 상세 공개 모드('detailed_a2')로 정규화하여 SSOT FactSheet 및 현행 베이스라인 산출
+  const imSeedsWithBaseline = STERILE_IM_SEEDS_15.map((rawSeed) => {
+    const seed = { ...rawSeed, disclosureMode: 'detailed_a2' as const };
+    const baseline = buildSeedDeterministicBaseline(seed);
+    return {
+      seedId: seed.seedId,
+      pairedDealCardSeedId: seed.pairedDealCardSeedId ?? null,
+      priceTier: seed.priceTier,
+      posture: seed.posture,
+      disclosureMode: 'detailed_single_v12' as const,
+      regionLabel: sterilizeTextForExternalEgress(seed.regionLabel),
+      assetLabel: sterilizeTextForExternalEgress(seed.assetLabel),
+      priceBand: sterilizeTextForExternalEgress(seed.priceBand),
+      edgeTags: seed.edgeTags,
+      knownFailureTraps: seed.knownFailureTraps.map((t) => sterilizeTextForExternalEgress(t)),
+      pairedDealCardTeaser: {
+        headline: sterilizeTextForExternalEgress(seed.pairedDealCardTeaser.headline),
+        top3Points: seed.pairedDealCardTeaser.top3Points.map((p) =>
+          sterilizeTextForExternalEgress(p),
+        ),
+      },
+      factInput: JSON.parse(sterilizeTextForExternalEgress(JSON.stringify(seed.factInput))),
+      supplementalContext: JSON.parse(
+        sterilizeTextForExternalEgress(JSON.stringify(seed.supplementalContext)),
+      ),
+      precomputedFactSheet: JSON.parse(
+        sterilizeTextForExternalEgress(
+          JSON.stringify({
+            canonicalPosture: baseline.factSheet.canonicalPosture,
+            goldenPriceBand: baseline.factSheet.goldenPriceBand,
+            askingPriceEokText: baseline.factSheet.askingPriceEokText,
+            netInvestmentEokText: baseline.factSheet.netInvestmentEokText,
+            landAreaSqm: baseline.factSheet.landAreaSqm,
+            landAreaPyeong: baseline.factSheet.landAreaPyeong,
+            gfaSqm: baseline.factSheet.gfaSqm,
+            gfaPyeong: baseline.factSheet.gfaPyeong,
+            grossYieldPct: baseline.factSheet.grossYieldPct,
+            netYieldPct: baseline.factSheet.netYieldPct,
+            rentFreeAdjustedYieldPct: baseline.factSheet.rentFreeAdjustedYieldPct,
+            landPricePerPyeongManwon: baseline.factSheet.landPricePerPyeongManwon,
+            gfaPricePerPyeongManwon: baseline.factSheet.gfaPricePerPyeongManwon,
+            officialLandCoveragePct: baseline.factSheet.officialLandCoveragePct,
+            factSheetPromptBlock: baseline.factSheet.factSheetPromptBlock,
+          }),
+        ),
+      ),
+      currentT2DeterministicBaseline: JSON.parse(
+        sterilizeTextForExternalEgress(
+          JSON.stringify({
+            investmentPoints3: baseline.baselinePoints,
+            slideNarratives: baseline.baselineNarratives,
+            rubricScorecard: baseline.scorecard,
+          }),
+        ),
+      ),
+    };
+  });
+
+  // Fail-Closed 비어 있음(Empty Payload) 무결성 검증 — 1건이라도 빈 문자열이면 즉시 에러로 중단!
+  for (const s of dealcardSeedsWithBaseline) {
+    if (!s.seedId || s.sterileBrokerMemo.trim().length < 25) {
+      throw new Error(`EMPTY_SEED_MEMO_GUARD: ${s.seedId || 'unknown'} sterileBrokerMemo is empty/short`);
+    }
+    if (s.currentT1DeterministicBaseline.headline.trim().length < 4) {
+      throw new Error(`EMPTY_T1_HEADLINE_GUARD: ${s.seedId} headline is empty`);
+    }
+    if (
+      s.currentT1DeterministicBaseline.points.length !== 3 ||
+      s.currentT1DeterministicBaseline.points.some((p) => p.trim().length < 4)
+    ) {
+      throw new Error(`EMPTY_T1_POINTS_GUARD: ${s.seedId} has empty baseline point(s)`);
+    }
+  }
+  for (const s of imSeedsWithBaseline) {
+    if (!s.seedId || String(s.precomputedFactSheet?.factSheetPromptBlock || '').trim().length < 40) {
+      throw new Error(`EMPTY_IM_FACTSHEET_GUARD: ${s.seedId || 'unknown'} factSheetPromptBlock is empty`);
+    }
+    if (
+      !Array.isArray(s.currentT2DeterministicBaseline?.investmentPoints3) ||
+      s.currentT2DeterministicBaseline.investmentPoints3.length !== 3
+    ) {
+      throw new Error(`EMPTY_IM_POINTS_GUARD: ${s.seedId} investmentPoints3 is incomplete`);
+    }
+  }
+
   const baselineJsonObj = {
-    kitVersion: 'cre-c1-whitebox-and-copy-advisory/1.0',
+    kitVersion: 'cre-c1-whitebox-and-copy-advisory/1.1',
     constitutionVersion: 'v1.2-single-full-disclosure-im',
     generatedAt: new Date().toISOString(),
     targetMarket: '대한민국 50억~500억 중소형 상업·업무용 빌딩 (임대수익형 · 사옥형 · 신축/개발형)',
@@ -299,7 +421,10 @@ async function main() {
       T2_IM:
         '승인 고객 전용 상세 투자설명서(/im-lite?token= · /s/[code] · Studio · PPTX · Vector PDF) — 100% 지번 전체·상세 공개 단일 모드(동까지만 비공개 모드 전면 폐지; 지번·건물명·지적도·정밀 면적·평당가·수익률·층별 임차 상호 전면 공개, 단 소유주 직통 연락처 및 중개인 내부 비공개 메모만 상시 차단)',
     },
-    sterileSeeds12: seedsWithBaseline,
+    dealcardRubric5Axes100: DEFAULT_DEALCARD_RUBRIC_5AXES,
+    imCopyRubric5Axes100: DEFAULT_IM_COPY_RUBRIC_5AXES,
+    dealcardSterileSeeds12: dealcardSeedsWithBaseline,
+    imSterileSeeds15: imSeedsWithBaseline,
   };
 
   const baselineJsonStr = JSON.stringify(baselineJsonObj, null, 2);
@@ -339,7 +464,7 @@ async function main() {
    - **AI 냄새/번역투 금기어 vs 현업 대체어 사전 (최소 25쌍)**: 중개인이 즉시 고쳐 쓰게 만드는 추상 상투어(\`임차 구성\`, \`단계적 활용 가능성\`, \`합리적 매입 단가\`, \`입지·상권 여건\` 등)와 실제 중개 실무 표현 대조표.
    - **T1(블라인드 티저) → T2(지번 전체·상세 공개 IM) 격상 규칙**: 딜카드의 구간/업종 표현을 상세 IM에서 지번·건물명·정밀 ㎡/평·층별 임차 상호·3종 수익률(총수익률·실투자 수익률·렌트프리 반영 시)로 격상할 때의 문체·밀도 원칙 및 4대 슬라이드(Summary · Overview/Land · RentRoll · Yield) 간 비동어반복 역할 분담표.
 2. **골든 레퍼런스 & 대조쌍 데이터셋 (구조화 JSON 블록 포함)**:
-   - 첨부 \`02-c1-seeds-and-copy-baseline.json\`의 **시드 12건 전수**에 대해 현행 베이스라인의 문제점을 짚고, **① 모범 T1 블라인드 딜카드(제목 + 포인트 3줄) + ② 모범 T2 상세 공개 IM(표지 부제 + 핵심 투자 포인트 3선 제목/본문 + 4대 슬라이드 1줄 해설) + ③ 나쁜 AI 카피 반례(Anti-Pattern)**를 작성하십시오.
+   - 첨부 \`02-c1-seeds-and-copy-baseline.json\`의 **T1 딜카드 시드 12건(\`dealcardSterileSeeds12\`: \`SEED-01\`~\`SEED-12\`) 및 T2 상세 IM 시드 15건(\`imSterileSeeds15\`: \`IM-SEED-01\`~\`IM-SEED-15\`) 전수**에 대해 현행 베이스라인의 문제점을 짚고, **① 모범 T1 블라인드 딜카드(제목 + 포인트 3줄) + ② 모범 T2 상세 공개 IM(표지 부제 + 핵심 투자 포인트 3선 제목/본문 + 4대 슬라이드 해설) + ③ 나쁜 AI 카피 반례(Anti-Pattern)**를 작성하십시오.
    - 추가로 웹 검색으로 확인한 국내 공개 빌딩 매물/리포트 사례 **8~10건**(식별정보는 가명·비식별화하되 재무·임대·입지 구조는 현실 그대로 유지)을 동일한 T1+T2 골든 쌍으로 추가 작성하십시오.
 `;
 
@@ -376,7 +501,7 @@ async function main() {
    - **면적·단가·공적장부 표기**: 다필지(\`외 N필지\`) 대지면적 합계와 필지별 내역, 공부 확인 완료 vs 미조회/충돌 상태 표기, 건폐율/용적률(대장 현황 vs 용도지역 법정 상한) 구분 표준.
    - **무수정 발송률(\`Send-As-Is ≥ 80%\`) 저해 요인 TOP 10 체크리스트**: 현업 중개인이 AI 생성 딜카드/IM에서 손으로 다시 고치게 만드는 결함 패턴 10가지와 기계적 사전 교정 규칙.
 2. **시드 12건 + 공개 시장 구조 8~10건 정밀 검산 & 모범 카피 JSON**:
-   - 첨부 \`02-c1-seeds-and-copy-baseline.json\`의 시드 12건 각각에 대해 **정확한 검산 수치(보증금 합계·월세 합계·연 임대수입·실투자금·총수익률·실투자 수익률·렌트프리 반영 수익률·면적 구간)**와 **모범 T1 딜카드 + 모범 T2 상세 IM 카피**를 JSON 블록으로 반환하십시오.
+   - 첨부 \`02-c1-seeds-and-copy-baseline.json\`의 **T1 딜카드 시드 12건(\`dealcardSterileSeeds12\`) 및 T2 상세 IM 시드 15건(\`imSterileSeeds15\`)** 각각에 대해 **정확한 검산 수치(보증금 합계·월세 합계·연 임대수입·실투자금·총수익률·실투자 수익률·렌트프리 반영 수익률·면적 구간)**와 **모범 T1 딜카드 + 모범 T2 상세 IM 카피**를 JSON 블록으로 반환하십시오.
    - 웹 검색 기반 현실 매물 아키타입 8~10건(가명·비식별화 필수)을 추가 수집하여 동일한 검산값 + 모범 T1/T2 카피 세트로 제공하십시오.
 `;
 
@@ -436,15 +561,19 @@ async function main() {
     },
   ];
 
-  const sterility = verifyDealCardCouncilSterility(
+  const sterilityDc = verifyDealCardCouncilSterility(
     filesToAuditAndWrite.map((f) => ({ where: f.where, text: f.content })),
   );
-  if (!sterility.passed) {
-    const preview = sterility.hits
+  const sterilityIm = verifyImCopyCouncilSterility(
+    filesToAuditAndWrite.map((f) => ({ where: f.where, text: f.content })),
+  );
+  const combinedHits = [...sterilityDc.hits, ...sterilityIm.hits];
+  if (!sterilityDc.passed || !sterilityIm.passed) {
+    const preview = combinedHits
       .slice(0, 10)
       .map((h) => `[${h.where}] ${h.kind}: "${h.sample}"`)
       .join('\n');
-    throw new Error(`CC-05 EGRESS STERILITY AUDIT FAILED (${sterility.hits.length} hits):\n${preview}`);
+    throw new Error(`CC-05 EGRESS STERILITY AUDIT FAILED (${combinedHits.length} hits):\n${preview}`);
   }
 
   for (const f of filesToAuditAndWrite) {
