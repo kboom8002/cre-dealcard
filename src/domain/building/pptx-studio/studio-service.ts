@@ -22,6 +22,7 @@ import {
   formatBlindOfficialLandPriceBand,
   formatCanonicalBlindAreaBand,
   formatImPublicTitle,
+  maskBlindHighlightSpecProse,
   maskImAddressToDong,
   replaceTenantBrandInKoreanProse,
   scrubExactAreasInProse,
@@ -333,7 +334,7 @@ export function buildBasicImSlideDefaults(
       out = collapseRepeatedBlindTenantPlaceholders(out);
     }
     if (dp.hideAddressDetail) {
-      out = scrubExactAreasInProse(out);
+      out = maskBlindHighlightSpecProse(scrubExactAreasInProse(out));
     }
     return out;
   };
@@ -521,7 +522,12 @@ export function buildBasicImSlideDefaults(
       mainUse: br.mainPurpose || br.mainPurpsCdNm || ssot.main_use || ssot.asset_type || '근린생활시설',
       structureType: br.structure || br.strctCdNm || ssot.structure_type || '',
       askingPrice: askEokStr,
-      landUnitPrice: unitPriceManwon > 0 ? `약 ${unitPriceManwon.toLocaleString()}만 원/평` : '',
+      landUnitPrice:
+        unitPriceManwon > 0
+          ? dp.hideAddressDetail
+            ? imSnapshot.unitPrice.landDisplay
+            : `약 ${unitPriceManwon.toLocaleString()}만 원/평`
+          : '',
       rightCallout: invPoints.length > 0
         ? invPoints.map((p: string) => `• ${formatImPublicTitle(p, dp)}`).join('\n')
         : (ssot.rights_analysis || '• 역세권 가시성 및 임차 수요 구간'),
@@ -579,13 +585,23 @@ export function buildBasicImSlideDefaults(
       capRateBase,
       ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield } : {}),
       capRateStabilized,
-      pricePerPyeong: unitPriceManwon > 0 ? `${unitPriceManwon.toLocaleString()}만 원/평` : '',
+      pricePerPyeong:
+        unitPriceManwon > 0
+          ? dp.hideAddressDetail
+            ? imSnapshot.unitPrice.landDisplay
+            : `${unitPriceManwon.toLocaleString()}만 원/평`
+          : '',
       stabilizedAssumption: fin.stabilizedCaption || '',
       yieldNotes: '연 수익률 (보증금 제외) = 연 임대료 ÷ (매매 희망가 − 총 보증금)',
     },
     comps: {
       compsTitle: '인근 유사 매매·임대 실거래 비교 사례',
-      targetLandPricePerPy: unitPriceManwon > 0 ? `${unitPriceManwon.toLocaleString()}만 원/평` : '',
+      targetLandPricePerPy:
+        unitPriceManwon > 0
+          ? dp.hideAddressDetail
+            ? imSnapshot.unitPrice.landDisplay
+            : `${unitPriceManwon.toLocaleString()}만 원/평`
+          : '',
       compsNotes: brokerExtras.comps_note || '인근 동일 용도지역 내 최근 거래 사례 및 시장 호가 비교 (중개인 조사 및 국토교통부 실거래가 기준)',
       compsRows: Array.isArray(rawComps) ? rawComps : [],
     },

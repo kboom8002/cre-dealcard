@@ -364,6 +364,8 @@ export function SlidePreview({
       ov.coverPhotoCaption ||
         (firstPhotoObj && typeof firstPhotoObj === 'object' ? firstPhotoObj.caption || firstPhotoObj.label : undefined)
     );
+    const rawLandAreaOv = String(ov.landArea || '').trim();
+    const rawGrossAreaOv = String(ov.grossArea || '').trim();
     const landAreaSqm = Number(ssot.land_area_sqm || ssot.landAreaSqm || enrichment?.landInfo?.landAreaSqm || 0);
     const grossAreaSqm = Number(ssot.gross_area_sqm || ssot.grossAreaSqm || enrichment?.buildingRegister?.totArea || 0);
     const formatAreaSummary = (sqm: number): string => {
@@ -371,8 +373,12 @@ export function SlidePreview({
       const py = sqmToPyeong(sqm);
       return `${sqm.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}㎡${py > 0 ? ` (${py.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}평)` : ''}`;
     };
-    const landAreaText = formatAreaSummary(landAreaSqm);
-    const grossAreaText = formatAreaSummary(grossAreaSqm);
+    const landAreaText = isBlindPreview
+      ? rawLandAreaOv || (landAreaSqm > 0 ? formatCanonicalBlindAreaBand(landAreaSqm) : '')
+      : rawLandAreaOv || formatAreaSummary(landAreaSqm);
+    const grossAreaText = isBlindPreview
+      ? rawGrossAreaOv || (grossAreaSqm > 0 ? formatCanonicalBlindAreaBand(grossAreaSqm) : '')
+      : rawGrossAreaOv || formatAreaSummary(grossAreaSqm);
     const effectiveCoverStyle =
       slide.layoutType === 'A01_SPLIT'
         ? 'split'
@@ -398,6 +404,7 @@ export function SlidePreview({
         >
           {editorialEdition === 'deal_sheet_compact' && (
             <div
+              data-theme-lock="dark"
               className="absolute top-0 left-0 right-0 z-20 px-[44px] py-[16px] flex items-center justify-between text-white"
               style={{ backgroundColor: `#${tokens.ink}`, borderBottom: `4px solid #${tokens.accent}` }}
             >
@@ -907,7 +914,7 @@ export function SlidePreview({
 
     if (editorialEdition === 'sovereign_dark_prestige') {
       return (
-        <div className="flex-1 flex flex-col justify-between gap-2 min-h-0">
+        <div className="flex-1 flex flex-col justify-between gap-2 min-h-0" data-theme-lock="dark">
           <div className="grid grid-cols-12 gap-2">
             <div className="col-span-5 p-3 rounded-xl border flex flex-col justify-between" style={{ backgroundColor: '#16213A', borderColor: `#${tokens.accent}` }}>
               <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: `#${tokens.accent}` }}>{kpis[0].label}</span>
@@ -1583,13 +1590,15 @@ export function SlidePreview({
             </div>
           </div>
 
-          <div
-            className="p-2.5 rounded-xl border text-sm"
-            style={{ backgroundColor: `#${tokens.accentT}`, borderColor: `#${tokens.accent}` }}
-          >
-            <span className="font-extrabold mr-1.5" style={{ color: `#${tokens.ink}` }}>📋 공법 검토 의견:</span>
-            <InlineEditableText fieldKey="landCallout" value={String(ov.landCallout || '')} onCommit={handleFieldCommit} />
-          </div>
+          {String(ov.landCallout || '').trim() ? (
+            <div
+              className="p-2.5 rounded-xl border text-sm"
+              style={{ backgroundColor: `#${tokens.accentT}`, borderColor: `#${tokens.accent}` }}
+            >
+              <span className="font-extrabold mr-1.5" style={{ color: `#${tokens.ink}` }}>📋 공법 검토 의견:</span>
+              <InlineEditableText fieldKey="landCallout" value={String(ov.landCallout || '')} onCommit={handleFieldCommit} />
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -1798,6 +1807,7 @@ export function SlidePreview({
             style={{ borderColor: `#${tokens.line}` }}
           >
             <div
+              data-theme-lock="dark"
               className="grid grid-cols-12 px-3 py-1.5 text-sm font-extrabold text-white items-center"
               style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >

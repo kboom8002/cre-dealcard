@@ -759,10 +759,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const explicitProperBuildingName = String(
+    body.properBuildingName || body.proper_building_name || body.internalBuildingName || '',
+  ).trim();
   const facts = extractPureBuildingFacts({
     id: buildingId,
     title: resolvedTitle,
-    building_name: resolvedTitle,
+    building_name: explicitProperBuildingName || resolvedTitle,
     address: cleanAddress,
     road_address: resolvedRoadAddress,
     pnu: resolvedPnu,

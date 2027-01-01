@@ -19,6 +19,7 @@ import {
 } from "@/domain/building/mobile-im/broker-extras";
 import {
   formatCanonicalBlindAreaBand,
+  maskBlindHighlightSpecProse,
   maskImTenantDisplay,
   replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
@@ -827,13 +828,16 @@ export function ImSlideVisualCard({
                           const core = stripTrailingKoreanParticle(stripped);
                           return [raw, stripped, core];
                         })
-                        .filter((n) => n.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호\s*비공개|임차업종|임대\s*중|-)$/.test(n)),
+                        .filter((n) => n.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호\s*비공개|임차업종|임대\s*중|전세|월세|보증금|무상임대|무상|임대|-)$/.test(n)),
                     ),
                   ).sort((a, b) => b.length - a.length);
                   for (const tName of names) {
                     out = replaceTenantBrandInKoreanProse(out, tName, "임차업종");
                   }
                   out = collapseRepeatedBlindTenantPlaceholders(out);
+                }
+                if (resolvedDisclosure.hideAddressDetail) {
+                  out = maskBlindHighlightSpecProse(out);
                 }
                 return out;
               };

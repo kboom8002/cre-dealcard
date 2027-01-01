@@ -889,7 +889,24 @@ export function ImPreviewPane({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {rentRoll.slice(0, 6).map((r, i) => {
+                    {[...rentRoll]
+                      .sort((a, b) => {
+                        const rank = (raw: unknown): number => {
+                          const s = String(raw ?? "").trim().toUpperCase();
+                          if (!s || /합계|총계|소계/.test(s)) return -9999;
+                          const bm = s.match(/^(?:B|지하\s*)(\d+)/);
+                          if (bm) return -Number(bm[1]);
+                          const neg = s.match(/^-(\d+)$/);
+                          if (neg) return -Number(neg[1]);
+                          if (/^(?:RF|옥상|루프탑)/.test(s)) return 900;
+                          const ab = s.match(/^(\d+)\s*(?:F|층)?/);
+                          if (ab) return Number(ab[1]);
+                          return -500;
+                        };
+                        return rank(b.floor) - rank(a.floor);
+                      })
+                      .slice(0, 15)
+                      .map((r, i) => {
                       const rowSt = resolveEffectiveRentRollStatus(r);
                       return (
                         <tr key={i}>
@@ -1200,7 +1217,7 @@ export function ImPreviewPane({
                   ? `첨부 사진 ${photoEntries.length}장${hasVisibleCadastralImage ? " · 지적도 포함" : ""}`
                   : resolvedDisclosure.hideAddressDetail
                     ? "등록 사진 없음 · 동 중심 위치도 표시"
-                    : "외관 사진 및 지적도 자동 배치"}
+                    : "등록 사진 없음 · 현장 실사 안내로 대체"}
               </p>
               {photoEntries.length > 0 && (
                 <div className="space-y-1.5 pt-1">

@@ -16,6 +16,7 @@ import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
 import {
   formatImPublicTitle,
+  maskBlindHighlightSpecProse,
   maskImAddressToDong,
   replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
@@ -1650,19 +1651,23 @@ export function buildBasicImSlides(params: {
     let out = rawSummary;
     for (const row of rentRoll || []) {
       const rawName = String(row.tenantName || "").trim();
-      if (!rawName || rawName.length < 2 || /^(?:공실|자가사용|미확인|-)$/.test(rawName)) continue;
+      if (!rawName || rawName.length < 2 || /^(?:공실|자가사용|미확인|전세|월세|보증금|무상|임대|임대중|-)$/.test(rawName)) continue;
       const strippedArea = rawName.replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, "").trim();
       const coreBrand = stripTrailingKoreanParticle(strippedArea);
       const useLabel = String(row.use || "").trim();
       const repl = useLabel && useLabel !== "-" && useLabel !== rawName && useLabel !== coreBrand ? useLabel : "임차업종";
       for (const tok of [rawName, strippedArea, coreBrand]) {
-        if (tok.length >= 2 && !/^(?:공실|자가사용|미확인|-)$/.test(tok)) {
+        if (tok.length >= 2 && !/^(?:공실|자가사용|미확인|전세|월세|보증금|무상|임대|임대중|-)$/.test(tok)) {
           out = replaceTenantBrandInKoreanProse(out, tok, repl);
         }
       }
     }
     out = out.replace(/임차인\s+[가-힣A-Za-z0-9]{2,20}/g, "임차업종");
-    return collapseRepeatedBlindTenantPlaceholders(out);
+    out = collapseRepeatedBlindTenantPlaceholders(out);
+    if (isBlindSlidePreview) {
+      out = maskBlindHighlightSpecProse(out);
+    }
+    return out;
   };
 
   const rawBodySlides: Array<Omit<BasicImSlideSummary, "no">> = [

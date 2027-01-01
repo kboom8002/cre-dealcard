@@ -43,6 +43,7 @@ export function serializeRentRollRowsForRequest(rows: RentRollRowItem[]) {
     ...(r.areaSqmIsProxy ? { area_sqm_is_proxy: r.areaSqmIsProxy } : {}),
     ...(r.legalBasis ? { legal_basis: r.legalBasis } : {}),
     ...(r.firstContractDate ? { first_contract_date: r.firstContractDate } : {}),
+    ...(r.rentFreeMonths !== undefined ? { rent_free_months: r.rentFreeMonths } : {}),
   }));
 }
 
@@ -145,6 +146,16 @@ export function buildImQuickGenerateRequestPayload(
     parcels: parcels ?? originItem?.parcels,
     closingLine,
     mainPurpose: originItem?.mainPurpose,
+    ...(originItem?.properBuildingName
+      ? { properBuildingName: originItem.properBuildingName }
+      : {}),
+    ...((originItem as { internalBuildingName?: string } | undefined)?.internalBuildingName
+      ? {
+          internalBuildingName: (
+            originItem as { internalBuildingName?: string }
+          ).internalBuildingName,
+        }
+      : {}),
     ...((originItem as { memoDepositHint?: { manwon: number; label: string } } | undefined)
       ?.memoDepositHint
       ? {
