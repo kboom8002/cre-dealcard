@@ -475,7 +475,7 @@ export function InboxListColumn({
             </button>
           </div>
           <p className="text-sm font-medium text-amber-900/90 leading-snug break-keep">
-            아래 분류 탭은 잠시 꺼져 있어요 · 분류를 누르면 전환됩니다
+            분류 탭을 누르면 해당 목록으로 바뀝니다
           </p>
         </div>
       )}
@@ -484,9 +484,7 @@ export function InboxListColumn({
         aria-label="고객 소통 분류"
         data-testid="inbox-filter-tabs"
         data-paused-by-todo={activeFilter === "todo" ? "true" : "false"}
-        className={`grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] bg-[#E2E8F0] p-1 transition-opacity ${
-          activeFilter === "todo" ? "opacity-65 hover:opacity-100" : ""
-        }`}
+        className="grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] bg-[#E2E8F0] p-1"
       >
         {(
           [

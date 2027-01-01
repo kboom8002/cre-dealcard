@@ -1227,7 +1227,7 @@ export function InboxEditorColumn({
                       <a
                         href={`tel:${activeThread.clientPhone.trim()}`}
                         data-testid="editor-call-link"
-                        className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-[#34D399] bg-[#ECFDF5] hover:bg-[#D1FAE5] px-4 py-2 text-sm font-extrabold text-[#065F46] shadow-[0_1px_3px_rgba(5,150,105,0.10)] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex w-full sm:w-auto min-h-[46px] items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-[#34D399] bg-[#ECFDF5] hover:bg-[#D1FAE5] px-4 py-2 text-sm font-extrabold text-[#065F46] shadow-[0_1px_3px_rgba(5,150,105,0.10)] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <Phone className="h-4 w-4 text-[#059669] shrink-0" aria-hidden="true" />
                         <span>전화 걸기 ({formatPhoneKo(activeThread.clientPhone)})</span>
@@ -1246,9 +1246,9 @@ export function InboxEditorColumn({
                     {(hasValidBuildingLink || showNewsletterLink) && (
                       <details
                         data-testid="inbox-related-assets-disclosure"
-                        className="group"
+                        className="group w-full sm:w-auto"
                       >
-                        <summary className={`${WORKBENCH_V4.tier3Utility} min-h-[46px] list-none select-none`}>
+                        <summary className={`${WORKBENCH_V4.tier3Utility} w-full sm:w-auto min-h-[46px] list-none select-none`}>
                           <span>매물 자료 열기</span>
                           <span aria-hidden="true" className="text-[#64748B]">▾</span>
                         </summary>

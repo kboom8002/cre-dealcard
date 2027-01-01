@@ -3529,7 +3529,7 @@ export function RentRollGrid({
                             {depShowCommaOverlay && (
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 flex items-center justify-end px-1.5 text-sm font-extrabold tabular-nums text-[#0F172A]"
+                                className="pointer-events-none absolute inset-x-0 top-0 h-11 flex items-center justify-end px-[7px] text-[max(16px,1rem)] font-extrabold tabular-nums text-[#0F172A]"
                               >
                                 {depDisplay}
                               </span>
@@ -3637,7 +3637,7 @@ export function RentRollGrid({
                             {rentShowCommaOverlay && (
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute inset-0 flex items-center justify-end px-1.5 text-sm font-extrabold tabular-nums text-[#1D4ED8]"
+                                className="pointer-events-none absolute inset-x-0 top-0 h-11 flex items-center justify-end px-[7px] text-[max(16px,1rem)] font-extrabold tabular-nums text-[#1D4ED8]"
                               >
                                 {rentDisplay}
                               </span>

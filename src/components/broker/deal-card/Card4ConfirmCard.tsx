@@ -1272,7 +1272,7 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[54px] px-3.5 py-2.5 justify-center sm:justify-start text-center sm:text-left transition cursor-pointer flex items-center gap-2 ${
+                  className={`min-h-[54px] px-3.5 py-2.5 justify-start text-left transition cursor-pointer flex items-center gap-2 ${
                     active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                   }`}
                 >
