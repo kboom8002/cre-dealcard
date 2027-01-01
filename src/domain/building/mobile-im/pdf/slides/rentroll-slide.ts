@@ -304,10 +304,15 @@ export function renderRentRollSlide(
       </div>`
     : '';
 
+  const cleanRentRollTitle =
+    String(title || '층별 임대차 현황')
+      .replace(/\s*\(\s*렌트롤\s*\)\s*/g, '')
+      .trim() || '층별 임대차 현황';
+
   return renderSlideChrome(
     slideNum,
     kicker || 'RENT ROLL',
-    title || '층별 임대차 현황',
+    cleanRentRollTitle,
     docno,
     `<div class="rr-meta-bar">
       <span class="rr-note">${esc(topLeftNote)}</span>

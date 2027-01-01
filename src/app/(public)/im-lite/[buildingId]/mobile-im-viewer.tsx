@@ -2744,7 +2744,7 @@ export function MobileIMViewer({
                     .replace(/약\s*\d[\d,]*\s*m/g, "도보권")
                     .replace(/음식점·카페\s*([\d,]+)\s*(?:개소|곳)(?:가\s*밀집된\s*권역으로[^\n.]*)?/g, (_m, num) => {
                       const n = Number(String(num).replace(/,/g, ""));
-                      const band = n > 0 ? Math.max(10, Math.round(n / 10) * 10) : 0;
+                      const band = n > 0 ? Math.max(10, Math.floor(n / 10) * 10) : 0;
                       return band > 0
                         ? `주변에 음식점·카페 등 생활편의시설 약 ${band.toLocaleString("ko-KR")}곳이 분포해 있습니다`
                         : "주변에 음식점과 카페 등 생활편의시설이 모여 있습니다";
@@ -2752,7 +2752,7 @@ export function MobileIMViewer({
                     .replace(/(\d[\d,]*)\s*(?:개소|곳)/g, (_m, num) => {
                       const n = Number(String(num).replace(/,/g, ""));
                       if (!Number.isFinite(n) || n <= 0) return _m;
-                      return `약 ${Math.max(10, Math.round(n / 10) * 10).toLocaleString("ko-KR")}곳`;
+                      return `약 ${Math.max(10, Math.floor(n / 10) * 10).toLocaleString("ko-KR")}곳`;
                     })
                     .replace(/도보\s*(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
                     .replace(/(도보\s*\d+분(?:\s*이내)?)\s+도보권/g, "$1")
@@ -3186,14 +3186,20 @@ export function MobileIMViewer({
             );
           })()}
 
-          {cadastralImageUrl && (disclosurePolicy.hideAddressDetail || isBrokerPreview || !cadastralImgFailed) && (
+          {(disclosurePolicy.hideAddressDetail ? Boolean(cadastralImageUrl) : true) && (
             <div
               className="border-t border-[#E2E8F0] pt-3 space-y-2"
               data-testid="mobile-im-cadastral-map"
             >
               <div className="flex flex-col min-[420px]:flex-row [[data-font-scale=xlarge]_&]:flex-col min-[420px]:items-center min-[420px]:justify-between gap-1 text-sm font-semibold text-[#475569]">
                 <span className="font-bold text-[#0F172A]">지적도 · 토지이용계획</span>
-                <span className="whitespace-nowrap">{disclosurePolicy.hideAddressDetail ? "비공개 보호" : "토지이음 · V\u2011World"}</span>
+                <span className="whitespace-nowrap">
+                  {disclosurePolicy.hideAddressDetail
+                    ? "비공개 보호"
+                    : !cadastralImageUrl || cadastralImgFailed
+                      ? "공적장부 확인 안내"
+                      : "토지이음 · V\u2011World"}
+                </span>
               </div>
               {disclosurePolicy.hideAddressDetail ? (
                 <div
@@ -3202,7 +3208,7 @@ export function MobileIMViewer({
                 >
                   🔒 상세 번지와 원본 지적도는 역추적 방지를 위해 전용 열람 승인 후 제공됩니다.
                 </div>
-              ) : cadastralImgFailed ? (
+              ) : !cadastralImageUrl || cadastralImgFailed ? (
                 <div
                   data-testid="mobile-im-cadastral-fallback"
                   className="rounded-xl bg-[#F8FAFC] px-3.5 py-3 space-y-2 text-left"
@@ -3619,15 +3625,16 @@ export function MobileIMViewer({
             );
           })()}
 
-          {rentRows.some((r: any) =>
-            /공원\s*기준/.test(
-              `${String(r?.note || "")} ${String(r?.remark || "")} ${String(r?.memo || "")} ${String(r?.lease_state || "")}`
-            )
-          ) && (
-            <p className="text-xs text-[#64748B]">
-              ※ 공원기준: 경사지 단차에 따른 공원 출입 레벨 기준 층수(공부상 층수와 상이)
-            </p>
-          )}
+          {!disclosurePolicy.hideAddressDetail &&
+            rentRows.some((r: any) =>
+              /공원\s*기준/.test(
+                `${String(r?.note || "")} ${String(r?.remark || "")} ${String(r?.memo || "")} ${String(r?.lease_state || "")}`
+              )
+            ) && (
+              <p className="text-sm text-[#64748B]">
+                ※ 공원기준: 경사지 단차에 따른 공원 출입 레벨 기준 층수(공부상 층수와 상이)
+              </p>
+            )}
 
           {(rentrollSec?.data?.rentFreeSummary ||
             basicDoc.facts.rent.rentFreeSummary ||

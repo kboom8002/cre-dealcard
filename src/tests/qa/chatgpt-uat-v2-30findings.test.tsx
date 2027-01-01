@@ -192,7 +192,9 @@ describe("ChatGPT UAT v2 Audit — 30 Findings Regression Suite (F-01 ~ F-30)", 
     expect(comps?.unverifiedTag).not.toContain("중개인 제공");
     expect(comps?.footnotes[0]).not.toContain("중개인 제공");
 
-    const expectedLandPerPy = Math.round((770000 * 10000) / (137.2 * 0.3025) / 10000);
+    // Align with im-core/facts/land.ts:68 (2-decimal rounded pyeong SSOT: 137.2㎡ -> 41.50평 -> 1억 8,554만 원/평)
+    const canonLandPy = Math.round(137.2 * 0.3025 * 100) / 100;
+    const expectedLandPerPy = Math.round((770000 * 10000) / canonLandPy / 10000);
     expect(subjectLandPricePerPyeongManwon({ asking_price_manwon: 770000, land_area_sqm: 137.2 })).toBe(expectedLandPerPy);
 
     const slides = buildBasicImSlides({

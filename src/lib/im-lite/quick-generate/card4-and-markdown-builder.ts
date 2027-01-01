@@ -1066,7 +1066,7 @@ export function buildSsotSummaryAndPptxSections(params: {
     },
     {
       section_type: 'lease_status',
-      title: '층별 임대차 현황 (렌트롤)',
+      title: '층별 임대차 현황',
       markdown: [
         `- **보증금 합계**: ${effectiveDepositManwon.toLocaleString()}만원`,
         `- **월 임대료 합계**: ${effectiveMonthlyRentManwon.toLocaleString()}만원 (연간 ${(effectiveMonthlyRentManwon * 12).toLocaleString()}만원)`,

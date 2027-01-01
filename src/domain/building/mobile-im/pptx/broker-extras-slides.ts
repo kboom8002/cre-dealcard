@@ -304,9 +304,10 @@ export function subjectLandPricePerPyeongManwon(
   const ask = posNum(s.asking_price_manwon) ?? posNum(body?.asking_price_manwon);
   const sqm = posNum(s.land_area_sqm) ?? posNum((body as any)?.heroCard?.landAreaM2);
   const py = posNum(s.land_area_pyeong);
-  const rawLandPy = (sqm !== undefined ? sqmToPyeong(sqm) : undefined) ?? py;
+  const rawLandPy =
+    (sqm !== undefined ? Math.round(sqmToPyeong(sqm) * 100) / 100 : undefined) ?? py;
   if (ask === undefined || rawLandPy === undefined || rawLandPy <= 0) return undefined;
-  // F-24: Align denominator with im-core/facts/transaction.ts (exact sqm * 0.3025, unrounded pyeong)
+  // Align denominator with im-core/facts/land.ts:68 (2-decimal rounded pyeong SSOT -> 137.20㎡ = 41.50평 -> 1억 8,554만 원/평)
   const unitWon = Math.round((ask * 10_000) / rawLandPy);
   const unit = Math.round(unitWon / 10_000);
   return Number.isFinite(unit) && unit > 0 ? unit : undefined;
