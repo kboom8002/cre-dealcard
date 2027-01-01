@@ -640,7 +640,7 @@ export const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> 
   value_add: [
     '리모델링·가치개선 검토 매물',
     '중장기 토지 활용 검토 부지',
-    '업종 재구성 검토 가능 빌딩',
+    '리모델링·용도 활용 검토 빌딩',
     '외관·공간 개선 가능한 빌딩',
     '개발·리모델링 검토 상업 빌딩',
   ],
@@ -982,11 +982,20 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   }
 
   if (anchor) {
+    const evidenceText = [src.headline, ...(src.points || []), ...(src.features || [])]
+      .filter(Boolean)
+      .join(' ');
+    const hasStationEvidence = /(?:[가-힣0-9]{2,6}(?<![지권구영광전내])역(?=\s|$|세권|도보|인근|인접|사거리|출구)|도보\s*\d+\s*분|역세권)/.test(evidenceText);
+    const zoningMatch = evidenceText.match(/(?:제)?([123]종\s*(?:일반|전용)?주거|준주거|일반상업|근린상업|준공업)/);
     const postureTag =
       posture === 'owner_occupied'
         ? '법인 사옥 빌딩'
         : assetNoun === '신축부지'
-          ? '역세권 신축부지'
+          ? hasStationEvidence
+            ? '역세권 신축부지'
+            : zoningMatch
+              ? `${zoningMatch[1].replace(/\s+/g, '')} 신축부지`
+              : '신축부지'
           : '알짜 수익형 빌딩';
     rawCandidates.push(`${anchor} ${postureTag}`);
   }

@@ -460,7 +460,7 @@ export function KakaoBubblePreview({
                   testId="og-quadrant-price"
                   className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
-                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>{' '}
+                  <span className="text-sm font-bold text-slate-300 leading-none">매매 희망가</span>{' '}
                   <span
                     data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
                     className={`font-extrabold leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap ${
@@ -475,7 +475,7 @@ export function KakaoBubblePreview({
                   data-testid="og-quadrant-price"
                   className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
-                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>{' '}
+                  <span className="text-sm font-bold text-slate-300 leading-none">매매 희망가</span>{' '}
                   <span
                     data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
                     className={`font-extrabold leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap ${
@@ -596,6 +596,18 @@ export function KakaoBubblePreview({
                 color: '#FFFFFF',
               }}
             >
+              <div className="px-3 pt-2.5 pb-1 flex items-center justify-between gap-2">
+                <span
+                  data-testid="dealcard-detail-posture-badge"
+                  className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600/80 text-sm font-bold text-[#F3D28B]"
+                >
+                  {card4.posture === 'owner_occupied'
+                    ? '사옥용'
+                    : card4.posture === 'value_add'
+                      ? '개발형'
+                      : '임대수익형'}
+                </span>
+              </div>
               <div className="grid grid-cols-2 text-center divide-x divide-slate-700/70 border-b border-slate-700/70">
                 <div
                   data-testid="dealcard-detail-region-chip"
@@ -839,6 +851,18 @@ export function KakaoBubblePreview({
                 className="min-h-[48px] py-3 px-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-sm font-extrabold flex items-center justify-center text-center whitespace-normal break-keep shadow-sm cursor-pointer"
               >
                 <span>제안서 요청</span>
+              </button>
+              <button
+                type="button"
+                data-testid="preview-cta-copy-contact-btn"
+                onClick={() =>
+                  showPreviewHint(
+                    '미리보기 화면입니다 — 실제 고객 화면에서 담당 중개사 연락처를 복사할 수 있습니다.'
+                  )
+                }
+                className="col-span-full min-h-[44px] py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-sm font-bold flex items-center justify-center text-center whitespace-normal break-keep cursor-pointer"
+              >
+                <span>연락처 복사</span>
               </button>
             </div>
             {caNotice && (

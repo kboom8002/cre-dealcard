@@ -178,7 +178,7 @@ const PROVENANCE_BADGES: Readonly<
     className: 'bg-emerald-50 text-emerald-900 border-emerald-200',
   },
   broker: {
-    label: '메모 근거',
+    label: '직접 입력',
     className: 'bg-sky-50 text-sky-900 border-sky-200',
   },
   ai: {
@@ -980,14 +980,23 @@ export function Card4ConfirmCard({
             if (Array.isArray(data.warnings) && data.warnings.length > 0) {
               setAiFeedback(String(data.warnings[0]));
             }
+            const hasAiFallbackWarning =
+              Boolean(data?.usedFallback) ||
+              data?.source === 'fallback' ||
+              (Array.isArray(data.warnings) &&
+                data.warnings.some((w: unknown) =>
+                  /연결|지연|폴백|메모\s*요약|잠시/.test(String(w)),
+                ));
             recordChangeAndToast({
               label: 'AI 장점 3줄 채움',
               toastMessage:
-                enrichedMeta?.matched
+                enrichedMeta?.matched && !hasAiFallbackWarning
                   ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
-                  : nextCandidates.length >= 6
-                    ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
-                    : 'AI가 장점 3줄을 작성했어요',
+                  : hasAiFallbackWarning
+                    ? 'AI 연결이 원활하지 않아 확인된 정보 기준으로 장점 3줄을 정리했어요'
+                    : nextCandidates.length >= 6
+                      ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
+                      : 'AI가 장점 3줄을 작성했어요',
               undo: () =>
                 onChangeRef.current({
                   ...card4Ref.current,
@@ -1731,7 +1740,7 @@ export function Card4ConfirmCard({
             onClick={() => void handleAiRecluster()}
             className="!border-transparent !bg-transparent hover:!bg-blue-50 !text-[#1D4ED8] !shadow-none"
           >
-            {backupPointCandidates.length > 0 ? 'AI 장점 다시 추천' : 'AI로 6개 추천'}
+            AI 장점 다시 추천
           </GenerativeActionButton>
         }
         bodyClassName="p-4 sm:p-5 space-y-4"

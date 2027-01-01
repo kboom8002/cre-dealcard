@@ -1572,12 +1572,13 @@ export function parseMemoIntoCard4(
   const candidatePoints: string[] = [];
   const hasRentFreeInMemo = /렌트프리|무상\s*임대|임대료\s*면제/.test(text);
   // 1) 다층 임대 매물: 1층 월세만 읽지 않고 전 층 합산 월세 및 업종 분산·역 도보 분을 최우선 배치 (렌트프리 존재 시 잔금일 전액 수령 단정 금지)
+  const compactRfPhrase = hasRentFreeInMemo ? extractCompactRentFreePhrase(text) : "";
   if (hasMultiFloorRent && !isCaGatedPrimeAsset) {
     const sumBand = formatBandedMonthlyRent(rentSumInfo.totalMonthlyRentManwon);
     candidatePoints.push(
       repairDealCardLine(
         hasRentFreeInMemo
-          ? `계약 월세 합계 ${sumBand}, 일부 렌트프리`
+          ? `계약 월세 합계 ${sumBand}, ${compactRfPhrase}`
           : `계약 월세 합계 ${sumBand}`,
         {
           max: DEAL_CARD_ONE_LINE_POINT_MAX,
@@ -1676,9 +1677,36 @@ export function parseMemoIntoCard4(
   }
   // 3b) 사옥형(owner_occupied) 전층 규모 이점: 저층 임대+상층 명도 같은 부분 명도 건물은 '전층 단독 사용'으로 과잉 일반화하지 않음
   if (posture === "owner_occupied") {
-    const partialHandoverMatch = text.match(/([2-9]\s*~\s*\d+층)\s*잔금\s*시\s*(?:명도|인도)/);
-    const hasLowFloorTenant = /[1-9]\s*~\s*[1-9]층[^\n,]*(?:시중은행|은행|메디컬|병의원|의원|임차|임대)/.test(text);
+    const hasUnagreedEviction = /전\s*층\s*명도\s*미합의|잔금일\s*전체\s*입주\s*불가|명도\s*미합의|명도\s*미완료/.test(text);
+    const partialHandoverMatch = text.match(/([1-9]\s*~\s*\d+층)\s*잔금\s*(?:시|때)\s*(?:명도|인도)/);
+    const hasLowFloorTenant = /[1-9](?:\s*~\s*[1-9])?층[^\n,]*(?:시중은행|은행|메디컬|병의원|의원|임차|임대|전세\s*승계)/.test(text);
     const fullScaleMatch = text.match(/지하\s*(\d+)\s*층\s*[~/·-]\s*지상\s*(\d+)\s*층/);
+    if (hasUnagreedEviction) {
+      const evictLine = repairDealCardLine("전층 명도 미합의·입주 협의 필요", {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      });
+      if (evictLine && !candidatePoints.includes(evictLine)) {
+        candidatePoints.unshift(evictLine);
+      }
+    }
+    const immVacantMatch = text.match(/(\d+\s*층)\s*공실\s*(?:즉시\s*입주)?/);
+    if (immVacantMatch && (hasLowFloorTenant || partialHandoverMatch || hasUnagreedEviction)) {
+      const vacLine = repairDealCardLine(`${immVacantMatch[1].replace(/\s+/g, "")} 공실·즉시 입주 협의`, {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      });
+      if (vacLine && !candidatePoints.includes(vacLine)) {
+        candidatePoints.push(vacLine);
+      }
+    }
+    const jeonseSuccMatch = text.match(/(\d+\s*층)\s*전세\s*승계/);
+    if (jeonseSuccMatch) {
+      const jLine = repairDealCardLine(`${jeonseSuccMatch[1].replace(/\s+/g, "")} 전세 승계 조건 확인`, {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      });
+      if (jLine && !candidatePoints.includes(jLine)) {
+        candidatePoints.push(jLine);
+      }
+    }
     if (partialHandoverMatch && hasLowFloorTenant) {
       const hybridLine = repairDealCardLine(
         `${partialHandoverMatch[1].replace(/\s+/g, "")} 잔금 시 명도, 사옥·임대 병행`,
@@ -1687,7 +1715,7 @@ export function parseMemoIntoCard4(
       if (hybridLine && !candidatePoints.includes(hybridLine)) {
         candidatePoints.push(hybridLine);
       }
-    } else if (fullScaleMatch && !hasLowFloorTenant) {
+    } else if (fullScaleMatch && !hasLowFloorTenant && !hasUnagreedEviction) {
       const scaleAdvantage = repairDealCardLine(
         `지하 ${fullScaleMatch[1]}층~지상 ${fullScaleMatch[2]}층 전층 단독 사용`,
         { max: DEAL_CARD_ONE_LINE_POINT_MAX },
@@ -1702,6 +1730,27 @@ export function parseMemoIntoCard4(
       });
       if (immediateUseLine && !candidatePoints.includes(immediateUseLine)) {
         candidatePoints.push(immediateUseLine);
+      }
+    }
+  } else if (posture === "value_add") {
+    const devPriority: string[] = [];
+    if (/명도\s*(?:아직\s*안\s*끝|미완료|미합의|일정\s*미정|미정|협의)/.test(text)) {
+      devPriority.push("명도 협의 진행 중·일정 확인");
+    }
+    if (/인허가\s*(?:미확정|미정|확인\s*필요)/.test(text)) {
+      devPriority.push("신축 인허가 조건 확인 필요");
+    }
+    const devVac = text.match(/(\d+\s*층)\s*공실/);
+    if (devVac) devPriority.push(`${devVac[1].replace(/\s+/g, "")} 공실·명도 일정 확인`);
+    if (/철거비\s*매수자\s*부담/.test(text)) {
+      devPriority.push("철거비 매수자 부담 조건");
+    }
+    const roadW = text.match(/도로\s*(\d{1,2})\s*m/i);
+    if (roadW) devPriority.push(`전면 도로 ${roadW[1]}m 접면`);
+    for (const rawDev of devPriority.reverse()) {
+      const line = repairDealCardLine(rawDev, { max: DEAL_CARD_ONE_LINE_POINT_MAX });
+      if (line && !candidatePoints.includes(line)) {
+        candidatePoints.unshift(line);
       }
     }
   }
@@ -2713,6 +2762,17 @@ export function reconcileCard4WithLinkedIm(
   };
 }
 
+function extractCompactRentFreePhrase(text: string): string {
+  const src = String(text || "");
+  const yearly = src.match(/(매년|첫해|연)\s*(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/);
+  if (yearly) return `${yearly[1]} ${yearly[2]}개월 렌트프리`;
+  const floorRf = src.match(/(지하(?:\s*\d+)?층?|\d+\s*층)\s*(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
+  if (floorRf) return `${floorRf[1].replace(/\s+/g, "")} 렌트프리 ${floorRf[2]}개월`;
+  const bareRf = src.match(/(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
+  if (bareRf) return `렌트프리 ${bareRf[1]}개월`;
+  return "일부 렌트프리";
+}
+
 export function ensureMemoLeaseConstraintsInPoints(
   memoText: string,
   points: [string, string, string],
@@ -2741,12 +2801,13 @@ export function ensureMemoLeaseConstraintsInPoints(
         ? "1억 미만"
         : "";
   const hasRentFreeInMemo = /렌트\s*프리|무상\s*임대/.test(text);
+  const rfPhrase = hasRentFreeInMemo ? extractCompactRentFreePhrase(text) : "";
   const constraintLine = depBand
     ? hasRentFreeInMemo
-      ? `보증금 ${depBand}·전세 포함·일부 렌트프리`
+      ? `보증금 ${depBand}·전세 포함·${rfPhrase}`
       : `보증금 ${depBand}, 전세·월세 혼재`
     : hasRentFreeInMemo
-      ? "전세·월세 혼재, 일부 렌트프리"
+      ? `전세·월세 혼재, ${rfPhrase}`
       : "전세와 월세 계약 혼재";
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
   if (bareScaleIdx >= 0) {

@@ -603,7 +603,18 @@ export async function GET(
 
   const displayRegion = sanitizeV2Text(region, '-');
   const displayUse = sanitizeV2Text(use, '-');
-  const displayArea = sanitizeV2Text(compactOgAreaLabel(areaLabel), '-');
+  const rawDisplayArea = sanitizeV2Text(compactOgAreaLabel(areaLabel), '-');
+  const ogAreaFieldLabel =
+    effectiveAreaCard4.disclosurePolicy?.areaMode === 'hidden' || rawDisplayArea === '별도 문의'
+      ? '면적'
+      : /^(?:토지면적|토지|대지면적|대지)/.test(rawDisplayArea) ||
+          effectiveAreaCard4.posture === 'value_add'
+        ? '토지'
+        : '연면적';
+  const displayArea =
+    ogAreaFieldLabel !== '면적'
+      ? rawDisplayArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim() || rawDisplayArea
+      : rawDisplayArea;
   const rawAreaSqmSub = formatAreaBandSqmSuffix(displayArea);
   const hasSqmGlyph = !fontData.glyphs || fontData.glyphs.has(0x33a1);
   const hasSup2Glyph = !fontData.glyphs || fontData.glyphs.has(0x00b2);
@@ -614,7 +625,7 @@ export async function GET(
   const displayPriceBand = sanitizeV2Text(priceBand, '-');
   const secondaryLandOg = (() => {
     if (effectiveAreaCard4.disclosurePolicy?.areaMode === 'hidden') return '';
-    if (!/^연면적/.test(displayArea)) return '';
+    if (ogAreaFieldLabel !== '연면적') return '';
     const landBandRaw = resolveCard4AreaLabel({
       posture: 'value_add',
       landAreaPyung: effectiveAreaCard4.landAreaPyung,
@@ -742,7 +753,7 @@ export async function GET(
                 overflow: 'hidden',
               }}
             >
-              <span style={QUADRANT_LABEL_STYLE}>면적</span>
+              <span style={QUADRANT_LABEL_STYLE}>{ogAreaFieldLabel}</span>
               <span
                 style={{
                   ...QUADRANT_TEXT_BASE_STYLE,

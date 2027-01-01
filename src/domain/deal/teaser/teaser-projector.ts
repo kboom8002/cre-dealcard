@@ -146,7 +146,7 @@ export function projectToTeaser(
     curiositySlot = attrs.farHeadroomPp ? `🔒 지금보다 ${attrs.farHeadroomPp}%p 더 지을 수 있는 여유` : "🔒 추가 용적률을 확인하세요";
     sliderAxis2 = { label: '목표 용적률', min: 200, max: 800, step: 50, unit: '%' };
   } else if (posture === 'owner_occupied') {
-    postureLabel = '자가사용형';
+    postureLabel = '사옥용';
     slot2 = { emoji: '🏢', label: '가용 면적', value: bandedArea };
     slot4 = { emoji: '🔑', label: '입주 여부', value: evictionStatus || '입주 가능' };
     curiositySlot = "🔒 지금 내시는 임차료로 이 건물을 살 수 있는지 계산해 보십시오";

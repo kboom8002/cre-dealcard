@@ -399,7 +399,14 @@ export async function POST(req: NextRequest) {
         });
       }
       if (f && 'occupancyStatus' in f && typeof f.occupancyStatus === 'string') {
-        factDerivedRaw.push({ text: `${f.occupancyStatus} 안정 운영`, axis: 'tenant' });
+        const occ = f.occupancyStatus.trim();
+        const isUnstableOrConstraint =
+          input.posture === 'value_add' ||
+          /명도|미합의|미완료|미정|협의|공실|입주\s*불가|전세\s*승계/.test(occ);
+        factDerivedRaw.push({
+          text: isUnstableOrConstraint ? occ : `${occ} 안정 운영`,
+          axis: 'tenant',
+        });
       }
       if (f && 'anchorCategory' in f && typeof f.anchorCategory === 'string') {
         factDerivedRaw.push({ text: `1층 ${f.anchorCategory} 입점`, axis: 'tenant' });
@@ -436,30 +443,86 @@ export async function POST(req: NextRequest) {
         factDerivedRaw.push({ text: `${shortZ} 토지 활용 유리`, axis: 'value' });
       }
 
+      const memoSummaryRaw = String(input.facts?.memoSummary || '');
+      const hasRetainedOrPendingHandover =
+        /(?:임차\s*중|전세\s*승계|명도\s*(?:미합의|미완료|안\s*끝|협의|미정)|전체\s*입주\s*불가|부분\s*공실|잔금\s*(?:시|때)\s*명도)/.test(
+          memoSummaryRaw,
+        );
+
+      // Extract explicit posture-specific constraints from memo BEFORE neutral fallback fillers
+      if (memoSummaryRaw) {
+        if (input.posture === 'value_add') {
+          const devConstraintChecks: Array<[RegExp, string, DealCardPointAxis]> = [
+            [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미정|일정\s*미정|협의)/, '명도 협의 진행 중', 'tenant'],
+            [/인허가\s*(?:미확정|미정|확인\s*필요)/, '신축 인허가 조건 확인', 'value'],
+            [/철거비\s*매수자\s*부담/, '철거비 매수자 부담', 'value'],
+            [/(?:(\d+\s*층|지하)\s*공실)/, '공실 포함·명도 확인', 'tenant'],
+            [/전세\s*(?:승계|\d)/, '전세 계약 승계 확인', 'tenant'],
+            [/도로\s*(\d{1,2})\s*m/i, '전면 도로 폭 확인', 'location'],
+          ];
+          for (const [re, label, axis] of devConstraintChecks) {
+            const cm = memoSummaryRaw.match(re);
+            if (!cm) continue;
+            if (label === '공실 포함·명도 확인' && cm[1]) {
+              factDerivedRaw.push({ text: `${cm[1].trim()} 공실·명도 확인`, axis });
+            } else if (label === '전면 도로 폭 확인' && cm[1]) {
+              factDerivedRaw.push({ text: `전면 도로 ${cm[1]}m 접면`, axis });
+            } else {
+              factDerivedRaw.push({ text: label, axis });
+            }
+          }
+        } else if (input.posture === 'owner_occupied') {
+          if (/전\s*층\s*명도\s*미합의|잔금일\s*전체\s*입주\s*불가/.test(memoSummaryRaw)) {
+            factDerivedRaw.push({ text: '전층 명도 미합의·입주 협의', axis: 'tenant' });
+          }
+          const immVacant = memoSummaryRaw.match(/(\d+\s*층)\s*공실\s*(?:즉시\s*입주)?/);
+          if (immVacant) {
+            factDerivedRaw.push({ text: `${immVacant[1].trim()} 공실·입주 협의`, axis: 'tenant' });
+          }
+          const partEvict = memoSummaryRaw.match(/(\d+\s*[~-]\s*\d+\s*층)\s*잔금\s*(?:시|때)\s*명도/);
+          if (partEvict) {
+            factDerivedRaw.push({ text: `${partEvict[1].replace(/\s+/g, '')} 잔금 시 명도`, axis: 'tenant' });
+          }
+          const jeonseSucc = memoSummaryRaw.match(/(\d+\s*층)\s*전세\s*승계/);
+          if (jeonseSucc) {
+            factDerivedRaw.push({ text: `${jeonseSucc[1].trim()} 전세 승계 조건`, axis: 'tenant' });
+          }
+        }
+      }
+
       // 미검증 물리 스펙(통창·석재·승강기·주차·근생·간판·안정적 현금흐름)을 허위로 채우지 않는 중립 문구만 후보 보충에 사용
       const safePostureFallbacks: Record<string, Array<{ text: string; axis: DealCardPointAxis }>> = {
         income: [
-          { text: '배후 상권 임차 수요 형성', axis: 'location' },
+          { text: '임대차 현황·조건 확인 가능', axis: 'location' },
           { text: '매입·임대 조건 현장 확인', axis: 'tenant' },
           { text: '입지·상권 여건 확인 가능', axis: 'location' },
           { text: '다층 수익형 활용 검토', axis: 'building' },
           { text: '중장기 토지 보유 검토', axis: 'value' },
           { text: '층별 임대 구성 확인 가능', axis: 'yield' },
         ],
-        owner_occupied: [
-          { text: '단독 사옥 활용 검토 가능', axis: 'value' },
-          { text: '임직원 출퇴근·방문 동선', axis: 'location' },
-          { text: '입주 시기·명도 조건 협의', axis: 'tenant' },
-          { text: '사옥·임대 병행 활용 검토', axis: 'yield' },
-          { text: '층별 독립 업무공간 구획', axis: 'building' },
-          { text: '자가 사용 목적 검토 적합', axis: 'scarcity' },
-        ],
+        owner_occupied: hasRetainedOrPendingHandover
+          ? [
+              { text: '부분 입주·명도 일정 확인 필요', axis: 'tenant' },
+              { text: '임대차 승계·입주 시기 협의', axis: 'value' },
+              { text: '임직원 출퇴근·방문 동선', axis: 'location' },
+              { text: '사옥·임대 병행 활용 검토', axis: 'yield' },
+              { text: '층별 독립 업무공간 구획', axis: 'building' },
+              { text: '자가 사용 목적 검토 적합', axis: 'scarcity' },
+            ]
+          : [
+              { text: '단독 사옥 활용 검토 가능', axis: 'value' },
+              { text: '임직원 출퇴근·방문 동선', axis: 'location' },
+              { text: '입주 시기·명도 조건 협의', axis: 'tenant' },
+              { text: '사옥·임대 병행 활용 검토', axis: 'yield' },
+              { text: '층별 독립 업무공간 구획', axis: 'building' },
+              { text: '자가 사용 목적 검토 적합', axis: 'scarcity' },
+            ],
         value_add: [
-          { text: '신축·리모델링 가치개선 검토', axis: 'value' },
-          { text: '업종 재구성·수익 개선 여지', axis: 'yield' },
-          { text: '배후 업무·상업 수요 형성', axis: 'location' },
+          { text: '명도·인허가·철거 조건 확인', axis: 'tenant' },
+          { text: '신축·리모델링 사업성 검토', axis: 'value' },
+          { text: '도로·대지 조건 현장 확인', axis: 'location' },
           { text: '외관·공간 개선 활용 검토', axis: 'scarcity' },
-          { text: '명도·사업 일정 조건 협의', axis: 'tenant' },
+          { text: '명도·사업 일정 조건 협의', axis: 'yield' },
           { text: '중장기 토지 활용 검토', axis: 'building' },
         ],
       };
