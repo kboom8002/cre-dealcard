@@ -7,7 +7,10 @@
 
 import { normalizeFloorName } from "@/lib/rent-roll/tsv-parser";
 import { getRentRollRowMonthlyRentManwon } from "@/lib/rent-roll/summarize-contracts";
-import { extractApplicableNoteRentFreeMonths } from "@/lib/rent-roll/rent-free-guard";
+import {
+  DEFERRED_OR_UNALLOCATED_RENT_FREE_RE,
+  extractApplicableNoteRentFreeMonths,
+} from "@/lib/rent-roll/rent-free-guard";
 
 export interface ImHighlightStaleAckShape {
   factRevision: string;
@@ -61,6 +64,10 @@ export interface LiveImUnitFact {
   unit: string;
   monthlyRentManwon: number;
   depositManwon: number;
+  tenantName?: string;
+  leaseExpiry?: string;
+  status?: string;
+  rentFreeNote?: string;
 }
 
 export interface LiveImNumericFacts {
@@ -86,23 +93,39 @@ export function computeRentFreeAnnualDeductionFromRentRoll(
 ): number {
   if (!Array.isArray(rentRoll) || rentRoll.length === 0) return 0;
   let sum = 0;
+  const seenContractIds = new Set<string>();
   for (const r of rentRoll) {
     if (!r || typeof r !== "object") continue;
     const rowObj = r as Record<string, unknown>;
+    const status = String(rowObj.status ?? rowObj.occupancyStatus ?? "").trim().toLowerCase();
+    if (status === "vacant" || status === "unconfirmed" || status === "공실" || status === "미확인") {
+      continue;
+    }
+    const contractId = String(rowObj.contractId ?? rowObj.contract_id ?? "").trim();
+    if (contractId) {
+      if (seenContractIds.has(contractId)) continue;
+      seenContractIds.add(contractId);
+    }
     const note = String(rowObj.note ?? "").trim();
-    const explicitMonths = Number(
+    if (note && DEFERRED_OR_UNALLOCATED_RENT_FREE_RE.test(note)) {
+      continue;
+    }
+    const rawExplicit =
       rowObj.rentFreeMonthsPerYear ??
-        rowObj.rentFreeMonths ??
-        rowObj.rent_free_months ??
-        0,
-    );
+      rowObj.rentFreeMonths ??
+      rowObj.rent_free_months;
+    const explicitMonths =
+      rawExplicit !== undefined && rawExplicit !== null && rawExplicit !== ""
+        ? Number(rawExplicit)
+        : 0;
     let rfMonths = Number.isFinite(explicitMonths) && explicitMonths > 0 ? explicitMonths : 0;
     if (rfMonths <= 0) {
       rfMonths = extractApplicableNoteRentFreeMonths(note, String(rowObj.floor ?? ""));
     }
-    if (rfMonths > 0 && rfMonths < 12) {
+    if (rfMonths > 0 && rfMonths <= 36) {
+      const effectiveYearMonths = Math.min(12, rfMonths);
       const rowRent = getRentRollRowMonthlyRentManwon(rowObj as never);
-      if (rowRent > 0) sum += rowRent * rfMonths;
+      if (rowRent > 0) sum += rowRent * effectiveYearMonths;
     }
   }
   return Math.round(sum * 10) / 10;
@@ -125,13 +148,21 @@ export function computeRentFreeAdjustedYieldPct(params: {
 export function computeImLiveFactRevision(
   facts: Omit<LiveImNumericFacts, "factRevision">,
 ): string {
-  const unitKey = (facts.unitFacts || [])
-    .map(
-      (u) =>
-        `${normalizeFloorName(u.floor || "")}:${String(u.unit || "").trim()}:${Math.round(
-          u.monthlyRentManwon || 0,
-        )}:${Math.round(u.depositManwon || 0)}`,
-    )
+  const unitKey = [...(facts.unitFacts || [])]
+    .map((u) => {
+      const extra = [
+        u.status ? String(u.status).trim() : "",
+        u.tenantName ? String(u.tenantName).trim() : "",
+        u.leaseExpiry ? String(u.leaseExpiry).trim() : "",
+        u.rentFreeNote ? String(u.rentFreeNote).trim() : "",
+      ]
+        .filter(Boolean)
+        .join("~");
+      return `${normalizeFloorName(u.floor || "")}:${String(u.unit || "").trim()}:${Math.round(
+        u.monthlyRentManwon || 0,
+      )}:${Math.round(u.depositManwon || 0)}${extra ? `:${extra}` : ""}`;
+    })
+    .sort()
     .join(",");
   const rfPct =
     facts.rentFreeAdjustedYieldPct ?? computeRentFreeAdjustedYieldPct(facts);
@@ -147,11 +178,14 @@ export function computeImLiveFactRevision(
     facts.unconfirmedUnitCount ?? 0,
     unitKey,
   ];
-  if (rfPct > 0) {
-    baseParts.push(`rf:${Number(rfPct.toFixed(2))}`);
+  if (rfPct > 0 || (facts.rentFreeAnnualDeductionManwon ?? 0) > 0) {
+    baseParts.push(`rf:${Number(rfPct.toFixed(2))}:${Math.round(facts.rentFreeAnnualDeductionManwon || 0)}`);
   }
   if (facts.gfaSqm && facts.gfaSqm > 0) {
     baseParts.push(`gfa:${Number(facts.gfaSqm.toFixed(2))}`);
+  }
+  if (facts.landAreaSqm && facts.landAreaSqm > 0) {
+    baseParts.push(`land:${Number(facts.landAreaSqm.toFixed(2))}`);
   }
   return baseParts.join("|");
 }

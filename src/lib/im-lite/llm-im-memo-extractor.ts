@@ -57,29 +57,30 @@ export const LlmImFloorLeaseSchema = z.object({
     .number()
     .min(0)
     .nullish()
-    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null)),
   rent_manwon: z
     .number()
     .min(0)
     .nullish()
-    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null)),
   mgmt_fee_manwon: z
     .number()
     .min(0)
     .nullish()
-    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null)),
   lease_state: z.enum(['임대중', '전세', '공실', '자가사용', '미확인']),
   is_vacant: z
     .boolean()
     .nullish()
-    .transform((v) => Boolean(v)),
+    .transform((v) => (typeof v === 'boolean' ? v : null)),
   rent_free_months: z
     .number()
     .min(0)
-    .max(24)
+    .max(36)
     .nullish()
     .transform((v) => (typeof v === 'number' && v > 0 ? v : undefined)),
   rent_free_recurrence: z.enum(['annual', 'first_year', 'one_time', 'unspecified']).nullish(),
+  rent_free_stage: z.enum(['contracted', 'proposed']).nullish(),
   rent_free_end_date: z
     .string()
     .trim()
@@ -101,7 +102,7 @@ export const LlmImFloorLeaseSchema = z.object({
 });
 
 export const LlmImMemoExtractionSchema = z.object({
-  parcels: z.array(LlmImParcelSchema).max(12).default([]),
+  parcels: z.array(LlmImParcelSchema).max(24).default([]),
   totalLandAreaSqm: z
     .number()
     .positive()
@@ -134,10 +135,10 @@ export const LlmImMemoExtractionSchema = z.object({
   parkingCount: z
     .number()
     .int()
-    .positive()
+    .min(0)
     .max(500)
     .nullish()
-    .transform((v) => (v && v > 0 ? v : null)),
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)),
   elevatorCount: z
     .number()
     .int()
@@ -148,10 +149,10 @@ export const LlmImMemoExtractionSchema = z.object({
   completionYear: z
     .number()
     .int()
-    .min(1950)
+    .min(1900)
     .max(2035)
     .nullish()
-    .transform((v) => (v && v >= 1950 ? v : null)),
+    .transform((v) => (v && v >= 1900 ? v : null)),
   zoning: z
     .string()
     .trim()
@@ -164,7 +165,7 @@ export const LlmImMemoExtractionSchema = z.object({
     .max(60)
     .nullish()
     .transform((v) => v?.trim() || null),
-  floorLeases: z.array(LlmImFloorLeaseSchema).max(40).default([]),
+  floorLeases: z.array(LlmImFloorLeaseSchema).max(80).default([]),
 });
 
 export type LlmImMemoExtraction = z.infer<typeof LlmImMemoExtractionSchema>;
@@ -183,12 +184,91 @@ const IM_MEMO_SYSTEM_PROMPT = [
   '   - "전세": 전세 보증금 계약 (rent_manwon: 0, is_vacant: false)',
   '   - "공실": 명시적 공실만 (is_vacant: true)',
   '   - "자가사용": 자가/사옥/직영',
-  '   - "미확인": "임대 여부 미확인", "임대 현황 미확인", "공실 여부 미확인"인 경우 반드시 "미확인" (is_vacant: false, deposit_manwon: 0, rent_manwon: 0)',
+  '   - "미확인": "임대 여부 미확인", "임대 현황 미확인", "공실 여부 미확인"인 경우 반드시 "미확인" (is_vacant: false, deposit_manwon: null, rent_manwon: null — 절대 0으로 채우지 말 것!)',
+  '   - 보증금이나 월세 중 원문에 기재되지 않은 항목은 0이 아니라 반드시 null로 둘 것(명시적 "보증금 0원"이나 전세의 월세만 0 기재).',
   '5) 금액 단위는 만원(1억=10000). 매매가 만원 단위 엄수: 128억 = 1280000, 142억 = 1420000 (0 누락 금지!). 면적이 평이면 ×3.305785로 ㎡ 환산해 소수 둘째 자리까지 기재.',
   '6) 개별 층 계약이 1건 이상 있으면 "전층 합계"·"확인분 합계"·"건물 전체" 같은 집계행은 floorLeases에 절대 넣지 말 것! 별도 관리비가 있으면 mgmt_fee_manwon(만원)에 기재.',
   '7) 렌트프리: rent_free_months(개월), rent_free_recurrence("annual"|"first_year"|"one_time"|"unspecified"), rent_free_end_date("2월 말까지" 등 원문).',
   '8) "2009년 준공", "주차 3대", "매매가 80억" 같은 건물 전체 정보는 절대 임대차 행 tenant_name/floor에 섞지 말 것.',
 ].join('\n');
+
+export function salvageLlmImMemoJson(raw: unknown): LlmImMemoExtraction | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const direct = LlmImMemoExtractionSchema.safeParse(raw);
+  if (direct.success) return direct.data;
+
+  const rec = raw as Record<string, unknown>;
+  const parcels = Array.isArray(rec.parcels)
+    ? rec.parcels
+        .map((p) => LlmImParcelSchema.safeParse(p))
+        .filter((r) => r.success)
+        .map((r) => r.data)
+        .slice(0, 24)
+    : [];
+  const floorLeases = Array.isArray(rec.floorLeases)
+    ? rec.floorLeases
+        .map((fl) => LlmImFloorLeaseSchema.safeParse(fl))
+        .filter((r) => r.success)
+        .map((r) => r.data)
+        .slice(0, 80)
+    : [];
+  const baseOnly = LlmImMemoExtractionSchema.safeParse({
+    ...rec,
+    parcels: [],
+    floorLeases: [],
+  });
+  if (baseOnly.success) {
+    return {
+      ...baseOnly.data,
+      parcels,
+      floorLeases,
+    };
+  }
+  return {
+    parcels,
+    totalLandAreaSqm:
+      typeof rec.totalLandAreaSqm === 'number' && rec.totalLandAreaSqm > 0
+        ? Math.round(rec.totalLandAreaSqm * 100) / 100
+        : null,
+    totalGfaSqm:
+      typeof rec.totalGfaSqm === 'number' && rec.totalGfaSqm > 0
+        ? Math.round(rec.totalGfaSqm * 100) / 100
+        : null,
+    askingPriceManwon:
+      typeof rec.askingPriceManwon === 'number' && rec.askingPriceManwon > 0
+        ? Math.round(rec.askingPriceManwon)
+        : null,
+    floorsAbove:
+      typeof rec.floorsAbove === 'number' && Number.isInteger(rec.floorsAbove) && rec.floorsAbove > 0
+        ? rec.floorsAbove
+        : null,
+    floorsBelow:
+      typeof rec.floorsBelow === 'number' && Number.isInteger(rec.floorsBelow) && rec.floorsBelow >= 0
+        ? rec.floorsBelow
+        : null,
+    parkingCount:
+      typeof rec.parkingCount === 'number' && Number.isInteger(rec.parkingCount) && rec.parkingCount >= 0
+        ? rec.parkingCount
+        : null,
+    elevatorCount:
+      typeof rec.elevatorCount === 'number' && Number.isInteger(rec.elevatorCount) && rec.elevatorCount >= 0
+        ? rec.elevatorCount
+        : null,
+    completionYear:
+      typeof rec.completionYear === 'number' &&
+      Number.isInteger(rec.completionYear) &&
+      rec.completionYear >= 1900 &&
+      rec.completionYear <= 2035
+        ? rec.completionYear
+        : null,
+    zoning: typeof rec.zoning === 'string' && rec.zoning.trim() ? rec.zoning.trim().slice(0, 40) : null,
+    buildingName:
+      typeof rec.buildingName === 'string' && rec.buildingName.trim()
+        ? rec.buildingName.trim().slice(0, 60)
+        : null,
+    floorLeases,
+  };
+}
 
 export async function extractImMemoStructuredWithLlm(
   memoText: string,
@@ -201,11 +281,11 @@ export async function extractImMemoStructuredWithLlm(
     const llmRes = await callLLM(
       {
         systemPrompt: IM_MEMO_SYSTEM_PROMPT,
-        userPrompt: source.slice(0, 3500),
+        userPrompt: source.slice(0, 10_000),
         model: getModel('sol'),
         reasoningEffort: 'low',
         temperature: 0,
-        maxTokens: 1800,
+        maxTokens: 2200,
         responseFormat: 'json_object',
       },
       { allowMock: false, timeoutMs: 12_000 },
@@ -216,8 +296,7 @@ export async function extractImMemoStructuredWithLlm(
     const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return null;
     const parsedJson = JSON.parse(jsonMatch[0]) as unknown;
-    const parsed = LlmImMemoExtractionSchema.safeParse(parsedJson);
-    return parsed.success ? parsed.data : null;
+    return salvageLlmImMemoJson(parsedJson);
   } catch {
     return null;
   }
@@ -346,16 +425,23 @@ export function reconcileImMemoLlmWithRegex(params: {
 
   // 2) Floor leases — LLM primary + append any explicit regex-caught floor missed by LLM
   const convertedLlmRows: RentRollRowItem[] = llm.floorLeases.map((r, idx) => {
-    const status = mapLeaseStateToStatus(r.lease_state);
+    const status =
+      r.is_vacant === true && r.lease_state !== '미확인'
+        ? 'vacant'
+        : mapLeaseStateToStatus(r.lease_state);
+    const isProposedRf =
+      r.rent_free_stage === 'proposed' || status === 'vacant';
     const rfNote =
       r.rent_free_months && r.rent_free_months > 0
-        ? `${
-            r.rent_free_recurrence === 'first_year'
-              ? '첫해 '
-              : r.rent_free_recurrence === 'annual'
-                ? '매년 '
-                : ''
-          }렌트프리 ${r.rent_free_months}개월${r.rent_free_end_date ? ` (${r.rent_free_end_date})` : ''}`
+        ? isProposedRf
+          ? `신규 임차 시 렌트프리 ${r.rent_free_months}개월 협의 중`
+          : `${
+              r.rent_free_recurrence === 'first_year'
+                ? '첫해 '
+                : r.rent_free_recurrence === 'annual'
+                  ? '매년 '
+                  : ''
+            }렌트프리 ${r.rent_free_months}개월${r.rent_free_end_date ? ` (${r.rent_free_end_date})` : ''}`
         : undefined;
     const combinedNote =
       [r.note, rfNote && !r.note?.includes('렌트프리') ? rfNote : undefined]
@@ -373,6 +459,8 @@ export function reconcileImMemoLlmWithRegex(params: {
         : status === 'vacant'
           ? undefined
           : r.tenant_name?.trim() || undefined;
+    const hasExplicitDep = r.deposit_manwon !== null && r.deposit_manwon !== undefined;
+    const hasExplicitRent = r.rent_manwon !== null && r.rent_manwon !== undefined;
     return {
       id: `llm-memo-lease-${idx + 1}`,
       floor: normalizeFloorKey(r.floor),
@@ -380,14 +468,30 @@ export function reconcileImMemoLlmWithRegex(params: {
       use: cleanUse,
       ...(cleanTenant ? { tenantName: cleanTenant } : {}),
       ...(r.area_sqm && r.area_sqm > 0 ? { areaSqm: r.area_sqm } : {}),
-      depositManwon: status === 'unconfirmed' ? 0 : r.deposit_manwon,
+      depositManwon: status === 'unconfirmed' || status === 'vacant' ? 0 : r.deposit_manwon ?? 0,
       monthlyRentManwon:
-        status === 'unconfirmed' || status === 'jeonse' || status === 'vacant' ? 0 : r.rent_manwon,
+        status === 'unconfirmed' || status === 'jeonse' || status === 'vacant'
+          ? 0
+          : r.rent_manwon ?? 0,
+      depositInputState:
+        status === 'unconfirmed'
+          ? 'missing'
+          : status === 'vacant' || hasExplicitDep
+            ? 'entered'
+            : 'missing',
+      monthlyRentInputState:
+        status === 'unconfirmed'
+          ? 'missing'
+          : status === 'vacant' || status === 'jeonse' || hasExplicitRent
+            ? 'entered'
+            : 'missing',
       maintenanceManwon:
         status === 'unconfirmed' || status === 'vacant' ? 0 : r.mgmt_fee_manwon ?? 0,
       leaseExpiry: r.expiry || '',
       status,
-      ...(r.rent_free_months && r.rent_free_months > 0 ? { rentFreeMonths: r.rent_free_months } : {}),
+      ...(r.rent_free_months && r.rent_free_months > 0 && !isProposedRf
+        ? { rentFreeMonths: r.rent_free_months }
+        : {}),
       ...(combinedNote ? { note: combinedNote } : {}),
     };
   });

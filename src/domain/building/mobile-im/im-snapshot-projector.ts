@@ -80,6 +80,15 @@ function asObj(v: unknown): Record<string, unknown> {
     : {};
 }
 
+function firstExplicitNonNegative(...candidates: unknown[]): number | null {
+  for (const c of candidates) {
+    if (c === undefined || c === null || c === '') continue;
+    const n = Number(String(c).replace(/,/g, '').trim());
+    if (Number.isFinite(n) && n >= 0) return n;
+  }
+  return null;
+}
+
 function num(v: unknown): number {
   const n = Number(String(v ?? '').replace(/,/g, ''));
   return Number.isFinite(n) ? n : 0;
@@ -134,9 +143,10 @@ export function projectImDisplaySnapshot(
   const ssotCamel = asObj(body.ssotSummary);
   const ssotSnake = asObj(body.ssot_summary);
   const ssot: Record<string, unknown> = { ...ssotCamel, ...ssotSnake };
+  // IM14.1 P0 Fix: Never overwrite an explicit `0` in `ssot_summary` with a stale `ssotCamel` value!
   for (const [k, v] of Object.entries(ssotCamel)) {
     const cur = ssot[k];
-    if (cur === undefined || cur === null || cur === '' || cur === 0) {
+    if (cur === undefined || cur === null || cur === '') {
       ssot[k] = v;
     }
   }
@@ -162,20 +172,42 @@ export function projectImDisplaySnapshot(
   const askManwon =
     num(ssot.asking_price_manwon ?? body.asking_price_manwon ?? body.askingPriceManwon) ||
     Math.round(num(factsTx.askingPriceKrw ?? ssot.asking_price_krw ?? body.askingPriceKrw) / 10_000);
-  const depositManwon = num(ssot.total_deposit_manwon);
+  const depositManwon =
+    firstExplicitNonNegative(
+      ssot.total_deposit_manwon,
+      ssot.totalDepositManwon,
+      body.total_deposit_manwon,
+    ) ?? 0;
+
+  const rawParcels = Array.isArray(body.parcels)
+    ? body.parcels
+    : Array.isArray(ssot.parcels)
+      ? ssot.parcels
+      : [];
+  const parcelAreaValues = rawParcels
+    .map((p) => {
+      const rec = asObj(p);
+      return num(rec.areaM2 ?? rec.areaSqm ?? rec.area_sqm);
+    })
+    .filter((a) => a > 0);
+  const summedParcelAreaSqm =
+    rawParcels.length >= 2 && parcelAreaValues.length === rawParcels.length
+      ? Math.round(parcelAreaValues.reduce((acc, a) => acc + a, 0) * 100) / 100
+      : 0;
 
   const isMultiParcel =
     num(ssot.parcel_count) > 1 ||
-    (Array.isArray(body.parcels) && body.parcels.length > 1) ||
+    rawParcels.length > 1 ||
     (Array.isArray(body.pnus) && body.pnus.length > 1) ||
     (Array.isArray(ssot.pnus) && ssot.pnus.length > 1);
 
+  // IM14.3 P0 Fix: Multi-parcel land area uses summed verified parcel areas (or explicit ssot total), NEVER Math.max!
   const rawLandSqm = isMultiParcel
-    ? Math.max(
-        num(ssot.land_area_sqm ?? ssot.land_area_m2),
-        num(br.platArea),
-        num(factsLand.landAreaSqm),
-      ) || num(hero.landAreaM2 ?? hero.landArea)
+    ? summedParcelAreaSqm ||
+      num(ssot.land_area_sqm ?? ssot.land_area_m2) ||
+      num(factsLand.landAreaSqm) ||
+      num(hero.landAreaM2 ?? hero.landArea) ||
+      num(br.platArea)
     : num(
         br.platArea ||
           ssot.land_area_sqm ||
@@ -242,12 +274,18 @@ export function projectImDisplaySnapshot(
     ssot.road_address || ssot.address || body.resolved_address || body.address || '',
   ).trim();
   const rawJibun = String(ssot.jibun_address || lup.jibunAddress || '').trim();
+  const hasJibunLot = /(?:동|[1-9]가|읍|면|리)\s+(?:산\s*)?\d+(?:-\d+)?/.test(rawJibun);
+  const rawAddrHasJibunLot = /(?:동|[1-9]가|읍|면|리)\s+(?:산\s*)?\d+(?:-\d+)?/.test(rawAddress);
+  const detailedAddress =
+    hasJibunLot && rawAddress && !rawAddrHasJibunLot && rawAddress !== rawJibun
+      ? `${rawJibun} (${rawAddress})`
+      : rawAddress || rawJibun;
   const addressDisplay = isBlind
     ? maskImAddressToDong(rawAddress || rawJibun, {
         ...rawPolicy,
         hideAddressDetail: true,
       })
-    : rawAddress || rawJibun;
+    : detailedAddress;
 
   const rawApproval =
     br.useAprDay ??
@@ -268,15 +306,16 @@ export function projectImDisplaySnapshot(
     ledgerApplied: typeof body.ledgerApplied === 'boolean' ? body.ledgerApplied : undefined,
     floorsAbove,
   });
+  // IM14.5 P1 Fix: Preserve explicit `0` parking count when broker/register enters 0 instead of resurrecting stale positive count
   const parkingCount =
-    num(
-      (num(br.parkingCount) > 0 ? br.parkingCount : 0) ||
-        brokerPhys.parking_count ||
-        ssot.parking_total ||
-        ssot.parking_count ||
-        factsBldg.parkingSpaces ||
-        br.parkingCnt,
-    ) || 0;
+    firstExplicitNonNegative(
+      brokerPhys.parking_count,
+      ssot.parking_total,
+      ssot.parking_count,
+      num(br.parkingCount) > 0 ? br.parkingCount : undefined,
+      factsBldg.parkingSpaces,
+      br.parkingCnt,
+    ) ?? 0;
   const parkingElevatorRow = formatParkingElevatorSpecRow({
     parkingCount,
     elevator,
@@ -322,11 +361,6 @@ export function projectImDisplaySnapshot(
       ? yieldSet.stabilized.value
       : null;
 
-  const rawParcels = Array.isArray(body.parcels)
-    ? body.parcels
-    : Array.isArray(ssot.parcels)
-      ? ssot.parcels
-      : [];
   const allParcelsHaveAreaAndPrice =
     rawParcels.length >= 2 &&
     rawParcels.every((p) => {

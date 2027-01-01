@@ -17,6 +17,7 @@ export interface LlmMemoRentFree {
   months: number;
   recurrence: 'annual' | 'first_year' | 'one_time' | 'unspecified';
   scope: 'all' | 'partial' | 'unspecified';
+  stage?: 'contracted' | 'proposed';
   endDateText: string | null;
 }
 
@@ -75,15 +76,20 @@ export function applyLlmMemoFactsToDealCard(params: {
   };
 
   // 1) Posture & Use: protect dev/demolition sites from being labeled "사옥용" or "임대형 빌딩"
+  // Guard against "신축 3년차" / "신축 빌딩" false positives by requiring dev/demolition site cues.
+  const hasExplicitDevSiteCue =
+    /(?:신축[·\s/]*개발|신축\s*(?:용\s*)?부지|철거\s*(?:후|예정|전제|미확정)|재건축\s*부지|개발\s*(?:용|부지)|나대지|합필\s*신축)/.test(
+      memo,
+    );
   const isDevSiteMemo =
-    llmFacts.posture === 'value_add' &&
+    (llmFacts.posture === 'value_add' || slotMapped.posture === 'value_add') &&
     (llmFacts.constraints.demolitionPlanned ||
       llmFacts.constraints.demolitionUnconfirmed ||
-      /(?:신축|철거|재건축|개발\s*(?:용|부지)|나대지|합필)/.test(memo));
+      hasExplicitDevSiteCue);
   if (isDevSiteMemo) {
     next.posture = 'value_add';
     next.use = '신축·개발 부지';
-  } else if (llmFacts.posture === 'owner_occupied' && !isDevSiteMemo) {
+  } else if (llmFacts.posture === 'owner_occupied' && slotMapped.posture !== 'value_add') {
     next.posture = 'owner_occupied';
   } else if (
     llmFacts.use &&
@@ -93,27 +99,39 @@ export function applyLlmMemoFactsToDealCard(params: {
     next.use = llmFacts.use.trim();
   }
 
-  // 2) Land / GFA areas (fail-closed: memo must contain area cue + digits)
-  const hasAreaCue = hasDigits && /(?:대지|연면적|평|㎡|m²|m2)/i.test(memo);
+  // 2) Land / GFA areas (fail-closed: memo must contain area cue + digits; never match "평균 3년")
+  const hasAreaCue = hasDigits && /(?:대지|연면적|\d\s*(?:평|㎡|m²|m2))/i.test(memo);
   if (hasAreaCue) {
+    const preserveBandPrecision = (rawPy: number): number => {
+      // Never pre-round 99.96평 up to 100.0평 across a 10/50/100평 band edge!
+      const floored10 = Math.floor(rawPy / 10) * 10;
+      const rounded2 = Math.round(rawPy * 100) / 100;
+      if (rawPy < floored10 + 10 && rounded2 >= floored10 + 10) {
+        return floored10 + 9.99;
+      }
+      return rounded2;
+    };
     const landPy =
       llmFacts.landAreaPyeong && llmFacts.landAreaPyeong > 0
-        ? Math.round(llmFacts.landAreaPyeong * 10) / 10
+        ? preserveBandPrecision(llmFacts.landAreaPyeong)
         : llmFacts.landAreaSqm && llmFacts.landAreaSqm > 0
-          ? Math.round((llmFacts.landAreaSqm / SQM_PER_PYEONG) * 10) / 10
+          ? preserveBandPrecision(llmFacts.landAreaSqm / SQM_PER_PYEONG)
           : null;
     const gfaPy =
       llmFacts.gfaPyeong && llmFacts.gfaPyeong > 0
-        ? Math.round(llmFacts.gfaPyeong * 10) / 10
+        ? preserveBandPrecision(llmFacts.gfaPyeong)
         : llmFacts.gfaSqm && llmFacts.gfaSqm > 0
-          ? Math.round((llmFacts.gfaSqm / SQM_PER_PYEONG) * 10) / 10
+          ? preserveBandPrecision(llmFacts.gfaSqm / SQM_PER_PYEONG)
           : null;
 
+    let areaChanged = next.posture !== slotMapped.posture;
     if (landPy && (!next.landAreaPyung || next.landAreaPyung <= 0)) {
       next.landAreaPyung = landPy;
+      areaChanged = true;
     }
     if (gfaPy && (!next.gfaPyung || next.gfaPyung <= 0)) {
       next.gfaPyung = gfaPy;
+      areaChanged = true;
     }
     if (next.posture === 'value_add' && next.landAreaPyung && next.landAreaPyung > 0) {
       next.area = resolveCard4AreaLabel({
@@ -121,7 +139,7 @@ export function applyLlmMemoFactsToDealCard(params: {
         landAreaPyung: next.landAreaPyung,
         gfaPyung: next.gfaPyung,
       });
-    } else if (next.gfaPyung && next.gfaPyung > 0 && !next.area) {
+    } else if (next.gfaPyung && next.gfaPyung > 0 && (!next.area || areaChanged)) {
       next.area = resolveCard4AreaLabel({
         posture: next.posture,
         landAreaPyung: next.landAreaPyung,
@@ -137,27 +155,40 @@ export function applyLlmMemoFactsToDealCard(params: {
     hasDigits &&
     llmFacts.explicitTotalDepositManwon &&
     llmFacts.explicitTotalDepositManwon > 0 &&
-    /(?:총|합계|합)\s*[:：]?\s*(?:보증금|전세)?|보증금\s*(?:총|합계|합)/.test(memo)
+    /(?:(?:총|합계|합산)\s*[:：]?\s*(?:임대\s*)?보증금|보증금\s*(?:총액|총합|합계|합산|총|합(?=\s*[:：\d약(])))/.test(
+      memo,
+    )
   ) {
     const depBand = formatBandedDeposit(llmFacts.explicitTotalDepositManwon);
     if (depBand) {
       const idx = pts.findIndex((p) => /보증금/.test(p));
       if (idx >= 0) {
-        pts[idx] = pts[idx].replace(/보증금\s*(?:1억\s*미만|\d[\d,]*억대?)/, `보증금 ${depBand}`);
+        pts[idx] = pts[idx].replace(
+          /보증금\s*(?:1억\s*미만|\d[\d,]*\s*억(?:\s*[\d,]+\s*(?:천\s*만?|만))?(?:\s*원)?(?:\s*대)?)/,
+          `보증금 ${depBand}`,
+        );
       }
     }
   }
 
   if (llmFacts.rentFree && llmFacts.rentFree.months > 0) {
-    const m = Math.round(llmFacts.rentFree.months);
+    const m = Number.isInteger(llmFacts.rentFree.months)
+      ? llmFacts.rentFree.months
+      : Number(llmFacts.rentFree.months.toFixed(1));
+    const isProposedRf =
+      llmFacts.rentFree.stage === 'proposed' ||
+      (/신규\s*임차\s*시[^\n,.]{0,24}(?:렌트\s*프리|무상\s*임대)[^\n,.]{0,16}협의/.test(memo) &&
+        !/계약[^\n,.]{0,16}(?:렌트\s*프리|무상\s*임대)|(?:매년|첫해|연)\s*\d/.test(memo));
     const prefix =
       llmFacts.rentFree.recurrence === 'annual'
         ? `매년 ${m}개월`
         : llmFacts.rentFree.recurrence === 'first_year'
           ? `첫해 ${m}개월`
           : `${m}개월`;
-    const scopePrefix = llmFacts.rentFree.scope === 'partial' ? '일부 ' : '';
-    const rfLabel = `${scopePrefix}렌트프리 ${prefix}`;
+    const scopePrefix = llmFacts.rentFree.scope === 'partial' && !isProposedRf ? '일부 ' : '';
+    const rfLabel = isProposedRf
+      ? `신규 임차 시 렌트프리 ${m}개월 협의`
+      : `${scopePrefix}렌트프리 ${prefix}`;
     const idx = pts.findIndex((p) => /렌트프리|무상임대/.test(p));
     if (idx >= 0) {
       pts[idx] = repairDealCardLine(

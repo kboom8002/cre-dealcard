@@ -5,7 +5,7 @@
  */
 
 export const DEFERRED_OR_UNALLOCATED_RENT_FREE_RE =
-  /(?:일부\s*(?:층|호실)[^\n.;]{0,25}(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)|층별\s*입력\s*시\s*반영|(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:없음|미적용|해당\s*없음|0\s*개월))/i;
+  /(?:일부\s*(?:층|호실)[^\n.;]{0,25}(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)|층별\s*입력\s*시\s*반영|신규\s*임차[^\n.;]{0,28}(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)[^\n.;]{0,20}(?:협의|제시)|공실[^\n.;]{0,24}(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)[^\n.;]{0,20}(?:협의|제시)|(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:없음|없다|제외|아님|미적용|해당\s*없음|0\s*개월))/i;
 
 export const WHOLE_BUILDING_SUMMARY_FLOOR_RE =
   /^(?:전층\s*합계|전체\s*합계|합계|전체|전층|건물\s*전체|총계)$/i;
@@ -34,9 +34,10 @@ export function extractApplicableNoteRentFreeMonths(
   }
 
   const mm =
-    text.match(/(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:연\s*)?(\d{1,2})\s*개월/i) ??
-    text.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)/i);
+    text.match(/(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:매년|첫해|입주\s*첫해|연)?\s*(\d{1,2}(?:\.\d+)?)\s*개월/i) ??
+    text.match(/(?:(?:매년|첫해|입주\s*첫해|연)\s*)?(\d{1,2}(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)/i);
   if (!mm) return 0;
   const n = Number(mm[1]);
-  return Number.isFinite(n) && n > 0 && n < 12 ? n : 0;
+  if (!Number.isFinite(n) || n <= 0 || n > 36) return 0;
+  return Math.min(12, n);
 }

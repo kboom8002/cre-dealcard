@@ -154,7 +154,7 @@ async function requestCopy(
         headline: parsed.data.headline ?? '',
         points: parsed.data.points ?? [],
       });
-      if (craftCheck.passed || attempt === 1) {
+      if (craftCheck.passed) {
         return parsed.data;
       }
       for (const d of craftCheck.defects) {
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
     // 메모에 없는 객관적 사실(provenance: 'public')을 FactBook과 Top-3 생성에 함께 활용한다.
     // ledgerTrusted=false 인 경우 D2 정직성 원칙에 따라 공공데이터 속성을 FactBook/Top-3에서 100% 격리한다.
     const inferredAskKrw = input.priceBand ? parseKoreanPriceKrw(input.priceBand) ?? undefined : undefined;
-    const isMultiParcel = /외\s*\d+\s*필지|다필지|\d+\s*필지/.test(
+    const isMultiParcel = /(?:외\s*(?:[1-9]\d*|한|두|세)\s*필지|다필지|(?:[2-9]|[1-9]\d+)\s*필지)/.test(
       `${input.privateAddressQuery ?? ''} ${input.facts?.memoSummary ?? ''}`,
     );
     const isRoadOnly =
@@ -267,7 +267,9 @@ export async function POST(req: NextRequest) {
       if (
         llmFacts.explicitTotalDepositManwon &&
         llmFacts.explicitTotalDepositManwon > 0 &&
-        /(?:총|합계|합)\s*[:：]?\s*(?:보증금|전세)?|보증금\s*(?:총|합계|합)/.test(rawAuditMemo)
+        /(?:(?:총|합계|합산)\s*[:：]?\s*(?:임대\s*)?보증금|보증금\s*(?:총액|총합|합계|합산|총|합(?=\s*[:：\d약(])))/.test(
+          rawAuditMemo,
+        )
       ) {
         mergedRawFacts.estimatedDepositManwon = llmFacts.explicitTotalDepositManwon;
       }

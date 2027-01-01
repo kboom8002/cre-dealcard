@@ -62,9 +62,25 @@ const requestSchema = z.object({
 
 function formatUseAprDay(raw: unknown): string {
   const str = String(raw || "").trim();
-  if (/^\d{8}$/.test(str)) return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-  if (/^\d{4}$/.test(str)) return `${str}-01-01`;
+  if (!str) return "";
+  // IM10.1 P1 Fix: Never fabricate "-01-01" when only a 4-digit year is known (Constitution §5)
+  if (/^[12]\d{3}$/.test(str)) return str;
+  if (/^[12]\d{3}[.-](?:0?[1-9]|1[0-2])$/.test(str)) {
+    const [y, m] = str.split(/[.-]/);
+    return `${y}-${m!.padStart(2, "0")}`;
+  }
+  const isoCandidate = /^\d{8}$/.test(str)
+    ? `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`
+    : /^\d{4}-\d{2}-\d{2}$/.test(str)
+      ? str
+      : null;
+  if (isoCandidate) {
+    const stamp = Date.parse(`${isoCandidate}T00:00:00Z`);
+    if (Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === isoCandidate) {
+      return isoCandidate;
+    }
+    return "";
+  }
   return str;
 }
 
@@ -79,13 +95,13 @@ function mapDealCardPostureToIm(
     const memo = String(ctx?.memoText || "");
     const useStr = String(ctx?.use || "");
     const isExplicitDevSite =
-      /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|합필\s*신축|나대지|철거|재건축\s*부지|부지\s*매각)/.test(
+      /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|합필\s*신축|나대지|철거(?!\s*(?:불가|안\s*됨|없음|제외))|재건축\s*부지|부지\s*매각)/.test(
         memo,
       ) || /신축부지|개발부지|토지|나대지/.test(useStr);
     if (isExplicitDevSite && !ctx?.hasActiveLeases) {
       return "development";
     }
-    if (isExplicitDevSite && /신축|철거|나대지|개발\s*(?:용\s*)?부지/.test(memo)) {
+    if (isExplicitDevSite && /(?:신축(?!\s*불가)|철거(?!\s*불가)|나대지|개발\s*(?:용\s*)?부지)/.test(memo)) {
       return "development";
     }
     return "core_income";
@@ -221,7 +237,7 @@ export async function POST(req: NextRequest) {
     ...(reconciledMemo.askingPriceManwon ? { askingPriceManwon: reconciledMemo.askingPriceManwon } : {}),
     ...(reconciledMemo.floorsAbove ? { floorsAbove: reconciledMemo.floorsAbove } : {}),
     ...(reconciledMemo.floorsBelow !== undefined ? { floorsBelow: reconciledMemo.floorsBelow } : {}),
-    ...(reconciledMemo.parkingCount ? { parkingCount: reconciledMemo.parkingCount } : {}),
+    ...(reconciledMemo.parkingCount !== undefined ? { parkingCount: reconciledMemo.parkingCount } : {}),
     ...(reconciledMemo.elevatorCount !== undefined ? { elevatorCount: reconciledMemo.elevatorCount } : {}),
     ...(reconciledMemo.completionYear ? { completionYear: reconciledMemo.completionYear } : {}),
     ...(reconciledMemo.zoning ? { zoning: reconciledMemo.zoning } : {}),
