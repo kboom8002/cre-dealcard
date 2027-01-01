@@ -70,6 +70,9 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/cycle1-wave4b2-t2-snapshot-projector.test.ts",
   "src/tests/qa/cycle1-wave4c-entity-extraction-gate.test.ts",
   "src/tests/qa/cycle1-adversarial-matrix.test.ts",
+  "src/tests/qa/cycle1-wave5a-t1-r2-p0.test.ts",
+  "src/tests/qa/cycle1-wave5b-t1-r2-craft.test.ts",
+  "src/tests/qa/cycle1-wave5c-t2-r2-closure.test.ts",
 ];
 
 const TIERS: Record<Tier, Step[]> = {
