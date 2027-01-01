@@ -35,7 +35,7 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
-import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
+import { projectDealCardSurface } from '@/lib/deal-card/surface-projector';
 import { TERMS } from '@/lib/ux/lexicon';
 
 export type DealCardPreviewViewFilter = 'all' | 'bubble' | 'detail';
@@ -178,45 +178,22 @@ export function KakaoBubblePreview({
     }, 3000);
   };
 
-  const publicDisplay = projectPublicDealCardDisplay(card4);
-  const regionText = publicDisplay.region || '—';
-  const useText = publicDisplay.use || '—';
-  const resolvedAreaRaw = (publicDisplay.area || '').trim();
-  const areaCellLabel = /^대지/.test(resolvedAreaRaw)
-    ? '대지'
-    : /^토지/.test(resolvedAreaRaw)
-    ? '토지'
-    : /^연면적/.test(resolvedAreaRaw)
-    ? '연면적'
-    : TERMS.areaLabel;
-  const resolvedAreaStripped =
-    areaCellLabel !== TERMS.areaLabel
-      ? resolvedAreaRaw.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim()
-      : resolvedAreaRaw;
-  const compactRangeMatch = resolvedAreaStripped.match(
-    /^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/,
-  );
-  const resolvedArea = (
-    compactRangeMatch
-      ? `${compactRangeMatch[1]}~${compactRangeMatch[2]}평`
-      : resolvedAreaStripped
-  ).replace(/^약\s+(\d[\d,]*평대)$/, '$1');
-  const areaText = resolvedArea || '—';
-  const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
-  const areaSqmSuffix = formatAreaBandSqmSuffix(resolvedArea);
-  const rawPriceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '';
-  const hasCardContent = Boolean(
-    card4.region?.trim() ||
-      card4.use?.trim() ||
-      card4.priceBand?.trim() ||
-      card4.points?.some((p) => p?.trim())
-  );
   const isEditorPreview = Boolean(
     onActivateUnit || onInlineChangeHeadline || onInlineChangePoint
   );
-  const isPriceMissingInEditor = !rawPriceText && hasCardContent && isEditorPreview;
-  const priceText =
-    rawPriceText || (hasCardContent ? (isEditorPreview ? '가격 입력 필요' : '가격 협의') : '—');
+  const surface = projectDealCardSurface(card4, { isEditorPreview });
+  const publicDisplay = surface.publicDisplay;
+  const regionText = surface.regionText;
+  const useText = surface.useText;
+  const areaCellLabel = surface.areaLabel;
+  const resolvedArea = surface.areaValue === '—' ? '' : surface.areaValue;
+  const areaText = surface.areaValue;
+  const areaParts = surface.areaParts;
+  const areaSqmSuffix = surface.areaSqmSuffix;
+  const rawPriceText = surface.rawPriceText;
+  const hasCardContent = surface.hasCardContent;
+  const isPriceMissingInEditor = surface.isPriceMissingInEditor;
+  const priceText = surface.priceValue;
   const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
   const hasConfiguredBroker =
     Boolean(cleanBrokerName) &&
@@ -225,10 +202,7 @@ export function KakaoBubblePreview({
 
   // SSOT: 편집기 "한 줄 제목" 입력값(card4.headline)을 그대로 24자 교정해 쓴다.
   // 비어 있을 때만 편집기의 "AI 추천"과 같은 파생 제목을 보여준다 (조용한 불일치 금지).
-  const bubbleTitle =
-    publicDisplay.headline ||
-    repairDealCardLine(card4.headline, DEAL_CARD_HEADLINE_MAX) ||
-    (hasCardContent ? deriveDealCardHeadline(card4) : '한 줄 제목을 입력해 주세요');
+  const bubbleTitle = surface.headline;
 
   const isInlineEditable =
     lifecycle !== 'pre_generation' && Boolean(onInlineChangeHeadline || onInlineChangePoint);

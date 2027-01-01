@@ -19,7 +19,10 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
-import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
+import {
+  DEALCARD_SURFACE_LABELS,
+  formatDealCardAreaProjection,
+} from '@/lib/deal-card/surface-projector';
 import { shouldStripExactAreaFromPublicCard4 } from '@/lib/deal-card/public-snapshot';
 import {
   getInboxState,
@@ -1689,39 +1692,15 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   const { hero, broker, cta, og, pointProvenance } = card;
   const useDisplay = card.postureWidget.assetType || "상업용 매물";
   const rawBandedArea = (hero.bandedArea || "").trim();
-  const hasPublicArea =
-    Boolean(rawBandedArea) &&
-    rawBandedArea !== "—" &&
-    rawBandedArea !== "면적 미정" &&
-    rawBandedArea !== "면적 상세확인" &&
-    !/^(?:연면적|토지면적|대지면적|토지|대지)?\s*0\s*평$/.test(rawBandedArea);
-  const isHiddenInquiryArea = rawBandedArea === "별도 문의";
-  const isLandArea =
-    /^(?:토지면적|토지|대지면적|대지)(?=\s|$|[0-9약])/.test(rawBandedArea) ||
-    (!/^연면적(?=\s|$|[0-9약])/.test(rawBandedArea) &&
-      !isHiddenInquiryArea &&
-      (hero.posture === "development" || hero.posture === "value_add"));
-  const areaFieldLabel = isHiddenInquiryArea
-    ? "면적"
-    : isLandArea
-    ? /^대지/.test(rawBandedArea)
-      ? "대지"
-      : "토지"
-    : "연면적";
-  const areaDisplayRaw = hasPublicArea
-    ? rawBandedArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, "").trim()
-    : "";
-  const areaRangeMatch = areaDisplayRaw.match(/^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/);
-  const areaDisplay = (
-    areaRangeMatch
-      ? `${areaRangeMatch[1]}~${areaRangeMatch[2]}평`
-      : areaDisplayRaw
-  ).replace(/^약\s+(\d[\d,]*평대)$/, "$1");
-  const areaDisplayParts = splitSemanticAreaRangeLabel(areaDisplay);
-  const areaSqmSuffix =
-    hasPublicArea && !isHiddenInquiryArea
-      ? formatAreaBandSqmSuffix(areaDisplay)
-      : null;
+  const areaProj = formatDealCardAreaProjection(rawBandedArea, {
+    posture: hero.posture,
+  });
+  const hasPublicArea = areaProj.hasPublicArea;
+  const isHiddenInquiryArea = areaProj.isHiddenInquiryArea;
+  const areaFieldLabel = areaProj.areaLabel;
+  const areaDisplay = hasPublicArea ? areaProj.areaValue : "";
+  const areaDisplayParts = areaProj.areaParts;
+  const areaSqmSuffix = areaProj.areaSqmSuffix;
   // F-02: 딜카드 편집기는 지역·용도·연면적(또는 토지)·가격 4칸만 편집하므로, 연면적 기준 카드에 미편집 대지 면적대를 임의로 덧붙이지 않는다.
   const secondaryLandBandDisplay = "";
   const resolvedHeroTitle =
@@ -1867,7 +1846,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                     : "col-span-2 min-w-0 py-1.5 break-keep tabular-nums"
                 }
               >
-                <span className="block text-[0.9375rem] font-semibold text-amber-200/90 leading-tight">매매 희망가</span>
+                <span className="block text-[0.9375rem] font-semibold text-amber-200/90 leading-tight">{DEALCARD_SURFACE_LABELS.price}</span>
                 <span
                   data-testid="public-dealcard-price-value"
                   className="block text-[1.375rem] sm:text-[1.5rem] font-black text-[#FBBF24] mt-0.5 leading-tight break-keep [overflow-wrap:normal] whitespace-nowrap tabular-nums tracking-tight"

@@ -21,7 +21,7 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
-import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
+import { projectDealCardSurface } from '@/lib/deal-card/surface-projector';
 import type { BlindViolation } from '@/lib/deal-card/blind-guard';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import type { Card4ImReconciliationResult } from '@/lib/deal-card/memo-pairing';
@@ -408,29 +408,12 @@ export function PreSendConfirmationSheet({
   const isStaleConflict =
     Boolean(isStaleRevision) || publishError?.code === 'VERSION_CONFLICT';
 
-  const publicDisplay = projectPublicDealCardDisplay(card4);
+  const surface = projectDealCardSurface(card4);
+  const publicDisplay = surface.publicDisplay;
   const resolvedRegion = publicDisplay.region;
   const resolvedUse = publicDisplay.use;
-  const resolvedAreaRaw = (publicDisplay.area || '').trim();
-  const areaCellLabel = /^대지/.test(resolvedAreaRaw)
-    ? '대지'
-    : /^토지/.test(resolvedAreaRaw)
-    ? '토지'
-    : /^연면적/.test(resolvedAreaRaw)
-    ? '연면적'
-    : TERMS.areaLabel;
-  const resolvedAreaStripped =
-    areaCellLabel !== TERMS.areaLabel
-      ? resolvedAreaRaw.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim()
-      : resolvedAreaRaw;
-  const compactAreaRangeMatch = resolvedAreaStripped.match(
-    /^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/,
-  );
-  const resolvedArea = (
-    compactAreaRangeMatch
-      ? `${compactAreaRangeMatch[1]}~${compactAreaRangeMatch[2]}평`
-      : resolvedAreaStripped
-  ).replace(/^약\s+(\d[\d,]*평대)$/, '$1');
+  const areaCellLabel = surface.areaLabel;
+  const resolvedArea = surface.areaValue === '—' ? '' : surface.areaValue;
   const resolvedPriceBand = publicDisplay.priceBand;
   const resolvedPoints = publicDisplay.points
     .map((p) => (p || '').trim())
@@ -441,8 +424,8 @@ export function PreSendConfirmationSheet({
     publicDisplay.headline ||
     repairDealCardLine(card4.headline) ||
     generateAiOgHeadline(card4);
-  const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
-  const areaSqmSuffix = formatAreaBandSqmSuffix(resolvedArea);
+  const areaParts = surface.areaParts;
+  const areaSqmSuffix = surface.areaSqmSuffix;
   const publicOgHash = card4.disclosurePolicy
     ? computeCard4Hash({
         ...card4,

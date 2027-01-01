@@ -13,7 +13,10 @@ import {
   projectPublicDealCardDisplay,
   resolvePublicDealCardArea,
 } from '@/lib/deal-card/readiness';
-import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
+import {
+  DEALCARD_SURFACE_LABELS,
+  formatDealCardAreaProjection,
+} from '@/lib/deal-card/surface-projector';
 import { formatPriceRange, parseLegacyBand } from '@/lib/deal-card/price-band';
 import { collectSensitiveNeedles, maskNeedles } from '@/domain/public-projection/deal-card';
 import { cleanBlindPoints } from '@/lib/deal-card/blind-guard';
@@ -604,18 +607,23 @@ export async function GET(
   const displayRegion = sanitizeV2Text(region, '-');
   const displayUse = sanitizeV2Text(use, '-');
   const rawDisplayArea = sanitizeV2Text(compactOgAreaLabel(areaLabel), '-');
+  const ogAreaProj = formatDealCardAreaProjection(rawDisplayArea, {
+    posture: effectiveAreaCard4.posture,
+    areaMode: effectiveAreaCard4.disclosurePolicy?.areaMode,
+  });
   const ogAreaFieldLabel =
     effectiveAreaCard4.disclosurePolicy?.areaMode === 'hidden' || rawDisplayArea === '별도 문의'
-      ? '면적'
-      : /^(?:토지면적|토지|대지면적|대지)/.test(rawDisplayArea) ||
+      ? DEALCARD_SURFACE_LABELS.areaFallback
+      : ogAreaProj.areaLabel === DEALCARD_SURFACE_LABELS.areaLand ||
+          ogAreaProj.areaLabel === DEALCARD_SURFACE_LABELS.areaLandAlt ||
           effectiveAreaCard4.posture === 'value_add'
-        ? '토지'
-        : '연면적';
+        ? DEALCARD_SURFACE_LABELS.areaLand
+        : DEALCARD_SURFACE_LABELS.areaGfa;
   const displayArea =
-    ogAreaFieldLabel !== '면적'
-      ? rawDisplayArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim() || rawDisplayArea
+    ogAreaFieldLabel !== DEALCARD_SURFACE_LABELS.areaFallback
+      ? ogAreaProj.areaValue || rawDisplayArea
       : rawDisplayArea;
-  const rawAreaSqmSub = formatAreaBandSqmSuffix(displayArea);
+  const rawAreaSqmSub = ogAreaProj.areaSqmSuffix;
   const hasSqmGlyph = !fontData.glyphs || fontData.glyphs.has(0x33a1);
   const hasSup2Glyph = !fontData.glyphs || fontData.glyphs.has(0x00b2);
   const ogSqmUnit = hasSqmGlyph ? '㎡' : hasSup2Glyph ? 'm²' : '제곱미터';
