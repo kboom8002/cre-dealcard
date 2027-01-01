@@ -1,4 +1,5 @@
 import {
+  bracketYearDecadeLabel,
   formatCanonicalBlindAreaBand,
   formatBlindOfficialLandPriceBand,
   formatNonInflatingBlindParking,
@@ -1151,13 +1152,6 @@ function bracketSqmBounds(sqm: number, step = 10): { lo: number; hi: number } {
   const lo = Math.max(step, Math.floor((sqm - step) / step) * step);
   const hi = Math.max(lo + step, Math.ceil((sqm + 7) / step) * step);
   return { lo, hi };
-}
-
-function bracketYearDecadeLabel(yr: number): string {
-  if (!Number.isFinite(yr) || yr < 1900) return '';
-  const decade = Math.floor(yr / 10) * 10;
-  const half = yr % 10 >= 5 ? '후반' : '초반';
-  return `${decade}년대 ${half}`;
 }
 
 function bracketPyeongBounds(sqm: number): { label: string; minPy: number; maxPy: number } {

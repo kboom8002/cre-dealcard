@@ -734,10 +734,28 @@ export function bracketYearDecadeLabel(input: number | string | null | undefined
           const m = String(input ?? '').match(/(19\d{2}|20\d{2})/);
           return m ? Number(m[1]) : NaN;
         })();
-  if (!Number.isFinite(yr) || yr < 1900) return '';
+  if (!Number.isFinite(yr) || yr < 1900 || yr > 2100) return '';
   const decade = Math.floor(yr / 10) * 10;
-  const half = yr % 10 >= 5 ? '후반' : '초반';
+  const rem = yr % 10;
+  const half = rem <= 3 ? '초반' : rem <= 6 ? '중반' : '후반';
   return `${decade}년대 ${half}`;
+}
+
+/**
+ * Collapses repeated blind tenant placeholder tokens (e.g. `임차업종·임차업종·임차업종` -> `복수 임차인`).
+ * Client-safe SSOT shared by Web IM, Editor preview, and PPTX/PDF renderers.
+ */
+export function collapseRepeatedBlindTenantPlaceholders(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(
+      /(?:약\s*\d[\d,~-]*평\s*)?(?:임차업종|상호\s*비공개)(?:\s*[·,/]\s*(?:약\s*\d[\d,~-]*평\s*)?(?:임차업종|상호\s*비공개))+(?:에게|이|가|은|는|을|를)?/g,
+      (m) => {
+        const tailM = m.match(/(에게|이|가|은|는|을|를)$/);
+        return `복수 임차인${tailM ? tailM[1] : ''}`;
+      },
+    )
+    .replace(/임차업종(?:\s+임차업종)+/g, '임차업종');
 }
 
 /**
@@ -809,10 +827,9 @@ export function maskBlindHighlightSpecProse(raw?: string | null): string {
       /\b(19\d{2}|20\d{2})\s*년(?:\s*\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?)?\s*(준공|사용승인|신축)/g,
       (_m, yrStr: string, tail: string) => {
         const yr = parseInt(yrStr, 10);
-        if (!Number.isFinite(yr) || yr < 1950 || yr > 2100) return _m;
-        const decade = Math.floor(yr / 10) * 10;
-        const half = yr % 10 >= 5 ? '후반' : '초반';
-        return `${decade}년대 ${half} ${tail === '신축' ? '준공' : '사용승인'}`;
+        const dl = bracketYearDecadeLabel(yr);
+        if (!dl) return _m;
+        return `${dl} ${tail === '신축' ? '준공' : '사용승인'}`;
       },
     )
     // Exact parking / vehicle counts (skip already-banded "5대 미만" / "N대 이상" / "약 N대 내외")

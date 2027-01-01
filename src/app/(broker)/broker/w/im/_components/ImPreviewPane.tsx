@@ -33,6 +33,7 @@ import {
 } from "@/domain/building/mobile-im/broker-extras";
 import {
   bracketYearDecadeLabel,
+  collapseRepeatedBlindTenantPlaceholders,
   formatCanonicalBlindAreaBand,
   formatCanonicalBlindUnitPriceRangePerPy,
   formatImPublicTitle,
@@ -565,6 +566,7 @@ export function ImPreviewPane({
                         for (const tName of names) {
                           out = replaceTenantBrandInKoreanProse(out, tName, "임차업종");
                         }
+                        out = collapseRepeatedBlindTenantPlaceholders(out);
                       }
                       return out;
                     };

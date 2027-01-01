@@ -67,7 +67,8 @@ export function resolveLeaseOccupancy(lease: LeaseLike): LeaseOccupancy {
   return '임대중';
 }
 
-export const isVacantLeaseRow = (lease: LeaseLike): boolean => resolveLeaseOccupancy(lease) === '공실';
+export const isVacantLeaseRow = (lease: LeaseLike): boolean =>
+  !isUnconfirmedLeaseRow(lease) && resolveLeaseOccupancy(lease) === '공실';
 export const isOwnerUseLeaseRow = (lease: LeaseLike): boolean => resolveLeaseOccupancy(lease) === '자가사용';
 export const isJeonseLeaseRow = (lease: LeaseLike): boolean => {
   if (!lease) return false;

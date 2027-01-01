@@ -275,12 +275,17 @@ export function computeRentRollColumnWidths(
   headers: string[], rows: string[][], totalW: number, headerPt: number, bodyPt: number, pad = 0.14,
 ): number[] {
   const need = headers.map((h, c) => {
+    const isCurrencyTotalCol = /보증금|월임대료|관리비|월합계|월세/.test(h);
     let w = textWidthIn(h, headerPt, true);
-    for (const r of rows) w = Math.max(w, textWidthIn(r[c] ?? '', bodyPt, true));
+    for (const r of rows) {
+      const measured = textWidthIn(r[c] ?? '', bodyPt, true);
+      w = Math.max(w, isCurrencyTotalCol ? measured * 1.16 : measured);
+    }
     // 한 열(긴 임차인명 등)이 표 폭을 독식하지 않도록 상한. D7: 텍스트 열(임차인·용도·업종·비고)은 0.30, 숫자 열은 0.24
     const cap = (h === '임차인' || h === '용도' || h === '업종' || h === RENTROLL_NOTE_HEADER) ? 0.30 : 0.24;
-    const minW = h === RENTROLL_NOTE_HEADER ? 1.24 : 0.42;
-    return Math.min(totalW * cap, Math.max(minW, w + pad));
+    const minW = h === RENTROLL_NOTE_HEADER ? 1.24 : isCurrencyTotalCol ? 0.72 : 0.42;
+    const extraPad = isCurrencyTotalCol ? pad + 0.06 : pad;
+    return Math.min(totalW * cap, Math.max(minW, w + extraPad));
   });
   const sum = need.reduce((a, b) => a + b, 0);
   const raw = sum <= totalW

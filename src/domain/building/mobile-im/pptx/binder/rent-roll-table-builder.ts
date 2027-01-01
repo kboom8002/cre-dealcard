@@ -329,8 +329,20 @@ export function bindRentRollTable(
         .map(groupKey),
     );
 
+    const rawPhysicalLeases = floorLeases.filter((l: any) => {
+      const fl = String(l?.floor ?? '').trim();
+      const un = String(l?.unit_label ?? l?.unit ?? '').trim();
+      const us = String(l?.use ?? l?.tenant_type ?? '').trim();
+      return !(
+        /^(?:전층\s*합계|건물\s*전체|임대\s*합계|전세\s*합계|합계|총계|소계|전체\s*합계|확인분\s*합계|전층)$/.test(fl) ||
+        un === '건물 전체' ||
+        /^(?:임대|전세|전층|확인분)\s*합계$/.test(us)
+      );
+    });
+    const effectiveFloorLeases = rawPhysicalLeases.length > 0 ? rawPhysicalLeases : floorLeases;
+
     let maskSeq = 0; // 상호 미기재 임차인 마스킹 라벨 순번 (임차인 A, B, C …)
-    const rrRows = floorLeases.map((l: any, rowIdx: number) => {
+    const rrRows = effectiveFloorLeases.map((l: any, rowIdx: number) => {
       const rawFlr = String(l.floor || '').trim();
       const rawUnit = String(l.unit_label || l.unit || '').trim();
       const resolvedFlr = splitFloorAndUnit(rawFlr || rawUnit, rawFlr ? rawUnit : undefined);

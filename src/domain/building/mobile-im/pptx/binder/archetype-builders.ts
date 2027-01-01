@@ -1002,15 +1002,21 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
     if (Number.isFinite(exc) && exc > 0) return exc;
     return 0;
   };
-  const vacants = leases.filter(isVacant);
-  const unconfirmedCount = leases.filter((fl: any) => {
-    const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
-    return st === 'unconfirmed' || /미확인/.test(String(fl.tenant_name ?? fl.tenant ?? ''));
-  }).length;
+  const isUnconfirmed = (fl: any): boolean => {
+    const st = String(fl?.status ?? fl?.lease_state ?? '').trim().toLowerCase();
+    return (
+      st === 'unconfirmed' ||
+      st === '미확인' ||
+      /임대\s*(?:현황|여부)\s*미확인|공실\s*여부\s*미확인/.test(
+        `${fl?.tenant_name ?? fl?.tenant ?? ''} ${fl?.note ?? ''}`,
+      )
+    );
+  };
+  const vacants = leases.filter((fl: any) => !isUnconfirmed(fl) && isVacant(fl));
+  const unconfirmedCount = leases.filter(isUnconfirmed).length;
   const confirmedLeasableCount = leases.filter((fl: any) => {
     if (isNonLeasableLeaseRow(fl) || isOwnerUseLeaseRow(fl)) return false;
-    const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
-    return st !== 'unconfirmed' && !/미확인/.test(String(fl.tenant_name ?? fl.tenant ?? ''));
+    return !isUnconfirmed(fl);
   }).length;
   if (vacants.length === 0) {
     if (unconfirmedCount > 0) {
@@ -1044,15 +1050,18 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
     return '공실 없음 (공실률 0%)';
   }
   const vacArea = vacants.reduce((s: number, fl: any) => s + areaSqm(fl), 0);
-  // 분모 = 임대 가능 면적 (비임대 공용·설비, 자가사용 제외 — summarizeLeaseOccupancy 공실률 정의와 동일)
+  // 분모 = 확인된 임대 가능 면적 (비임대 공용·설비, 자가사용, 미확인 행 제외)
   const totalArea = leases
-    .filter((fl: any) => !isNonLeasableLeaseRow(fl) && !isOwnerUseLeaseRow(fl))
+    .filter((fl: any) => !isNonLeasableLeaseRow(fl) && !isOwnerUseLeaseRow(fl) && !isUnconfirmed(fl))
     .reduce((s: number, fl: any) => s + areaSqm(fl), 0);
   let out = `공실 ${vacants.length}개 호실`;
   const vacText = formatLeaseAreaCompact(vacArea, unit);
   if (vacText) {
     out += ` · ${vacText}`;
     if (totalArea > 0) out += ` (${((vacArea / totalArea) * 100).toFixed(1)}%)`;
+  }
+  if (unconfirmedCount > 0) {
+    out += ` (미확인 ${unconfirmedCount}호실 제외)`;
   }
   return out;
 }

@@ -2513,7 +2513,10 @@ export function MobileIMViewer({
                     for (const { token, sector } of sortedTenants) {
                       outPt = replaceTenantBrandInKoreanProse(outPt, token, sector);
                     }
-                    outPt = outPt.replace(/(?:임차인\s+)[가-힣A-Za-z0-9]{2,20}/g, "임차업종");
+                    outPt = outPt.replace(
+                      /(?:임차인\s+)(?!(?:협의|승계|모집|유치|교체|명도|구성|변경|확인|현황|계약|정보|모두|전원|대상|측|간|별))[가-힣A-Za-z0-9]{2,20}/g,
+                      "임차업종",
+                    );
                     outPt = collapseRepeatedBlindTenantPlaceholders(outPt);
                   }
                   if (disclosurePolicy.hideAddressDetail) {
@@ -3028,14 +3031,16 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">토지 이용 계획</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-base">
-            {Number(landAreaSqm) > 0 && (
+            {(Number(landAreaSqm) > 0 || (disclosurePolicy.hideAddressDetail && (initialDoc as any)?.blindSnapshot?.landDisplay && (initialDoc as any)?.blindSnapshot?.landDisplay !== '-')) && (
               <div className="p-3 bg-[#FAF9F5] rounded-lg">
                 <span className="text-sm font-semibold text-[#64748B] block">
                   {multiParcels.length >= 2 ? `대지면적 (${multiParcels.length}필지 합계)` : "대지면적"}
                 </span>
                 <strong className="text-base text-[#0F172A] tabular-nums">
                   {disclosurePolicy.hideAddressDetail
-                    ? formatCanonicalBlindAreaBand(landAreaSqm)
+                    ? (initialDoc as any)?.blindSnapshot?.landDisplay && (initialDoc as any)?.blindSnapshot?.landDisplay !== '-'
+                      ? (initialDoc as any).blindSnapshot.landDisplay
+                      : formatCanonicalBlindAreaBand(landAreaSqm)
                     : (() => {
                         const rawLandPy = Number(landAreaPyeong || 0);
                         const snappedLandPy = Math.abs(rawLandPy - Math.round(rawLandPy)) < 0.05 ? Math.round(rawLandPy) : Math.round(rawLandPy * 10) / 10;

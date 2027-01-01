@@ -47,9 +47,10 @@ export function renderRentRollSlide(
     : Array.isArray(data.tables?.[0]?.rows)
       ? data.tables[0].rows
       : [];
-  const dataRows = sortRentRollTopDown(
-    rawRows.filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim())),
+  const filteredNonSummary = rawRows.filter(
+    (r) => !/합계|총계|소계|Total|건물\s*전체/i.test(String(r?.[0] ?? '').trim()),
   );
+  const dataRows = sortRentRollTopDown(filteredNonSummary.length > 0 ? filteredNonSummary : rawRows);
   const baselineRows: RentRollRow[] = Array.isArray(data.baselineRows) ? data.baselineRows : [];
   const isExpected = /expected/i.test(String(kicker || '')) || /기대수익률|예상/.test(String(title || ''));
   const summarySourceRows: RentRollRow[] = Array.isArray(data.fullTableRowsForSummary)

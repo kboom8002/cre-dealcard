@@ -22,6 +22,7 @@ import {
   type TriStateOccupancySummary,
 } from '../tri-state-specs';
 import {
+  bracketYearDecadeLabel,
   extractImDisclosurePolicyFromBody,
   formatCanonicalBlindAreaBand,
   formatCanonicalBlindUnitPriceRangePerPy,
@@ -92,11 +93,7 @@ function formatSqmFixed2(sqm: number): string {
 }
 
 function formatYearDecade(year: number): string {
-  if (!Number.isFinite(year) || year < 1900 || year > 2100) return '';
-  const decade = Math.floor(year / 10) * 10;
-  const rem = year % 10;
-  const half = rem <= 3 ? '초반' : rem <= 6 ? '중반' : '후반';
-  return `${decade}년대 ${half}`;
+  return bracketYearDecadeLabel(year);
 }
 
 function formatApprovalDate(rawDate: unknown, isBlind: boolean): string {

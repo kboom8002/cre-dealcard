@@ -1866,8 +1866,8 @@ export function buildBasicImSlides(params: {
             photoEntries.length > 0
               ? `사진 ${photoEntries.length}장`
               : resolvedSlidePolicy.hideAddressDetail
-                ? "동 중심 위치도 표시"
-                : "등록 사진 없음 (위치도·지적도 표시)",
+                ? "등록 사진 없음 (현장 실사 체크리스트 표시)"
+                : "등록 사진 없음 (현장 실사 체크리스트 표시)",
         },
       ];
     })(),

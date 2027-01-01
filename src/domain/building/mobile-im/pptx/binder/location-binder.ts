@@ -37,7 +37,7 @@ export async function bindLocationSections(
       locTransit = `${sName} 도보 ${wMin}분` + (dM ? ` (약 ${dM}m)` : '');
     } else {
       const locWalk = input.doc.body?.ssot_summary?.station_walk_min;
-      locTransit = locWalk ? `지하철역 도보 ${locWalk}분 역세권` : '지하철 및 간선버스 인접';
+      locTransit = locWalk ? `지하철역 도보 ${locWalk}분 역세권` : '확인 전 · 현장 실사 시 확인';
     }
 
     const locRows: [string, string][] = [
@@ -177,7 +177,7 @@ export async function bindLocationSections(
       } else if (ssot.station_walk_min) {
         locRows.push(['대중교통', `지하철역 도보 ${ssot.station_walk_min}분 역세권`]);
       } else {
-        locRows.push(['대중교통', '지하철 및 간선버스 인접']);
+        locRows.push(['대중교통', '확인 전 · 현장 실사 시 확인']);
       }
       const road = ssot.road_condition ?? input.building?.road_condition;
       if (road) locRows.push(['도로·접근성', String(road)]);
