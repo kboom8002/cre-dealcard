@@ -218,9 +218,14 @@ function maskRentRollRowArray(
     );
   }
   const next = [...row];
+  const rowHasUnconfirmed = row.some((c) => /미확인/.test(String(c ?? '')));
   if (next.length >= 12) {
     const pair = maskImTenantCellPair(
-      { tenant: String(next[3] ?? ''), use: String(next[2] ?? '') },
+      {
+        tenant: String(next[3] ?? ''),
+        use: String(next[2] ?? ''),
+        ...(rowHasUnconfirmed ? { status: 'unconfirmed' } : {}),
+      },
       policy,
     );
     next[3] = pair.tenant;
@@ -229,10 +234,18 @@ function maskRentRollRowArray(
     const hasProCols =
       Array.isArray(headers) && headers.length === 7 && headers[0] === '호실';
     if (hasProCols || (next.length === 7 && !headers)) {
-      next[1] = maskImTenantDisplay({ use: String(next[1] ?? '') }, policy, '-');
+      next[1] = maskImTenantDisplay(
+        { use: String(next[1] ?? ''), ...(rowHasUnconfirmed ? { status: 'unconfirmed' } : {}) },
+        policy,
+        '-',
+      );
     } else if (next.length >= 3) {
       const pair = maskImTenantCellPair(
-        { tenant: String(next[1] ?? ''), use: String(next[2] ?? '') },
+        {
+          tenant: String(next[1] ?? ''),
+          use: String(next[2] ?? ''),
+          ...(rowHasUnconfirmed ? { status: 'unconfirmed' } : {}),
+        },
         policy,
       );
       next[1] = pair.tenant;
@@ -1279,7 +1292,7 @@ function applyBlindAntiTriangulation(
           const hasNoElev = /승강기\s*없음|승강기\s*0대|^없음$/.test(val);
           const pMatch = val.match(/(\d+)\s*대/);
           const park = pMatch ? Number(pMatch[1]) : 0;
-          const approxLabel = park > 0 ? (park <= 5 ? '주차 5대 미만' : `주차 약 ${Math.ceil(park / 5) * 5}대 내외`) : '';
+          const approxLabel = park > 0 ? (park < 5 ? '주차 5대 미만' : `주차 약 ${Math.ceil(park / 5) * 5}대 내외`) : '';
           if (hasNoElev && approxLabel) return [key, `${approxLabel} / 승강기 없음`];
           if (hasNoElev) return [key, '승강기 없음'];
           if (approxLabel) return [key, approxLabel];
@@ -1713,8 +1726,20 @@ function applyBlindAntiTriangulation(
       (s: number, r) => s + extractFirstNumber(String(r[primaryAreaIdx] ?? '')),
       0,
     );
+    const unconfirmedCnt = sourceRowsForSum.filter((r) =>
+      r.some((cell) => /미확인/.test(String(cell ?? ''))),
+    ).length;
+    if (unconfirmedCnt > 0) {
+      const confirmedCnt = Math.max(0, dataRowCount - unconfirmedCnt);
+      const existingLbl = String(sec.summaryUnitCountLabel ?? '');
+      if (!/확인\s*\d+\/\d+호실/.test(existingLbl)) {
+        sec.summaryUnitCountLabel = `확인 ${confirmedCnt}/${dataRowCount}호실 (미확인 ${unconfirmedCnt}호실 제외)`;
+      }
+    }
     if (maskIndividualUnitsDeeply) {
-      sec.summaryUnitCountLabel = `${dataRowCount}개 호실`;
+      if (unconfirmedCnt === 0) {
+        sec.summaryUnitCountLabel = `${dataRowCount}개 호실`;
+      }
       sec.blindAreaColumnHeader = '계약면적(㎡)';
       sec.blindTotalAreaLabel = rowLeasedAreaSum > 0 ? '비공개' : '-';
     } else {

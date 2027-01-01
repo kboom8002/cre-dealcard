@@ -450,6 +450,11 @@ export function maskImTenantCellPair(
     rawTenant === '공실';
   const isOwner =
     stateStr === 'owner' || stateStr === '자가사용' || rawTenant === '자가사용';
+  const isUnconfirmed =
+    stateStr === 'unconfirmed' ||
+    stateStr === '미확인' ||
+    /미확인/.test(rawTenant) ||
+    /미확인/.test(rawUse);
 
   if (isVacant) {
     return { tenant: '공실', use: extractCleanUseWithoutTenant(rawUse, rawTenant) || '-' };
@@ -457,6 +462,9 @@ export function maskImTenantCellPair(
   if (isOwner) {
     const cu = extractCleanUseWithoutTenant(rawUse, rawTenant);
     return { tenant: '자가사용', use: cu && cu !== '자가사용' ? cu : '-' };
+  }
+  if (isUnconfirmed) {
+    return { tenant: '임대 현황 미확인', use: '-' };
   }
 
   const cleanUse = extractCleanUseWithoutTenant(rawUse, rawTenant);
@@ -648,7 +656,7 @@ export function stripLotNumberForPublicCopy(raw?: string | null): string {
   if (!input) return '';
   return input
     .replace(
-      /([가-힣0-9]+(?:동|로)\s*\d+가|[가-힣]+(?:동|읍|면|리|대로|번길|로|길))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*(?:\s*외\s*\d*\s*필지)?/g,
+      /(?!(?:렌트프|프|관|수|권|금|복|유|불|정|처|분|심|원|합|세|감|영|대|격|괴|성)리(?=\s))([가-힣0-9]+(?:동|로)\s*\d+가|[가-힣]+(?:동|읍|면|리|대로|번길|로|길))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*(?:\s*외\s*\d*\s*필지)?(?!\s*(?:~|～|개월|년|일|평|㎡|%|대|호|층))/g,
       '$1',
     )
     // Do NOT strip ISO/calendar dates like "2019-05-30" or "2019-05" fragments (F-09)
@@ -773,6 +781,46 @@ export function replaceTenantBrandInKoreanProse(
   }
   result += raw.slice(lastIdx);
   return result;
+}
+
+/**
+ * Masks exact parking counts, exact approval years, and exact areas inside blind IM highlight prose
+ * (ChatGPT T2-06, Claude T2-03/T2-04). Already-banded ranges (e.g. `50~100평`, `약 10대 내외`) are preserved.
+ */
+export function maskBlindHighlightSpecProse(raw?: string | null): string {
+  const input = String(raw ?? '');
+  if (!input) return '';
+  return input
+    // Exact approval year -> decade half label (e.g. "2019년 준공" -> "2010년대 후반 사용승인")
+    .replace(
+      /\b(19\d{2}|20\d{2})\s*년(?:\s*\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?)?\s*(준공|사용승인|신축)/g,
+      (_m, yrStr: string, tail: string) => {
+        const yr = parseInt(yrStr, 10);
+        if (!Number.isFinite(yr) || yr < 1950 || yr > 2100) return _m;
+        const decade = Math.floor(yr / 10) * 10;
+        const half = yr % 10 >= 5 ? '후반' : '초반';
+        return `${decade}년대 ${half} ${tail === '신축' ? '준공' : '사용승인'}`;
+      },
+    )
+    // Exact parking counts (skip already-banded "5대 미만" / "약 N대 내외" / "N대 이상")
+    .replace(
+      /(주차\s*(?:가능\s*|총\s*)?)(\d+)\s*대(?!\s*(?:미만|이상|내외|대))/g,
+      (_m, prefix: string, cntStr: string) => {
+        const cnt = parseInt(cntStr, 10);
+        if (!Number.isFinite(cnt) || cnt <= 0) return _m;
+        if (cnt < 5) return `${prefix}5대 미만`;
+        return `${prefix}약 ${Math.ceil(cnt / 5) * 5}대 내외`;
+      },
+    )
+    // Exact parenthesized or standalone sqm values inside prose (skip ranges with ~)
+    .replace(
+      /(?<![~～\-]\s*)(\d[\d,.]*)\s*(?:㎡|m²|m2)(?!\s*(?:[~～\-]|대\b))/gi,
+      (_m, numStr: string) => {
+        const sqm = parseFloat(numStr.replace(/,/g, ''));
+        if (!Number.isFinite(sqm) || sqm <= 0) return _m;
+        return formatCanonicalBlindAreaBand(sqm);
+      },
+    );
 }
 
 

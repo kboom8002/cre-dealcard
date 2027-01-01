@@ -67,6 +67,36 @@ export function renderLandSlide(
   const nativeLotBadge = String(data.nativeLotBadge || '').trim();
   const sitePhysicalSummary = String(data.sitePhysicalSummary || '').trim();
 
+  const parcelRows: Array<{ jibun?: string; landCategory?: string; areaSqm?: number; zoning?: string }> =
+    Array.isArray(data.parcelRows)
+      ? data.parcelRows
+      : Array.isArray(data.body?.parcels)
+        ? data.body.parcels
+        : [];
+  const parcelTableHtml =
+    !isBlindLand && parcelRows.length >= 2
+      ? `<div class="land-section">
+          <div class="sec-sub-label">구성 필지 (${parcelRows.length}필지)</div>
+          <table class="kv-clean compact">
+            <tbody>
+              ${parcelRows
+                .slice(0, 6)
+                .map((p, idx) => {
+                  const pArea = Number(p.areaSqm ?? (p as any).area_sqm ?? 0);
+                  const pJibun = String(p.jibun ?? (p as any).address ?? `필지 ${idx + 1}`).trim();
+                  const pCat = String(p.landCategory ?? (p as any).land_category ?? '대').trim();
+                  const areaTxt =
+                    pArea > 0
+                      ? `${pArea.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${formatPyeong(pArea, 1)}평)`
+                      : '확인 중';
+                  return `<tr><th>${esc(pJibun)} (${esc(pCat)})</th><td>${esc(areaTxt)}</td></tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>`
+      : '';
+
   const leftHtml = `<div class="land-left">
     <div class="land-section">
       <div class="sec-sub-label">토지개요</div>
@@ -79,6 +109,7 @@ export function renderLandSlide(
         </tbody>
       </table>
     </div>
+    ${parcelTableHtml}
     <div class="land-section">
       <div class="sec-sub-label">토지이용계획</div>
       <table class="kv-clean compact">

@@ -23,7 +23,7 @@ import {
 } from '../tri-state-specs';
 import {
   extractImDisclosurePolicyFromBody,
-  formatBlindAreaBand,
+  formatCanonicalBlindAreaBand,
   formatCanonicalBlindUnitPriceRangePerPy,
   maskImAddressToDong,
   type ImDisclosurePolicy,
@@ -171,7 +171,7 @@ export function projectImDisplaySnapshot(
   const grossPyExact2 = grossSqm > 0 ? Math.round(sqmToPyeong(grossSqm) * 100) / 100 : 0;
   const grossPyDisplay1 = grossSqm > 0 ? Number(sqmToPyeong(grossSqm).toFixed(1)) : 0;
 
-  // SSOT parity: ALWAYS divide by 2-decimal rounded pyeong (`landPyExact2` / `grossPyExact2`)
+  // SSOT parity: ALWAYS divide by 2-decimal rounded canonical pyeong (`landPyExact2` / `grossPyExact2`)
   const landPerPyeongManwon =
     askManwon > 0 && landPyExact2 > 0 ? Math.round(askManwon / landPyExact2) : 0;
   const gfaPerPyeongManwon =
@@ -184,13 +184,13 @@ export function projectImDisplaySnapshot(
   const landDisplay =
     landSqm > 0
       ? isBlind
-        ? formatBlindAreaBand(landSqm)
+        ? formatCanonicalBlindAreaBand(landSqm)
         : `${formatSqmFixed2(landSqm)}㎡ (${landPyDisplay1}평)`
       : '-';
   const grossDisplay =
     grossSqm > 0
       ? isBlind
-        ? formatBlindAreaBand(grossSqm)
+        ? formatCanonicalBlindAreaBand(grossSqm)
         : `${formatSqmFixed2(grossSqm)}㎡ (${grossPyDisplay1}평)`
       : '-';
 

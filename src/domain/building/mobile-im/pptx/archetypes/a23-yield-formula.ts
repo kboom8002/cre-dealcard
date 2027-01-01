@@ -975,7 +975,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   if (!showRichRightCard) {
     const chartY = cardY;
     const chartH = cardH;
-    const askPerLandPy = landAreaSqm > 0 && askingPrice > 0 ? (askingPrice / landAreaSqm) * SQM_RATIO : 0;
+    const canonLandPyFallback =
+      landAreaSqm > 0 ? Math.round((landAreaSqm / SQM_RATIO) * 100) / 100 : 0;
+    const askPerLandPy = canonLandPyFallback > 0 && askingPrice > 0 ? askingPrice / canonLandPyFallback : 0;
     const landUnitLine = askPerLandPy > 0 ? `토지 평당가 ${fmtPyeongPrice(askPerLandPy)} 기준 · ` : '';
     L.fallbackCard(slide, rightX, chartY, rightW, chartH, {
       badge: '단가 기준',

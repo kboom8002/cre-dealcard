@@ -84,6 +84,7 @@ import {
   maskImTenantDisplay,
   replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
+  maskBlindHighlightSpecProse,
   scrubExactAreasInProse,
   stripLotNumberForPublicCopy,
 } from "@/domain/building/mobile-im/disclosure-policy";
@@ -1196,13 +1197,12 @@ export function MobileIMViewer({
       : rawRentRows.filter((r: any) => {
           if (!r) return false;
           const rawSt = String(r.status || "").trim().toLowerCase();
-          if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse") return true;
+          if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse" || rawSt === "unconfirmed") return true;
           const joinedMeta = `${String(r.tenantName || r.tenant_name || "")} ${String(r.note || r.remarks || "")} ${String(r.contract_scope || r.contractScope || "")} ${String(r.use || "")}`;
           const isMergedChildRow =
             rawSt === "merged_contract" ||
             /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joinedMeta);
           if (isMergedChildRow && String(r.floor || "").trim()) return true;
-          if (rawSt === "unconfirmed") return false;
           const hasDep =
             (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
             (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
@@ -2517,7 +2517,7 @@ export function MobileIMViewer({
                     outPt = collapseRepeatedBlindTenantPlaceholders(outPt);
                   }
                   if (disclosurePolicy.hideAddressDetail) {
-                    outPt = scrubExactAreasInProse(outPt);
+                    outPt = maskBlindHighlightSpecProse(scrubExactAreasInProse(outPt));
                   }
                   outPt = maskImAddressInProse(outPt, disclosurePolicy);
                   return (

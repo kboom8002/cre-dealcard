@@ -1246,7 +1246,7 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
           ? input.data.coverSummaryItems
           : [];
         const landM2Cov = Number(ssotCov.land_area_sqm ?? 0);
-        const landPyExactCov = landM2Cov > 0 ? landM2Cov / 3.305785 : 0;
+        const landPyExactCov = landM2Cov > 0 ? Math.round((landM2Cov / 3.305785) * 100) / 100 : 0;
         const landPyCov = landPyExactCov > 0 ? Math.round(landPyExactCov) : 0;
         const askManCov = Number(ssotCov.asking_price_manwon ?? input.data?.asking_price_manwon ?? 0);
         const landUnitManCov = landPyExactCov > 0 && askManCov > 0 ? Math.round(askManCov / landPyExactCov) : 0;

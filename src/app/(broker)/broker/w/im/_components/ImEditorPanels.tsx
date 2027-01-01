@@ -1663,10 +1663,13 @@ export function ImEditorPanels({
               {askingPriceManwon > 0 && Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
                 <span className="rounded bg-[#E2E8F0] px-2 py-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
                   대지 평당{" "}
-                  {Math.round(
-                    (askingPriceManwon * 3.305785) /
-                      Number(String(landAreaSqm || "").replace(/,/g, ""))
-                  ).toLocaleString()}
+                  {(() => {
+                    const sqm = Number(String(landAreaSqm || "").replace(/,/g, ""));
+                    const canonPy = sqm > 0 ? Math.round(m2ToPyeong(sqm) * 100) / 100 : 0;
+                    return canonPy > 0
+                      ? Math.round(Math.round((askingPriceManwon * 10_000) / canonPy) / 10_000).toLocaleString()
+                      : "0";
+                  })()}
                   만 원
                 </span>
               )}

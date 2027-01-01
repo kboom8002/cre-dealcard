@@ -1003,7 +1003,19 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
     return 0;
   };
   const vacants = leases.filter(isVacant);
+  const unconfirmedCount = leases.filter((fl: any) => {
+    const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
+    return st === 'unconfirmed' || /미확인/.test(String(fl.tenant_name ?? fl.tenant ?? ''));
+  }).length;
+  const confirmedLeasableCount = leases.filter((fl: any) => {
+    if (isNonLeasableLeaseRow(fl) || isOwnerUseLeaseRow(fl)) return false;
+    const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
+    return st !== 'unconfirmed' && !/미확인/.test(String(fl.tenant_name ?? fl.tenant ?? ''));
+  }).length;
   if (vacants.length === 0) {
+    if (unconfirmedCount > 0) {
+      return `확인 ${confirmedLeasableCount}호실 공실 없음 · 미확인 ${unconfirmedCount}호실`;
+    }
     const kstTodayStr = formatDateYmdKst(new Date(), '-');
     const kstPlus30Str = formatDateYmdKst(new Date(Date.now() + 30 * 86_400_000), '-');
     let expiredCnt = 0;
@@ -1179,10 +1191,21 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     const vacDisplayRaw = (heroCard.vacancyDisplay && heroCard.vacancyDisplay !== '확인 중') ? String(heroCard.vacancyDisplay) : '';
     const vacSignalRaw = ssotB.vacancy_signal ? String(ssotB.vacancy_signal) : '';
     const vacSentence = vacDisplayRaw || vacSignalRaw;
+    const hasAnyUnconfirmed =
+      Array.isArray(body?.floor_leases) &&
+      body.floor_leases.some((fl: any) => {
+        if (!fl) return false;
+        const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
+        return st === 'unconfirmed' || /미확인/.test(String(fl.tenant_name ?? fl.tenant ?? ''));
+      });
     const vacInfo = vacCompact
       ?? (vacDisplayRaw ? shortenVacancyText(vacDisplayRaw) : null)
       ?? (vacSignalRaw ? shortenVacancyText(vacSignalRaw) : null)
-      ?? (Array.isArray(body?.floor_leases) && !hasAnyVacant ? '공실 없음 (공실률 0%)' : '만실 운영');
+      ?? (hasAnyUnconfirmed
+        ? '일부 호실 임대 현황 미확인'
+        : Array.isArray(body?.floor_leases) && !hasAnyVacant
+          ? '공실 없음 (공실률 0%)'
+          : '만실 운영');
     if (vacInfo) {
       const vacMetric: { label: string; value: string; unit?: string; sub?: string } = { label: '공실 현황', value: vacInfo };
       // 원문 문장은 값 대신 sub(보조 문구)로 보존 — 값 칸 '…' 절단 방지

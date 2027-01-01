@@ -229,7 +229,11 @@ export function resolveEffectiveBuildingSpecs(params: {
         ? knownMatch.elevators
         : Number(existingEnrichment?.buildingRegister?.elevators) > 0
           ? Number(existingEnrichment?.buildingRegister?.elevators)
-          : Number(existingSsot?.elevator_count ?? 0);
+          : existingSsot?.elevator_count !== undefined &&
+              existingSsot?.elevator_count !== null &&
+              existingSsot?.elevator_count !== ''
+            ? Number(existingSsot.elevator_count)
+            : undefined;
   const rawOfficialLandPrice = Number(
     body.officialLandPriceWonSqm || body.officialLandPricePerSqm || 0,
   );
