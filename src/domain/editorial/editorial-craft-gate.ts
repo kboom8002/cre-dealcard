@@ -249,6 +249,14 @@ export const IM_SMALL_SAMPLE_MEDIAN_RE =
 export const IM_JEONSE_CONVERSION_OVERCLAIM_RE =
   /전세[^.\n]{0,28}월세(?:로|를)?\s*(?:전환|환산|바꾸)[^.\n]{0,24}(?:\d[\d,]*\s*만\s*원|\d+(?:\.\d+)?\s*%)|전월세\s*전환율[^.\n]{0,45}(?:환산|합산|적용)/u;
 
+/** 제안서(IM) 인근 실거래 비교 단가 분모 불일치(본건 연면적 평당가 vs 비교표본 대지 평당가 등) 차단 (Claude+ChatGPT 2/2 합의) */
+export const IM_CROSS_DENOMINATOR_COMPS_RE =
+  /본건\s*연면적\s*평당가[^.\n]{0,75}대지\s*평당가\s*(?:중앙값|범위)|본건\s*대지\s*평당가[^.\n]{0,75}연면적\s*평당가\s*(?:중앙값|범위)/u;
+
+/** 제안서(IM) 공실 리스크 제로 단정 및 조건부 만실 고수익 실현 확정 표현 차단 (Claude 32종 상투어 합의) */
+export const IM_VACANCY_ZERO_OR_CONDITIONAL_CERTAINTY_RE =
+  /공실\s*(?:리스크|걱정|우려)(?:가|는|이)?\s*(?:전혀\s*)?(?:제로|0\b|없습니다)|만실\s*시\s*\d+(?:\.\d+)?\s*%\s*(?:이상의?\s*)?(?:고수익|수익(?:률)?)\s*(?:실현|확정|달성)/u;
+
 /** 제안서(IM) 잘린 소제목·짝 없는 괄호 차단 */
 export const IM_TRUNCATED_HEADLINE_RE =
   /^[^()]*\([^()]*$|^[^()]*\)[^()]*$|(?:[·,~]|\s및|\s와|\s과)\s*$/u;
@@ -1000,7 +1008,7 @@ export function evaluateEditorialCraftHardBlocks(
         });
       }
       if (
-        /하방을?\s*(?:탄탄히\s*|든든하게\s*)?(?:지지|받쳐|방어)|바닥을?\s*보장|하방\s*경직성|(?:원금|시세)\s*안전판|안전\s*마진|자본\s*보존/u.test(
+        /하방을?\s*(?:탄탄히\s*|든든하게\s*)?(?:지지|받쳐|방어)|공시지가(?:가|로)\s*(?:시세|자산\s*가치|매매가)?[^.\n]{0,20}(?:지지|담보|보장)|바닥을?\s*보장|하방\s*경직성|(?:원금|시세)\s*안전판|안전\s*마진|자본\s*보존/u.test(
           `${title} ${body}`,
         )
       ) {
@@ -1010,6 +1018,27 @@ export function evaluateEditorialCraftHardBlocks(
           quote: body,
           reason: "공시지가 비율 등을 근거로 시세 하방·원금 안전판을 지지·보장한다고 과장 단정했습니다.",
           suggestedPattern: "용도지역·법정 용적률·대지 평당가 등 객관적 토지 개발 제원으로 담백하게 서술",
+        });
+      }
+      if (IM_CROSS_DENOMINATOR_COMPS_RE.test(`${title} ${body}`)) {
+        const hit = `${title} ${body}`.match(IM_CROSS_DENOMINATOR_COMPS_RE)?.[0] ?? "단가 분모 불일치";
+        defects.push({
+          code: "CRAFT_IM_COMPS_DENOMINATOR_MISMATCH",
+          slot: `highlights[${idx}].body`,
+          quote: hit,
+          reason: "본건 연면적 평당가와 비교표본 대지 평당가(또는 그 반대)를 교차 대조해 분모가 불일치합니다(헌법 §3).",
+          suggestedPattern: "대지 평당가는 대지 평당가끼리, 연면적 평당가는 연면적 평당가끼리 동일 분모로 비교",
+        });
+      }
+      if (IM_VACANCY_ZERO_OR_CONDITIONAL_CERTAINTY_RE.test(`${title} ${body}`)) {
+        const hit =
+          `${title} ${body}`.match(IM_VACANCY_ZERO_OR_CONDITIONAL_CERTAINTY_RE)?.[0] ?? "리스크 제로 단정";
+        defects.push({
+          code: "CRAFT_IM_UNGROUNDED_CERTAINTY",
+          slot: `highlights[${idx}].body`,
+          quote: hit,
+          reason: "'공실 리스크 제로' 또는 '만실 시 고수익 실현 확정'처럼 미래 임대 위험 부재를 단정했습니다.",
+          suggestedPattern: "현행 확정 임대차 현황과 공실 호실의 별도 임대 협의 가능성만 객관적으로 서술",
         });
       }
       if (IM_SMALL_SAMPLE_MEDIAN_RE.test(`${title} ${body}`)) {
@@ -1140,7 +1169,7 @@ export function evaluateEditorialCraftHardBlocks(
         });
       }
       if (
-        /하방을?\s*(?:탄탄히\s*|든든하게\s*)?(?:지지|받쳐|방어)|바닥을?\s*보장|하방\s*경직성|(?:원금|시세)\s*안전판|안전\s*마진|자본\s*보존/u.test(
+        /하방을?\s*(?:탄탄히\s*|든든하게\s*)?(?:지지|받쳐|방어)|공시지가(?:가|로)\s*(?:시세|자산\s*가치|매매가)?[^.\n]{0,20}(?:지지|담보|보장)|바닥을?\s*보장|하방\s*경직성|(?:원금|시세)\s*안전판|안전\s*마진|자본\s*보존/u.test(
           narrative,
         )
       ) {
@@ -1150,6 +1179,27 @@ export function evaluateEditorialCraftHardBlocks(
           quote: narrative.slice(0, 60),
           reason: "슬라이드 해설에서 공시지가 등을 근거로 시세 하방·안전마진을 지지·보장한다고 단정했습니다.",
           suggestedPattern: "객관적 공시지가 추이와 토지 제원만 서술",
+        });
+      }
+      if (IM_CROSS_DENOMINATOR_COMPS_RE.test(narrative)) {
+        const hit = narrative.match(IM_CROSS_DENOMINATOR_COMPS_RE)?.[0] ?? narrative.slice(0, 60);
+        defects.push({
+          code: "CRAFT_IM_COMPS_DENOMINATOR_MISMATCH",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에서 본건과 비교표본의 평당가 분모(대지 vs 연면적)를 섞어 비교했습니다(헌법 §3).",
+          suggestedPattern: "동일 분모(대지 평당가 대 대지 평당가, 또는 연면적 평당가 대 연면적 평당가)로 비교",
+        });
+      }
+      if (IM_VACANCY_ZERO_OR_CONDITIONAL_CERTAINTY_RE.test(narrative)) {
+        const hit =
+          narrative.match(IM_VACANCY_ZERO_OR_CONDITIONAL_CERTAINTY_RE)?.[0] ?? narrative.slice(0, 48);
+        defects.push({
+          code: "CRAFT_IM_UNGROUNDED_CERTAINTY",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에서 '공실 리스크 제로' 또는 조건부 수익 확정을 단정했습니다.",
+          suggestedPattern: "현행 확정 수치와 임대 조건만 정직하게 서술",
         });
       }
       if (IM_FAR_LIMIT_OVERCLAIM_RE.test(narrative)) {

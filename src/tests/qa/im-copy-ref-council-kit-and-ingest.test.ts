@@ -78,14 +78,14 @@ describe('IM Copy 50~500억 Reference Council Kit, 2-Stage Rubric & Inclusive Sy
     expect(badConstitution.hardGateViolations.join(' | ')).toContain('CONSTITUTION_S3_SMALL_SAMPLE_MEDIAN');
     expect(badConstitution.hardGateViolations.join(' | ')).toContain('TEASER_VAGUE_BAND_IN_DETAILED_IM');
 
-    // 2) strict_blind(동까지만 비공개) 모드에서 건물명 노출 차단 (IM-SEED-15)
+    // 2) 헌법 v1.2 단일 상세 공개 모드(IM-SEED-15): 건물명(청람센트럴타워)·역명은 상세 공개 허용하고, 서술문 지번 반복·소유주 연락처만 차단
     const seed15 = STERILE_IM_SEEDS_15.find((s) => s.seedId === 'IM-SEED-15')!;
-    const strictBlindLeak = evaluateImCopyHardGate({
+    const v12FullDisclosure = evaluateImCopyHardGate({
       factInput: seed15.factInput,
       disclosureMode: 'strict_blind',
       points: [
         {
-          title: '도심권 사옥 입주 여건',
+          title: '을지로입구역 도보 3분 사옥 입주 여건',
           body: '청람센트럴타워 전층에 대해 매도인과 명도 일정을 조율하여 사옥으로 사용할 수 있습니다.',
         },
         {
@@ -98,8 +98,27 @@ describe('IM Copy 50~500억 Reference Council Kit, 2-Stage Rubric & Inclusive Sy
         },
       ],
     });
-    expect(strictBlindLeak.passed).toBe(false);
-    expect(strictBlindLeak.violations.join(',')).toContain('STRICT_BLIND_BUILDING_NAME_LEAK');
+    expect(v12FullDisclosure.passed).toBe(true);
+
+    const ownerPhoneLeak = evaluateImCopyHardGate({
+      factInput: seed15.factInput,
+      points: [
+        {
+          title: '을지로입구역 도보 3분 사옥 입주 여건',
+          body: '소유주 직통 010-1234-5678 번호로 명도 일정을 조율하여 사옥으로 사용할 수 있습니다.',
+        },
+        {
+          title: '연면적 1,900평 규모 업무 공간',
+          body: '지하 3층~지상 11층 규모 업무시설로 본사 통합 이전을 검토하기에 알맞은 면적입니다.',
+        },
+        {
+          title: '주차 45대 · 승강기 2대 운영',
+          body: '차량 45대 주차 설비와 승강기 2대를 갖추어 임직원 및 방문 차량 수용이 원활합니다.',
+        },
+      ],
+    });
+    expect(ownerPhoneLeak.passed).toBe(false);
+    expect(ownerPhoneLeak.violations.join(',')).toContain('CONSTITUTION_S1_CONTACT_PII_LEAK');
 
     // 3) 원천 데이터 충돌 시 HOLD_FACT_CONFLICT 분리
     const holdRes = evaluateImCopyHardGate({

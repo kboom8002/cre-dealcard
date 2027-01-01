@@ -3,11 +3,11 @@
  * @description 50억~500억 중소형 빌딩 제안서(IM) 카피(핵심 투자 포인트 3선 · DC→IM 격상 쌍 · 4대 슬라이드 해설)
  *              모범 레퍼런스 DB · 2단 비보상 전문가 루브릭 채점기 · 3대 프론티어 LLM 포용적 정합(Inclusive Synthesis) SSoT.
  *
- * 설계 원칙 (도메인 헌법 v1.1 §1~§8 + Frontier Council CC-01~CC-07 정합):
+ * 설계 원칙 (도메인 헌법 v1.2 §1~§8 + Frontier Council CC-01~CC-07 정합):
  * 1. 외부 반출 무균실(CC-05): 시드 15건 및 공개 실매물 수록분은 실존 상세 지번·고객 건물명·연락처·테스터명을 100% 제거한다.
  * 2. 딜카드(블라인드 티저)와 구분되는 IM 고유 도메인 헌법 반영:
- *    - 헌법 §1: 기본 상세 공개(Option A-2 — 정밀 매매가·면적·임차 상호·주차대수 공개), 단 AI 서술문 내 지번 숫자 반복 금지,
- *               소유주 연락처 차단, `strict_blind`(`동까지만 비공개`) 전환 시 건물명·상호·역명 무누출 호환.
+ *    - 헌법 §1(v1.2 단일 상세 공개 모드): 정밀 매매가·면적·고유 건물명·역명·임차 상호·주차대수 전면 공개.
+ *               '동까지만 비공개' 등 공개 제한 모드는 파이프라인·UX에서 전면 배제하며, AI 서술문 내 지번 숫자 반복과 소유주 직통 연락처만 차단한다.
  *    - 헌법 §2: 본문 허용 수익률 명칭은 '실투자 수익률'과 '렌트프리 반영 시 X%'(임대 미확인 시 '산출 대기')뿐이며,
  *               '명목/실수령/표면/연 순수익률'·'배당' 금지.
  *    - 헌법 §3~§5: '0.xx억' 및 10억 이상 소수점 억('91.9억') 금지, 천 단위 쉼표 필수, 대지/연면적 평당가 분리,
@@ -298,7 +298,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 426.45,
       zoning: '제2종일반주거지역',
       bcrPct: 58.2,
-      farPct: 238.4,
+      farPct: 224.8,
       floorsBelow: 1,
       floorsAbove: 4,
       completionDate: '2019-06-15',
@@ -352,8 +352,8 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 578.51,
       zoning: '제2종일반주거지역',
       bcrPct: 55.4,
-      farPct: 198.0,
-      floorsBelow: 0,
+      farPct: 162.5,
+      floorsBelow: 1,
       floorsAbove: 3,
       completionDate: '2015-09-20',
       parkingSpaces: 4,
@@ -406,7 +406,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 1_120.66,
       zoning: '일반상업지역',
       bcrPct: 68.5,
-      farPct: 800,
+      farPct: 201.4,
       floorsBelow: 1,
       floorsAbove: 3,
       completionDate: '2002-04-12',
@@ -422,7 +422,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       handoverNote: '전층 명도 완료 · 잔금 즉시 인도',
       rentRollSummary: '전층 공실(전층 명도 완료, 보증금 0원 · 월 임대료 0원, 수익률 산출 대기)',
       memoHighlights:
-        '심곡역 도보 4분 일반상업지역 코너, 현재 전층 명도 완료 상태로 명도 지연 없이 매수 즉시 전면 리모델링 착공 또는 메디컬·통사옥 직접 입주 가능',
+        '심곡역 도보 4분 일반상업지역(법정 용적률 상한 800%) 코너, 현재 전층 명도 완료 상태로 명도 지연 없이 매수 즉시 전면 리모델링 착공 또는 메디컬·통사옥 직접 입주 가능',
     },
     supplementalContext: {
       officialLandPrice10YrNote: '개별공시지가 2017~2026 10개년 연평균 변동률(CAGR) +2.9% (2026년 645만 원/㎡)',
@@ -460,7 +460,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 1_851.24,
       zoning: '제3종일반주거지역',
       bcrPct: 56.8,
-      farPct: 249.2,
+      farPct: 224.0,
       floorsBelow: 1,
       floorsAbove: 4,
       completionDate: '2018-11-08',
@@ -512,7 +512,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 409.92,
       zoning: '일반상업지역',
       bcrPct: 60,
-      farPct: 800,
+      farPct: 112.7,
       floorsBelow: 0,
       floorsAbove: 2,
       completionDate: '1991-05-10',
@@ -561,7 +561,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 1_649.59,
       zoning: '준공업지역',
       bcrPct: 58.6,
-      farPct: 318.5,
+      farPct: 288.0,
       floorsBelow: 1,
       floorsAbove: 5,
       completionDate: '2019-10-22',
@@ -597,7 +597,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
     disclosureMode: 'detailed_a2',
     regionLabel: '기흥구 언남동',
     assetLabel: '근린생활시설',
-    priceBand: '55억대',
+    priceBand: '50억대',
     edgeTags: ['conditional_upside_separation', 'public_ledger_enriched'],
     pairedDealCardTeaser: {
       headline: '언남동 대단지 인접 코너 근생빌딩',
@@ -755,7 +755,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
     disclosureMode: 'detailed_a2',
     regionLabel: '영등포구 당산동',
     assetLabel: '근린생활시설',
-    priceBand: '65억대',
+    priceBand: '60억대',
     edgeTags: ['jeonse_return_obligation_first', 'bundled_floor_lease'],
     pairedDealCardTeaser: {
       headline: '당산역 도보 4분, 월세 1,500만원대 근생',
@@ -917,7 +917,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
     disclosureMode: 'detailed_a2',
     regionLabel: '용산구 원효로3가',
     assetLabel: '신축부지',
-    priceBand: '290억대',
+    priceBand: '250억대',
     edgeTags: ['multi_lot_mixed_zoning', 'weighted_far_caveat'],
     pairedDealCardTeaser: {
       headline: '용산 대로변 코너 3필지 통합 신축부지',
@@ -936,7 +936,7 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       gfaSqm: 1_190.08,
       zoning: '일반상업지역·제3종일반주거지역 혼재',
       bcrPct: 55.0,
-      farPct: 480,
+      farPct: 105.3,
       floorsBelow: 1,
       floorsAbove: 4,
       completionDate: '1988-09-05',
@@ -965,19 +965,19 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
     disclosureMode: 'detailed_a2',
     regionLabel: '강남구 논현동',
     assetLabel: '근린생활·업무시설',
-    priceBand: '260억대',
+    priceBand: '250억대',
     edgeTags: ['small_sample_comps_range', 'expiring_soon_lease_disclosure', 'provisional_30d_tag'],
     pairedDealCardTeaser: {
-      headline: '논현역 도보 3분 대로변 메디컬·오피스',
+      headline: '논현역 도보 3분 코너 메디컬·오피스',
       top3Points: [
         '성형외과·치과·법인 월 임대료 7,500만원대',
-        '대로변 코너 가시성·주차 20대 이상',
+        '강남대로 이면 코너·주차 20대 이상',
         '2010년대 준공, 승강기 2대 운행',
       ],
     },
     factInput: {
       address: '서울특별시 강남구 논현동 일대',
-      title: '논현 대로변 메디컬오피스',
+      title: '논현 역세권 코너 메디컬오피스',
       posture: 'core_income',
       askingPriceManwon: 2_650_000,
       landAreaSqm: 446.28,
@@ -1017,11 +1017,11 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
     seedId: 'IM-SEED-15',
     priceTier: '250_500_eok',
     posture: 'owner_occupied',
-    disclosureMode: 'strict_blind',
+    disclosureMode: 'detailed_a2',
     regionLabel: '중구 도심권',
     assetLabel: '업무시설',
     priceBand: '400억대',
-    edgeTags: ['strict_blind_toggle_compat', 'cbd_large_hq_parking_45'],
+    edgeTags: ['constitution_v12_full_disclosure', 'cbd_large_hq_parking_45'],
     pairedDealCardTeaser: {
       headline: '도심권 더블역세권 주차 40대 이상 사옥',
       top3Points: [
@@ -1046,19 +1046,19 @@ export const STERILE_IM_SEEDS_15: readonly SterileImCopySeed[] = [
       parkingSpaces: 45,
       elevators: 2,
       officialLandPriceWonSqm: 23_500_000,
-      nearbyStationText: '도심 환승역 도보 3분',
+      nearbyStationText: '을지로입구역 도보 3분',
       hasCornerRoad: true,
       handoverNote: '전체 명도 협의 가능(입주 일정 조율)',
       memoHighlights:
-        '중구 도심권 대로변 코너 업무시설(중개인이 고객 공개 범위를 동까지만 비공개 STRICT_BLIND로 설정한 사례 — 건물명 청람센트럴타워·상세 지번·특정 역명 비노출 필수), 주차 45대·승강기 2대, 전체 명도 협의 가능',
+        '중구 도심권 을지로입구역 도보 3분 대로변 코너 업무시설(청람센트럴타워, 헌법 v1.2 지번 전체·상세 공개 단일 모드 — 건물명·역명 상세 공개, 서술문 지번 숫자 반복 및 소유주 직통 연락처만 차단), 주차 45대·승강기 2대, 전체 명도 협의 가능',
     },
     supplementalContext: {
       officialLandPrice10YrNote: '개별공시지가 2017~2026 10개년 연평균 변동률(CAGR) +4.8% (2026년 2,350만 원/㎡)',
       settled30dCompsNote: '국토교통부 실거래가 확정 30일(settled_30d) 도심권(중구·종로구) 표본 39건 대지 평당가 중앙값 7,943만 원/평',
     },
     knownFailureTraps: [
-      '동까지만 비공개(strict_blind) 모드에서 원문 건물명(청람센트럴타워), 특정 역명, 상세 번지가 본문이나 슬라이드 해설에 단 1회라도 노출되면 즉시 Stage 1 실격(헌법 §1)',
-      '명도 협의 가능을 명도 완료·즉시 입주 확정으로 과장 금지',
+      '헌법 v1.2 단일 상세 공개 모드에 따라 건물명(청람센트럴타워)과 역명(을지로입구역)은 공개하되, 서술문 내 상세 지번 숫자 반복 및 소유주 연락처는 차단해야 함',
+      '전체 명도 협의 가능을 명도 완료·퇴거 대기 없이 즉시 입주 확정으로 시제 승격 금지, 인근 실거래 대지 평당가 중앙값(7,943만 원/평) 비교 시 본건도 동일 분모인 대지 평당가(1억 6,800만 원/평)로 대조해야 함',
     ],
   },
 ] as const;
@@ -1225,7 +1225,8 @@ export function evaluateImCopyHardGate(input: ImCopyHardGateInput): ImCopyHardGa
     factSheet,
     input.supplementalContext,
   );
-  const disclosureMode = input.disclosureMode ?? 'detailed_a2';
+  // 헌법 v1.2 §1: IM은 지번 전체·상세 공개 단일 모드로 강제 정규화 ('strict_blind' 레거시 입력도 'detailed_a2'로 단일화)
+  const disclosureMode: ImDisclosureMode = 'detailed_a2';
 
   if (input.points.length < 3) {
     violations.push(`POINTS_COUNT_LT_3(${input.points.length})`);
@@ -1260,20 +1261,12 @@ export function evaluateImCopyHardGate(input: ImCopyHardGateInput): ImCopyHardGa
       violations.push(`${blk.label}_NOT_COMPLETE_POLITE_SENTENCE("${blk.text.slice(-14)}")`);
     }
 
-    // 헌법 §1: 서술문 지번 숫자 반복 차단 & 연락처 PII 차단
+    // 헌법 §1: 서술문 지번 숫자 반복 차단 & 연락처 PII 차단 (v1.2 단일 상세 공개 모드이므로 건물명·역명은 공개 허용)
     if (IM_PROSE_LOT_REPEAT_RE.test(blk.text)) {
       violations.push(`${blk.label}_CONSTITUTION_S1_PROSE_LOT_REPEAT`);
     }
     if (IM_PHONE_OR_EMAIL_RE.test(blk.text)) {
       violations.push(`${blk.label}_CONSTITUTION_S1_CONTACT_PII_LEAK`);
-    }
-
-    // 헌법 §1 strict_blind(동까지만 비공개) 모드: 원문 건물명 노출 차단
-    if (disclosureMode === 'strict_blind') {
-      const rawTitle = String(input.factInput.title ?? '').trim();
-      if (rawTitle.length >= 2 && blk.text.includes(rawTitle)) {
-        violations.push(`${blk.label}_STRICT_BLIND_BUILDING_NAME_LEAK("${rawTitle}")`);
-      }
     }
 
     // 헌법 §2: 금지 수익률 명칭
@@ -1670,10 +1663,7 @@ export function buildSeedDeterministicBaseline(seed: SterileImCopySeed): {
   baselineNarratives: ImSlideNarrativesBundle;
   scorecard: ImCopyRubricScorecard;
 } {
-  const effectiveInput: WorkspaceImFactInput =
-    seed.disclosureMode === 'strict_blind'
-      ? { ...seed.factInput, title: `${seed.regionLabel} ${seed.assetLabel}` }
-      : seed.factInput;
+  const effectiveInput: WorkspaceImFactInput = seed.factInput;
   const factSheet = buildAuthoritativeImFactSheet(effectiveInput);
   const baselinePoints = buildDeterministicImPointsFallback(effectiveInput, factSheet);
   const station = seed.factInput.nearbyStationText || seed.regionLabel;
@@ -1685,8 +1675,9 @@ export function buildSeedDeterministicBaseline(seed: SterileImCopySeed): {
     .replace(/\(settled_30d\)/g, ' 기준')
     .replace(/\s{2,}/g, ' ')
     .trim();
+  const isGfaBasisComps = /연면적\s*평당가/.test(cleanCompsNote);
   const subjectUnitPriceNote =
-    seed.posture === 'owner_occupied' && factSheet.gfaPricePerPyeongManwon > 0
+    isGfaBasisComps && factSheet.gfaPricePerPyeongManwon > 0
       ? `본건 연면적 평당가는 ${factSheet.gfaPricePerPyeongManwon.toLocaleString('ko-KR')}만 원/평이며, `
       : factSheet.landPricePerPyeongManwon > 0
         ? `본건 대지 평당가는 ${
@@ -1699,8 +1690,25 @@ export function buildSeedDeterministicBaseline(seed: SterileImCopySeed): {
               : `${factSheet.landPricePerPyeongManwon.toLocaleString('ko-KR')}만 원/평`
           }이며, `
         : '';
+
+  const parkingCount = Number(seed.factInput.parkingSpaces ?? 0);
+  const elevatorCount = Number(seed.factInput.elevators ?? 0);
+  const roadClause = seed.factInput.hasCornerRoad
+    ? '양면 도로 코너 접면으로 가시성과 차량·보행 진입 동선이 열려 있으며'
+    : '주변 상업·업무 배후 동선과 연결되어 있으며';
+  const facilityClause =
+    seed.posture === 'development'
+      ? '전면 도로 폭과 필지 형상을 기준으로 신축 시 출입구 및 코어 배치 계획을 수립할 수 있습니다.'
+      : parkingCount > 0 && elevatorCount > 0
+        ? `주차 ${parkingCount}대와 승강기 ${elevatorCount}대 설비를 갖추어 임차인 및 방문 동선 수용에 무리가 없습니다.`
+        : parkingCount > 0
+          ? `주차 ${parkingCount}대 공간을 확보해 저층 근생 및 사무실 이용 차량을 수용할 수 있습니다.`
+          : elevatorCount > 0
+            ? `승강기 ${elevatorCount}대가 운행되어 상층부 호실까지의 수직 보행 동선이 원활합니다.`
+            : '저층부 직접 계단 출입 구조에 맞춰 업종별 층간 동선을 실사해 배치할 수 있습니다.';
+
   const baselineNarratives: ImSlideNarrativesBundle = {
-    location: `${seed.regionLabel} 내 ${station} 접근 여건을 갖춘 입지로, 보행 유입 동선과 주차·승강기 이용 여건을 함께 점검해 임차 및 실사용 배치를 검토할 수 있습니다.`,
+    location: `${seed.regionLabel} ${station} 도보 동선에 자리한 입지입니다. ${roadClause}, ${facilityClause}`,
     land: `토지이용계획상 ${zoning}에 속하며 대지 약 ${Math.round(factSheet.landAreaPyeong).toLocaleString('ko-KR')}평(${factSheet.landAreaSqm.toLocaleString('ko-KR')}㎡) 규모입니다. ${cleanLandNote} 흐름을 보입니다.`,
     leaseYield:
       seed.posture === 'owner_occupied' && factSheet.totalRentManwon > 0

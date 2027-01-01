@@ -342,7 +342,7 @@ export const STERILE_DEALCARD_SEEDS_12: readonly SterileDealCardSeed[] = [
     regionBlind: '기흥구 언남동',
     useLabel: '근린생활시설',
     areaBand: '연면적 300평 이상 400평 미만',
-    priceBand: '55억대',
+    priceBand: '50억대',
     edgeTags: ['conditional_yield', 'seller_distress_scrub', 'trusted_public_enrichment'],
     sterileBrokerMemo:
       '용인시 기흥구 언남동 일대 근생 빌딩, 대지 약 145평 연면적 약 385평, 지하1층~지상5층 근린생활시설, 매매가 56억(건물분 부가세 별도), 현 보증금 약 4억 / 월세 약 1,750만원, 공실 해소해 만실시 기대수익률 6% 이상 가능, 대단지 주거지 인접 근린생활시설 수요 양호, 인근 대규모 신도시급 도시개발사업 수혜 권역, 소유주 자금 사정으로 시세 대비 저가 매입 기회',
@@ -396,7 +396,7 @@ export const STERILE_DEALCARD_SEEDS_12: readonly SterileDealCardSeed[] = [
     regionBlind: '영등포구 당산동',
     useLabel: '근린생활시설',
     areaBand: '연면적 200평 이상 300평 미만',
-    priceBand: '65억대',
+    priceBand: '60억대',
     edgeTags: ['multi_floor_rent_sum', 'jeonse_mixed_honesty'],
     sterileBrokerMemo:
       '영등포구 당산동 일대 당산역 도보 4분 근린생활시설, 매매가 68억, 대지 약 85평 연면적 약 290평(지하1층~지상5층), 1층 카페 보증금 1억 월세 650만원, 2층 학원 보증금 5,000만원 월세 420만원, 3층 의원 전세 4억, 4~5층 사무실 묶음 계약 보증금 6,000만원 월세 480만원, 자주식 주차 5대, 승강기 보유',
