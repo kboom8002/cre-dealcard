@@ -10,6 +10,10 @@ import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './broker-memo-fact
 import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
 import { resolveDataProvenance, SYNTHETIC_BUILDING_SUB_LABEL } from './data-provenance';
 import { extractCommonSiteRiskFlags } from '../../viewmodel/posture-v25/fact-guards';
+import {
+  formatParkingElevatorSpecRow,
+  resolveElevatorSpec,
+} from '../../../tri-state-specs';
 import type { DeckBuildContext } from './deck-build-context';
 
 /** B7-a Basic 물건 개요 11대 제원 구성·병합 */
@@ -93,36 +97,25 @@ export function bindBuildingOverviewBasicSpecs(
       [posture === 'development' ? '기존 연면적' : '연면적', fmtArea(ssot.total_gross_area_sqm || heroCard.totalGrossAreaSqm || bldg.total_area_sqm)],
       ...specHeadRows, // 용도지역 / 건폐율·용적률(현황+법정) / 사용승인일 / 층수 (알 수 없으면 행 생략)
       (() => {
-        // D4: 건축물대장(br) 값 우선 → 기존 SSoT/hero/bldg 체인 → 중개인 입력(fallback). 전부 없으면 undefined → '-'
+        // D4 / Lever ③: Tri-state elevator & parking resolver SSOT
         const brokerSpecs = input.doc.body?.broker_physical_inputs;
-        const explicitElevRaw =
-          ssot.elevator_count ?? ssot.elevators ?? heroCard.elevatorCount ?? bldg.elevator_count ?? bldg.elevators ?? brokerSpecs?.elevator_count;
-        const hasVerifiedBuildingRegister = Boolean(
-          enrichment?.buildingRegister &&
-            (Number(br.totalArea ?? br.totArea ?? 0) > 0 ||
-              String(br.useAprDay ?? br.approvalDate ?? '').trim().length >= 6 ||
-              Number(br.bcRat ?? br.bcrPct ?? 0) > 0),
-        );
-        const hasExplicitZeroElev =
-          br.elevatorCount === 0 ||
-          br.rideUseElvtCnt === 0 ||
-          br.rideUseLiftCnt === 0 ||
-          brokerSpecs?.elevator_count === 0 ||
-          ((Boolean(input.doc.body?.ledgerApplied) ||
-            (hasVerifiedBuildingRegister && (overviewSpecs.floorsAbove ?? 0) < 6)) &&
-            (explicitElevRaw === undefined ||
-              explicitElevRaw === null ||
-              explicitElevRaw === '' ||
-              Number(explicitElevRaw) === 0));
+        const elevatorSpec = resolveElevatorSpec({
+          buildingRegister: br,
+          brokerPhysicalInputs: brokerSpecs,
+          ssotSummary: ssot,
+          heroCard,
+          building: bldg,
+          ledgerApplied: input.doc.body?.ledgerApplied,
+          floorsAbove: overviewSpecs.floorsAbove,
+        });
         const resolvedSpecs = resolvePhysicalSpecs({
           register: {
             parkingCount: br.parkingCount || ssot.parking_count || ssot.parking_spaces || ssot.parking_total || heroCard.parkingCount || bldg.parking_count || bldg.parking_spaces || br.parkingCnt,
-            elevatorCount: br.elevatorCount || ssot.elevator_count || ssot.elevators || heroCard.elevatorCount || bldg.elevator_count || bldg.elevators || br.rideUseLiftCnt,
+            elevatorCount: elevatorSpec.status === 'confirmed' && elevatorSpec.count > 0 ? elevatorSpec.count : undefined,
           },
           broker: { parkingCount: brokerSpecs?.parking_count, elevatorCount: brokerSpecs?.elevator_count },
         });
         const park = resolvedSpecs.parkingCount;
-        const elev = resolvedSpecs.elevatorCount;
         const normRegPark = normalizeBuildingRegister(enrichment?.buildingRegister);
         const selfP = normRegPark.selfParkingCount ?? 0;
         const mechP = normRegPark.mechanicalParkingCount ?? 0;
@@ -136,13 +129,14 @@ export function bindBuildingOverviewBasicSpecs(
             parkSuffix = ' (기계식)';
           }
         }
-        if (!park && !elev) {
-          return hasExplicitZeroElev ? (['승강기', '없음'] as [string, string]) : (['주차 / 승강기', '-'] as [string, string]);
-        }
-        if (park && elev) return ['주차 / 승강기', `${park}대 / ${elev}대${parkSuffix}`] as [string, string];
-        if (park && hasExplicitZeroElev) return ['주차 / 승강기', `${park}대${parkSuffix} / 승강기 없음`] as [string, string];
-        if (park) return ['주차', `총 ${park}대${parkSuffix}`] as [string, string];
-        return ['승강기', `${elev}대`] as [string, string];
+        return (
+          formatParkingElevatorSpecRow({
+            parkingCount: park,
+            parkingSuffix: parkSuffix,
+            elevator: elevatorSpec,
+            isBlind: false,
+          }) ?? (['주차 / 승강기', '-'] as [string, string])
+        );
       })(),
       ...specTailRows, // 주용도 / 주구조 (알 수 없으면 행 생략)
       ...extractCommonSiteRiskFlags({

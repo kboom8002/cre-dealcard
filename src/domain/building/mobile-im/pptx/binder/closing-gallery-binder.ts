@@ -9,6 +9,7 @@ import { readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 import { GALLERY_EXCLUDE_CATEGORIES } from '../gallery-planner';
 import type { GallerySlideSpec } from '../gallery-planner';
 import { buildGalleryFallbackViewModel } from '../../viewmodel';
+import { resolveElevatorSpec } from '../../../tri-state-specs';
 import type { DeckBuildContext } from './deck-build-context';
 
 /** B11 클로징 슬라이드 데이터 */
@@ -112,15 +113,22 @@ export function bindGallerySections(
   const rentSummaryRowsForSinglePhoto = Array.isArray(dataMap['rentRoll']?.tableRows)
     ? dataMap['rentRoll'].tableRows
     : [];
-  const rawElevGallery =
-    input.doc.body?.ssot_summary?.elevator_count ??
-    input.doc.body?.ssot_summary?.elevators ??
-    input.building?.elevator_count ??
-    input.building?.elevators;
+  const galleryElevSpec = resolveElevatorSpec({
+    buildingRegister: ctx.enrichment?.buildingRegister,
+    brokerPhysicalInputs: input.doc.body?.broker_physical_inputs,
+    ssotSummary: input.doc.body?.ssot_summary,
+    heroCard: input.doc.body?.heroCard,
+    building: input.building,
+    ledgerApplied: input.doc.body?.ledgerApplied,
+    floorsAbove: Number(
+      ctx.enrichment?.buildingRegister?.floorsAbove ??
+        input.doc.body?.ssot_summary?.floors_above ??
+        input.building?.floors_above ??
+        0,
+    ),
+  });
   const galleryElevatorCount =
-    rawElevGallery !== undefined && rawElevGallery !== null && rawElevGallery !== '' && Number.isFinite(Number(rawElevGallery))
-      ? Number(rawElevGallery)
-      : undefined;
+    galleryElevSpec.status === 'confirmed' ? galleryElevSpec.count : undefined;
   // ── 갤러리 데이터 (v0.6.0: 동적 멀티 슬라이드 바인딩) ──
   if (gallerySpecs.length > 0) {
     gallerySpecs.forEach((spec) => {

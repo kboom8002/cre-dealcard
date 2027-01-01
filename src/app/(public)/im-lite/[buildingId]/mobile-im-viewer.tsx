@@ -29,6 +29,11 @@ import {
   LOCATION_SIGNAL_META,
   resolveClientLocationSignals,
 } from "@/domain/building/mobile-im/broker-extras";
+import {
+  formatParkingElevatorSpecRow,
+  resolveElevatorSpec,
+  resolveLedgerVerificationState,
+} from "@/domain/building/tri-state-specs";
 import { FlatProfileCard } from "@/components/broker/flat-profile-card";
 import { HeroCard } from "./hero-card";
 import { DCFHeatmap } from "./dcf-heatmap";
@@ -1573,35 +1578,32 @@ export function MobileIMViewer({
     const rawZoning = String(
       landSec?.data?.zoning || basicDoc.facts.land.zoning || ""
     ).trim();
-    const hasUnconfirmedZoning =
-      !rawZoning || rawZoning === "공적장부 확인 필요" || rawZoning === "미확인" || rawZoning === "-";
-    const ledgerExplicitlyUnapplied =
-      (initialDoc as any)?.ledgerApplied === false ||
-      (initialDoc as any)?.body?.ledgerApplied === false ||
-      (ssotData as any)?.ledgerApplied === false;
-    const hasLandUsePlan =
-      !hasUnconfirmedZoning &&
-      Boolean(
+    const ledgerState = resolveLedgerVerificationState({
+      ledgerApplied:
+        (initialDoc as any)?.ledgerApplied === false ||
+        (initialDoc as any)?.body?.ledgerApplied === false ||
+        (ssotData as any)?.ledgerApplied === false
+          ? false
+          : undefined,
+      hasUnresolvedConflict: Boolean(
+        (initialDoc as any)?.ledgerConflictCandidate ||
+          (initialDoc as any)?.body?.ledgerConflictCandidate ||
+          (ssotData as any)?.ledgerConflictCandidate,
+      ),
+      hasOnlyUnconfirmedRentRows,
+      zoning: rawZoning,
+      hasLandUsePlan: Boolean(
         (initialDoc as any)?.enrichment?.landUsePlan ||
           (ssotData as any)?.enrichment?.landUsePlan,
-      );
-    const hasUnresolvedLedgerConflict = Boolean(
-      (initialDoc as any)?.ledgerConflictCandidate ||
-        (initialDoc as any)?.body?.ledgerConflictCandidate ||
-        (ssotData as any)?.ledgerConflictCandidate,
-    );
-    const hasRealLedgerSource = Boolean(
-      hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps || hasLandUsePlan,
-    );
-    const verified =
-      !hasUnresolvedLedgerConflict &&
-      !hasOnlyUnconfirmedRentRows &&
-      hasRealLedgerSource &&
-      (!ledgerExplicitlyUnapplied || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps) &&
-      !(!hasBuildingRegister && hasUnconfirmedZoning);
-    if (!verified) {
+      ),
+      hasOfficialLandPrice,
+      hasVerifiedComps,
+      hasBuildingRegister,
+    });
+    if (ledgerState.status !== "verified") {
       return { verified: false, hasBuildingRegister, summary: "" };
     }
+    const { hasLandUsePlan } = ledgerState;
 
     const sources: string[] = [];
     if (hasBuildingRegister) sources.push("건축물대장");
@@ -2635,17 +2637,27 @@ export function MobileIMViewer({
                     (initialDoc as any)?.ssotSummary?.parking_count ??
                     0
                 );
-              const rawElevVal: unknown =
-                basicDoc.facts.building.elevators ??
-                (initialDoc as any)?.ssotSummary?.elevator_count;
-              const hasExplicitElevZero =
-                rawElevVal !== undefined &&
-                rawElevVal !== null &&
-                String(rawElevVal).trim() !== "" &&
-                Number(rawElevVal) === 0;
-              const resolvedElevators = Number(rawElevVal || 0);
-              const showElevStatus = resolvedElevators > 0 || hasExplicitElevZero;
-              const elevLabelText = hasExplicitElevZero ? "승강기 없음" : `${resolvedElevators}대`;
+              const elevSpec = resolveElevatorSpec({
+                buildingRegister: (initialDoc as any)?.enrichment?.buildingRegister,
+                brokerPhysicalInputs:
+                  (initialDoc as any)?.broker_physical_inputs ??
+                  (initialDoc as any)?.body?.broker_physical_inputs,
+                ssotSummary: (initialDoc as any)?.ssotSummary,
+                heroCard: {
+                  elevatorCount: basicDoc.facts.building.elevators,
+                },
+                ledgerApplied:
+                  (initialDoc as any)?.ledgerApplied ??
+                  (initialDoc as any)?.body?.ledgerApplied,
+                floorsAbove:
+                  Number(basicDoc.facts.building.floorsAbove || 0) ||
+                  Number((initialDoc as any)?.ssotSummary?.floors_above || 0),
+              });
+              const parkElevRow = formatParkingElevatorSpecRow({
+                parkingCount: resolvedParking,
+                elevator: elevSpec,
+                isBlind: Boolean(disclosurePolicy.hideAddressDetail),
+              });
 
               return (
                 <>
@@ -2667,23 +2679,11 @@ export function MobileIMViewer({
                       </span>
                     </div>
                   )}
-                  {(resolvedParking > 0 || showElevStatus) && (
+                  {parkElevRow && (
                     <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
-                      <span className="text-[#64748B]">
-                        {resolvedParking > 0 && showElevStatus
-                          ? "주차 / 승강기"
-                          : resolvedParking > 0
-                          ? "주차"
-                          : "승강기"}
-                      </span>
+                      <span className="text-[#64748B]">{parkElevRow[0]}</span>
                       <span className="font-bold text-[#0F172A] tabular-nums">
-                        {resolvedParking > 0 && showElevStatus
-                          ? `${disclosurePolicy.hideAddressDetail && resolvedParking < 5 ? "5대 미만" : `${resolvedParking}대`} / ${elevLabelText}`
-                          : resolvedParking > 0
-                          ? disclosurePolicy.hideAddressDetail && resolvedParking < 5
-                            ? "5대 미만"
-                            : `총 ${resolvedParking}대`
-                          : elevLabelText}
+                        {parkElevRow[1]}
                       </span>
                     </div>
                   )}

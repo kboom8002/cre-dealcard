@@ -100,7 +100,7 @@ describe('Cycle 1 Wave 3-B2 — T2 blind polish, cover scope, editor preview & s
 
   it('enforces Wave 3-B2 static parity contracts across viewer, cover, scrubber, and studio', () => {
     const viewerSrc = readSrc('src/app/(public)/im-lite/[buildingId]/mobile-im-viewer.tsx');
-    expect(viewerSrc).toContain('ledgerExplicitlyUnapplied');
+    expect(viewerSrc).toContain('resolveLedgerVerificationState');
 
     const scrubberSrc = readSrc('src/lib/im-lite/deep-blind-ssr-scrubber.ts');
     expect(scrubberSrc).toContain('복수 임차인(상호 비공개)');
