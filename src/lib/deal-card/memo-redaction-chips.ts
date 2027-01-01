@@ -1,6 +1,6 @@
 import { validateBlindPoints } from "@/lib/deal-card/blind-guard";
 
-export type MemoRedactionKind = "jibun" | "phone" | "building" | "tenant";
+export type MemoRedactionKind = "jibun" | "phone" | "owner" | "building" | "tenant";
 
 export interface MemoRedactionChip {
   key: string;
@@ -13,6 +13,7 @@ export interface MemoRedactionChip {
 const KIND_LABELS: Readonly<Record<MemoRedactionKind, string>> = {
   jibun: "지번",
   phone: "연락처",
+  owner: "소유주",
   building: "건물명",
   tenant: "임차인",
 };
@@ -33,7 +34,7 @@ const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아)$/;
 
 const GENERIC_TENANT_CTX_RE =
-  /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|건물주|매도인|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|임차인|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|중소형|꼬마|독립)$/;
+  /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|건물주|매도인|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|임차인|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|좌측|우측|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|중소형|꼬마|독립)$/;
 
 const GENERIC_TENANT_DESC_SUFFIX_RE =
   /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|공간|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
@@ -60,7 +61,7 @@ export function stripTrailingKoreanParticle(raw: string): string {
   if (PROTECTED_TENANT_NOUN_SUFFIX_RE.test(token)) {
     return token;
   }
-  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑)$/, "");
+  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|의)$/, "");
   if (oneChar !== token && oneChar.length >= 2) {
     return oneChar;
   }
@@ -232,28 +233,42 @@ export function extractMemoRedactionChips(
     }
   }
 
-  // 5. Explicit owner/landlord contact person names adjacent to role keywords (e.g. "소유주 한원장 010-...", "소유주 김회장 / 02-555-0177", "[소유주 비공개 메모] 김회장 / 010-...")
+  // 5. Explicit owner/landlord names adjacent to role keywords — classify as "owner" (never "phone" without digits)
+  const OWNER_STOP_RE =
+    /^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의|책임|부담|진행|완료|예정|가능|불가|포함|제외|기준|방식|비용|일정|협조|승계|인도|명도|매각|매도|매수|계약|측|쪽|소유|명의|부재|거주|단독|공동|전속)$/;
   const OWNER_NAME_RE =
     /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").replace(/님$/, "").trim();
-    if (nameTok.length >= 2 && !/^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의)$/.test(nameTok)) {
-      pushChip("phone", nameTok);
+    if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) {
+      pushChip("owner", nameTok);
     }
   }
   const OWNER_BRACKET_NAME_RE =
     /\[(?:주인|소유주|건물주|매도인)[^\n\]]{0,20}\]\s*[:：-]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
   while ((m = OWNER_BRACKET_NAME_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").replace(/님$/, "").trim();
-    if (nameTok.length >= 2 && !/^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의)$/.test(nameTok)) {
-      pushChip("phone", nameTok);
+    if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) {
+      pushChip("owner", nameTok);
     }
   }
   const OWNER_BEFORE_ROLE_RE =
     /([가-힣]{2,4}(?:원장|회장|대표|사장))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5])/g;
   while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").trim();
-    if (nameTok.length >= 2) pushChip("phone", nameTok);
+    if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) pushChip("owner", nameTok);
+  }
+
+  // 5b. Existing building name before "건물 있음/철거" or "철거 후" (e.g. "금화장여관 건물 있음")
+  const GENERIC_EXISTING_BLDG_RE =
+    /^(?:기존|노후|구옥|단독|근생|상가|본|해당|현재|신축|철거|건물|다세대|다가구|주택|빌딩|상업)$/;
+  const EXISTING_BLDG_RE =
+    /(?:^|[\s,(·/])([가-힣A-Za-z0-9]{2,15})\s*(?:건물\s*(?:있음|존재|소재|철거)|철거\s*후)/g;
+  while ((m = EXISTING_BLDG_RE.exec(source)) !== null) {
+    const bTok = stripTrailingKoreanParticle((m[1] || "").trim());
+    if (bTok.length >= 2 && !GENERIC_EXISTING_BLDG_RE.test(bTok) && !GENERIC_TENANT_CTX_RE.test(bTok)) {
+      pushChip("building", bTok);
+    }
   }
 
   // 6. Contextual non-dictionary tenant brands in broker memos

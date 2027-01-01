@@ -789,11 +789,15 @@ function isExecutiveTitlePiiMatch(matchText: string): boolean {
 const ROAD_ADDRESS_RE =
   /([가-힣]{2,10}(?:(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?|\s*\d{1,4}(?:번)?길))\s*(\d{1,5}(?:-\d{1,5})?)(?![0-9.-·~×x*]|\s*(?:가|층(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만])|[^가-힣]|$)|(?:(?:번)?길|F|호선|분|초|평대?|천평대?|㎡|km|cm|mm|m|억(?:원)?대?|만(?:원)?대?|원|%|대|년|개월|일|차선|차로|인|개|호|실)(?![가-힣])))/g;
 
+// Numbered sub-street alleys (e.g. "테헤란로25길", "와우산로37길", "연무장7길") narrow location to ~50m even without a building number.
+const SUB_ROAD_GIL_RE =
+  /[가-힣]{2,10}(?:대로|로|길)\s*\d{1,4}(?:번)?길(?![가-힣0-9])/g;
+
 const DONG_PARCEL_RE =
   /(?!(?:대지|연|건축|전용|공용|임대|계약|바닥|전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:렌트프|프|관|수|권|금|복|유|불|정|처|분|심|원|합|세|감|영|대|격|괴|성)리(?![가-힣A-Za-z0-9]))([가-힣]{1,10}(?:동|읍|면|리)(?:\s*\d+가)?|[가-힣]{1,10}\s*\d+가)\s*(?:산\s*)?(\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?)*)(?:\s*외\s*\d*\s*필지(?:\s*\((?:\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?\s*[,/·]?\s*)+\))?)?(?![0-9.-·~×x*]|\s*(?:종(?:일반|전용|근생|근린)|가|층(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만])|[^가-힣]|$)|(?:F|호선|종|분|초|평대?|천평대?|㎡|km|cm|mm|m|억(?:원)?대?|만(?:원)?대?|원|%|대|년|개월|일|호|실|번\s*출구|출구|차선|차로|인|개|곳|건)(?![가-힣])))/g;
 
 const BUILDING_NAME_RE =
-  /(?:([가-힣A-Za-z0-9]{1,8})\s+)?([A-Za-z]|[가-힣A-Za-z0-9]{2,15})(\s*)(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션|빌라|오피스텔|파크|몰|회관|사옥)(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만·,/])|[^\w가-힣]|$)/g;
+  /(?:([가-힣A-Za-z0-9]{1,8})\s+)?([A-Za-z]|[가-힣A-Za-z0-9]{2,15})(\s*)(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션|빌라|오피스텔|파크|몰|회관|사옥|여관|모텔|호텔|리조트|펜션|게스트하우스|고시원|고시텔|목욕탕|사우나)(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만·,/])|[^\w가-힣]|$)/g;
 
 const ENGLISH_BUILDING_NAME_RE =
   /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9.&'-]{1,24}(?:\s+[A-Za-z0-9.&'-]{1,16}){0,2})\s+(Building|Tower|Plaza|Center|Centre|Square|House|B\/D|BD)(?![A-Za-z0-9])/gi;
@@ -997,6 +1001,25 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
         pointText: text,
         reason: `도로명 상세 건물번호(${rMatch[0]})는 건물 위치가 드러날 수 있어 적을 수 없어요. (address_number)`,
         keyword: rMatch[0],
+        severity: 'error',
+      });
+    }
+  }
+
+  // 2b-2. Numbered sub-street alleys without building number: e.g. "테헤란로25길 인근"
+  SUB_ROAD_GIL_RE.lastIndex = 0;
+  let subMatch: RegExpExecArray | null;
+  while ((subMatch = SUB_ROAD_GIL_RE.exec(text)) !== null) {
+    const alleyTok = subMatch[0].trim();
+    const alreadyCaught = violations.some(
+      (v) => v.keyword && v.keyword.includes(alleyTok),
+    );
+    if (!alreadyCaught) {
+      violations.push({
+        pointIndex,
+        pointText: text,
+        reason: `세부 골목 도로명(${alleyTok})은 건물 위치가 드러날 수 있어 적을 수 없어요. (address_number)`,
+        keyword: alleyTok,
         severity: 'error',
       });
     }
@@ -1560,18 +1583,29 @@ export function cleanBlindPoints(points: string[]): string[] {
       'OO번지',
     );
 
-    // Mask road-name addresses with building numbers: e.g. "테헤란로 152", "테헤란로87길36", "연무장7길 11"
+    // Mask road-name addresses with building numbers: e.g. "테헤란로 152" -> "테헤란로 인근",
+    // while stripping numbered sub-street alleys ("테헤란로25길 37", "테헤란로25길 인근") completely.
     const roadAddressCleanRe = new RegExp(`${ROAD_ADDRESS_RE.source}(\\s*인근)?`, 'g');
     cleaned = cleaned.replace(
       roadAddressCleanRe,
       (match, roadPart: string) => {
         const trimmedRoad = roadPart.trim();
         const baseRoad = trimmedRoad.replace(/\s*\d{1,4}(?:번)?길$/, '').trim();
-        return GENERIC_ROAD_TERMS.has(baseRoad) || GENERIC_ROAD_TERMS.has(trimmedRoad)
-          ? match
-          : `${trimmedRoad} 인근`;
+        if (GENERIC_ROAD_TERMS.has(baseRoad) || GENERIC_ROAD_TERMS.has(trimmedRoad)) {
+          return match;
+        }
+        if (/\d{1,4}(?:번)?길$/.test(trimmedRoad)) {
+          return '';
+        }
+        return `${trimmedRoad} 인근`;
       },
     );
+    const subRoadCleanRe = new RegExp(
+      `${SUB_ROAD_GIL_RE.source}(?:\\s*(?:인근|변|앞|초입|이면))?`,
+      'g',
+    );
+    cleaned = cleaned.replace(subRoadCleanRe, '');
+    cleaned = cleaned.replace(/\s{2,}/g, ' ').replace(/^[,·\s]+|[,·\s]+$/g, '');
 
     cleaned = cleaned.replace(/\b\d{1,5}-\d{1,5}\b/g, (match) => {
       return isForbiddenParcelNumber(match, cleaned) ? 'OO-OO' : match;

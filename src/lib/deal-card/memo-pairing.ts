@@ -656,9 +656,13 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     }
   }
 
-  const fullDateMatch = text.match(
-    /(?:사용승인일?|준공일?)\s*[:：]?\s*(19\d{2}|20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/,
-  );
+  const fullDateMatch =
+    text.match(
+      /(?:사용승인일?|준공일?)\s*[:：]?\s*(19\d{2}|20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/,
+    ) ||
+    text.match(
+      /(19\d{2}|20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?\s*(?:사용승인일?|준공일?)/,
+    );
   if (fullDateMatch) {
     const yr = parseInt(fullDateMatch[1], 10);
     const mo = parseInt(fullDateMatch[2], 10);
@@ -701,12 +705,12 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     if (s1 && s2) details.landAreaSqm = Math.round((s1 + s2) * 100) / 100;
   } else {
     const landM = text.match(
-      /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?(?:합산|합계|총합?|통합)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+      /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?(?:합산|합계|총합?|합|통합|계)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
     );
     if (landM) details.landAreaSqm = toSqm(landM[1], landM[2]);
   }
   const gfaM = text.match(
-    /(?:연면적|건평)\]?\s*(?:\d+\s*개?동\s*)?(?:합산|합계|총합?|통합)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+    /(?:연면적|건평)\]?\s*(?:\d+\s*개?동\s*)?(?:합산|합계|총합?|합|통합|계)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
   );
   if (gfaM) details.gfaSqm = toSqm(gfaM[1], gfaM[2]);
 
@@ -885,8 +889,9 @@ export function sumMemoDepositAndJeonseManwon(memoText: string): number {
   if (!text) return 0;
 
   // Step A: Explicit deposit total takes priority to prevent double-counting per-floor or parenthetical jeonse rows.
+  // Reject matches immediately followed by a range separator (e.g. "보증금 합 5~10억") so already-banded strings never collapse to their lower bound.
   const explicitDepMatch = text.match(
-    /(?:(?:현재\s*)?(?:총|합계|합산|전체)\s*(?:임대\s*)?보증금|(?:임대\s*)?보증금\s*(?:총액|합계|총합|합산|합))\s*(?:\([^)]{0,24}\))?\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+    /(?:(?:현재\s*)?(?:총|합계|합산|전체)\s*(?:임대\s*)?보증금|(?:임대\s*)?보증금\s*(?:총액|합계|총합|합산|합))\s*(?:\([^)]{0,24}\))?\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?!\s*[~～\-]\s*\d)(?:\s*원)?/,
   );
   if (explicitDepMatch) {
     const parsedExplicit =
@@ -1309,19 +1314,19 @@ export function parseMemoIntoCard4(
 
   const gfaTotalMatch =
     text.match(
-      /(?:연면적|건평)\]?\s*(?:\d+\s*개?동\s*)?(?:합산|합계|총합?|통합|계)\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+      /(?:연면적|건평)\]?\s*(?:\d+\s*개?동\s*)?(?:합산|합계|총합?|합|통합|계)\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
     ) ||
-    text.match(/(?:\d+\s*(?:개동|필지)\s*)?(?:합산|총|합계|통합)\s*(?:연면적|건평)\]?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i);
+    text.match(/(?:\d+\s*(?:개동|필지)\s*)?(?:합산|총|합계|합|통합)\s*(?:연면적|건평)\]?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i);
   const gfaSingleMatch = text.match(
     /(?:연면적(?:\s*\(건평\))?|건평|(?<![가-힣0-9])연(?=\s*(?:약\s*)?[\d,]+(?:\.\d+)?\s*(?:평|㎡|m2)))\]?\s*(?:\d+\s*개?동\s*)?[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
   );
 
   const landTotalMatch =
     text.match(
-      /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?(?:합산|합계|총합?|통합|계)\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+      /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?(?:합산|합계|총합?|합|통합|계)\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
     ) ||
     text.match(
-      /(?:\d+\s*필지\s*)?(?:합산|합계|총|전체|통합)\s*(?:대지면적|토지면적|대지|토지)\]?(?:\s*\d+\s*필지)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+      /(?:\d+\s*필지\s*)?(?:합산|합계|총|전체|합|통합)\s*(?:대지면적|토지면적|대지|토지)\]?(?:\s*\d+\s*필지)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
     );
   const landPlusExprMatch = text.match(
     /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?[:：]?\s*((?:(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2)\s*\+\s*)+(?:약\s*)?[\d,.]+\s*(?:평|㎡|m2))/i

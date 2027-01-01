@@ -78,6 +78,52 @@ export function hasDealCardPlaceholderCopy(card4: DealCardPublishContentInput | 
   return placeholderHits >= 2;
 }
 
+function parseMaxMemoJeonseManwon(memoText: string): number {
+  const text = String(memoText || '');
+  if (!text) return 0;
+  let maxManwon = 0;
+  const re = /전세\s*(?:보증금\s*)?(?:약\s*)?(\d[\d,.]*)\s*(억|천\s*만?|만)(?:\s*([\d,.]+)\s*(천\s*만?|만))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const n1 = parseFloat((m[1] || '').replace(/,/g, ''));
+    if (!Number.isFinite(n1) || n1 <= 0) continue;
+    let val = 0;
+    if (/억/.test(m[2])) val += n1 * 10000;
+    else if (/천/.test(m[2])) val += n1 * 1000;
+    else val += n1;
+    if (m[3] && m[4]) {
+      const n2 = parseFloat(m[3].replace(/,/g, ''));
+      if (Number.isFinite(n2) && n2 > 0) {
+        val += /천/.test(m[4]) ? n2 * 1000 : n2;
+      }
+    }
+    if (val > maxManwon) maxManwon = Math.round(val);
+  }
+  return maxManwon;
+}
+
+function parseDepositBandUpperBoundManwon(text: string): number | null {
+  const underM = text.match(/보증금\s*(\d+(?:\.\d+)?)\s*억\s*미만/);
+  if (underM) {
+    const n = parseFloat(underM[1]);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 10000) : null;
+  }
+  const eokBandM = text.match(/보증금\s*(\d+(?:\.\d+)?)\s*억\s*대/);
+  if (eokBandM) {
+    const n = parseFloat(eokBandM[1]);
+    return Number.isFinite(n) && n > 0 ? Math.round((n + 1) * 10000) : null;
+  }
+  const rangeM = text.match(/보증금\s*\d+(?:\.\d+)?\s*[~-]\s*(\d+(?:\.\d+)?)\s*억/);
+  if (rangeM) {
+    const n = parseFloat(rangeM[1]);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 10000) : null;
+  }
+  return null;
+}
+
+const DANGLING_NUMBERLESS_RATIO_RE =
+  /(?:용적률|건폐율)\s*(?:이하|이상|미만|초과)(?!\s*\d)/;
+
 /**
  * Pure content gate. `extraPriceBands` lets a route also validate a band that the
  * client requested (e.g. reqBody.priceBand) in addition to the stored card4 band.
@@ -202,7 +248,29 @@ export function evaluateDealCardPublishContent(
       }),
     );
   }
+  const maxMemoJeonseManwon = parseMaxMemoJeonseManwon(cleanStr(opts?.memoText));
   for (const entry of freeCopyEntries) {
+    if (DANGLING_NUMBERLESS_RATIO_RE.test(entry.text)) {
+      allBlindViolations.push({
+        pointIndex: entry.pointIndex,
+        pointText: entry.text,
+        keyword: entry.text.match(DANGLING_NUMBERLESS_RATIO_RE)?.[0] || '용적률 이하',
+        reason: '건폐율·용적률 수치 없이 "용적률 이하/건폐율 이하"만 남아 있는 문장은 공개할 수 없습니다.',
+        severity: 'error',
+      });
+    }
+    if (maxMemoJeonseManwon > 0 && /전세\s*포함/.test(entry.text)) {
+      const upperManwon = parseDepositBandUpperBoundManwon(entry.text);
+      if (upperManwon !== null && upperManwon <= maxMemoJeonseManwon) {
+        allBlindViolations.push({
+          pointIndex: entry.pointIndex,
+          pointText: entry.text,
+          keyword: '보증금 구간 불일치',
+          reason: '표시된 보증금 구간 상한이 메모의 전세 보증금보다 작아 공개할 수 없습니다.',
+          severity: 'error',
+        });
+      }
+    }
     const leaseHits = findExactLeaseAmountLeakages(entry.text);
     for (const hit of leaseHits) {
       allBlindViolations.push({

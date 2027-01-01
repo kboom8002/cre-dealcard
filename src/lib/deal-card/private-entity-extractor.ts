@@ -83,7 +83,7 @@ export function stripKoreanParticlesExtended(raw: string): string {
     return token;
   }
 
-  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑)$/, '');
+  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|의)$/, '');
   if (oneChar !== token && oneChar.length >= 2) {
     return oneChar;
   }
@@ -162,12 +162,23 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     else if (chip.kind === 'phone') ownerContacts.push(chip.token);
   }
 
-  // Catch owner/building label prefixes
+  // Catch owner/building label prefixes & existing buildings before "건물 있음/철거"
   const bldgLabelRe = /(?:매물명|건물명|빌딩명)\s*[:：]\s*([가-힣A-Za-z0-9.\s&_-]{2,30})/g;
   let m: RegExpExecArray | null;
   while ((m = bldgLabelRe.exec(source)) !== null) {
     const val = (m[1] || '').split(/[\n(/·]/)[0]?.trim() || '';
     if (val) buildingNames.push(val);
+  }
+  const existingBldgRe =
+    /(?:^|[\s,(·/])([가-힣A-Za-z0-9]{2,15})\s*(?:건물\s*(?:있음|존재|소재|철거)|철거\s*후)/g;
+  while ((m = existingBldgRe.exec(source)) !== null) {
+    const val = stripKoreanParticlesExtended((m[1] || '').trim());
+    if (
+      val.length >= 2 &&
+      !/^(?:기존|노후|구옥|단독|근생|상가|본|해당|현재|신축|철거|건물|다세대|다가구|주택|빌딩|상업)$/.test(val)
+    ) {
+      buildingNames.push(val);
+    }
   }
 
   // Catch standalone brand tokens followed by extended particles + lease/sales context
