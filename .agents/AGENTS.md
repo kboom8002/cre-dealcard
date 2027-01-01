@@ -4,8 +4,14 @@
 
 ## CI/CD Deployment Rules
 - Vercel 자동 배포: `git push origin main`
-- **배포 전**: `npm run release:gate`(오프라인·CI 동일 묶음: tsc → 초에센셜리즘 감사 → 뉴스레터 편집 게이트 → 헌법·핵심 회귀 테스트 → build) 통과 후, `npm run release:gate:live`(운영 DB 읽기 전용: 시장 신선도 → 8권역 시장동향 → 뉴스레터 실물 → IM 파리티) 통과
-- **배포 직후**: `npm run release:verify:prod`(IM 실서버 HTTP 파리티 → 무샌드박스 0→1 4-Door E2E, 일회용 `@credeal.test` 계정·잔여 행 0건)
+- **2계층 릴리즈 게이트 (헌법 §8 · 대표 승인 완료)**:
+  1. **Track Inner-Loop (`--cycle=c1|c2|c3`)** — 사이클 내 반복 수정 배치 배포 시(공통 코어 미변경):
+     - **C1 (T1 딜카드 · T2 IM)**: `npm run release:gate:c1` → `npm run release:gate:c1:live` → push/배포 → `npm run release:verify:c1` (`im-parity-http` + `exact-replay --only=stage0,stage1,stage2,stage3`, 뉴스레터·인박스 생략)
+     - **C2 (T5 UI/UX · T6 구조)**: `npm run release:gate:c2` → `npm run release:gate:c2:live` → push/배포 → `npm run release:verify:c2` (`qa:essentialism:pack` 24셀)
+     - **C3 (T3 뉴스레터·시장동향 · T4 소통)**: `npm run release:gate:c3` → `npm run release:gate:c3:live` → push/배포 → `npm run release:verify:c3` (`live-0to1 --only=stage_a,stage_b,stage_d,stage_e` + `exact-replay --only=stage0,stage1,stage4`)
+  2. **Cycle Graduation / Core Gate (`--cycle=full`, 기본값)** — ① 사이클 졸업·`MAINTENANCE` 동결 직전 1회, ② 공통 코어 경로(`src/lib/workspace/`, `src/domain/editorial/`, `src/middleware.ts`, `src/proxy.ts`, `supabase/migrations/`, `scripts/release/`, `package.json`, `next.config.*`, `.agents/rules/00-domain-constitution.md`) 변경 시 필수:
+     - **배포 전**: `npm run release:gate`(tsc → 초에센셜리즘 감사 → 뉴스레터 편집 게이트 → 헌법·핵심 회귀 테스트 전수 → build) 통과 후, `npm run release:gate:live`(시장 신선도 → 8권역 시장동향 → 뉴스레터 실물 → IM 파리티 DB) 통과
+     - **배포 직후**: `npm run release:verify:prod`(IM 실서버 HTTP 파리티 → 무샌드박스 0→1 4-Door E2E, 일회용 `@credeal.test` 계정·잔여 행 0건)
 - 게이트가 실패하면 게이트를 약하게 고치지 말고 산출물을 고칩니다.
 - `npx vercel --prod` 대안 가능
 - 정본 QA 스크립트 목록은 [scripts/qa/README.md](../scripts/qa/README.md)를 따르며, `scripts/qa/_archive/`의 스크립트는 실행하지 않습니다.

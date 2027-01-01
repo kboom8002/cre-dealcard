@@ -33,6 +33,7 @@ import { parseTsvRentRoll } from "@/lib/rent-roll/tsv-parser";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { extractPdfPagesText } from "@/domain/building/mobile-im/export-leak-scanner";
 import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import { resolveExactReplayStages } from "../release/release-gate-presets";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
 
@@ -197,6 +198,21 @@ function parseUatGuideHtml(htmlPath: string): {
 }
 
 async function main() {
+  const onlyArg = process.argv.find((a) => a.startsWith("--only="))?.slice(7) ?? null;
+  const stagePlan = resolveExactReplayStages(onlyArg);
+  if (!stagePlan.ok) {
+    console.error(stagePlan.error);
+    process.exit(2);
+  }
+  const selectedStages = stagePlan.stages;
+  if (onlyArg) {
+    console.log(
+      `[exact-replay] Selected stages: ${[...selectedStages].sort().join(", ")}${
+        stagePlan.autoAdded.length > 0 ? ` (auto-added prerequisites: ${stagePlan.autoAdded.join(", ")})` : ""
+      }`
+    );
+  }
+
   const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!sbUrl || !sbKey) {
@@ -444,6 +460,7 @@ async function main() {
     let dealcardId = "";
     let dealcardBuildingId = "";
     let dealcardPublicUrl = "";
+    if (selectedStages.has("stage2")) {
     try {
       const adversarialGuideMemo = `[검증용 임시 메모 - 발송 금지] UAT-1229\n${guide.memoText}\n[특이사항] ${guide.rfNote}`;
       await page.goto(`${BASE}/broker/w/dealcards`, { waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
@@ -680,6 +697,7 @@ async function main() {
     } catch (e: any) {
       record("STAGE_2_D1_D3_B1_DEALCARD_REPLAY_AND_BLIND_PARITY", false, {}, e?.message || String(e));
     }
+    }
 
     // ------------------------------------------------------------------
     // STAGE 3 (I1~I5, T1~T2): DC->IM + Exact 6-Row TSV + Scroll Stacking + Trends Undo + 5-Surface PPTX & PDF Cross-Oracle
@@ -687,6 +705,7 @@ async function main() {
     let imBuildingId = "";
     let imDocId = "";
     let imShareToken = "";
+    if (selectedStages.has("stage3")) {
     try {
       const handoffStart = Date.now();
       const handoffRes = await page.request.post(`${BASE}/api/broker/workspace/im/from-dealcard`, {
@@ -1409,10 +1428,12 @@ async function main() {
     } catch (e: any) {
       record("STAGE_3_I1_I5_T1_T2_5SURFACE_PPTX_PDF_CROSS_ORACLE", false, {}, e?.message || String(e));
     }
+    }
 
     // ------------------------------------------------------------------
     // STAGE 4 (N1~N3): Newsletter Inline Subtitle Edit + Rapid 3-Edit Anti-409 Race + Public Reader
     // ------------------------------------------------------------------
+    if (selectedStages.has("stage4")) {
     try {
       const count409Before = http409Hits.length;
       const draftRes = await page.request.post(`${BASE}/api/magazine/editions/draft`, {
@@ -1611,10 +1632,12 @@ async function main() {
     } catch (e: any) {
       record("STAGE_4_N1_N3_INLINE_SUBTITLE_AND_RAPID_3EDIT_ZERO_409", false, {}, e?.message || String(e));
     }
+    }
 
     // ------------------------------------------------------------------
     // STEP 3 DELIVERABLE PACK GENERATION (Before Disposable Cleanup)
     // ------------------------------------------------------------------
+    if (selectedStages.has("stage3")) {
     const s1 = (surfaceExtracts.surface1_dealcardEditorPreview || {}) as any;
     const s2 = (surfaceExtracts.surface2_publicDealcard || {}) as any;
     const s3 = (surfaceExtracts.surface3_webImDetailed || {}) as any;
@@ -1729,6 +1752,7 @@ async function main() {
       `- \`findings\`: \`[{ id, severity: "P0_BLOCKER"|"P1_MAJOR"|"P2_MINOR", surface, exactQuote, whyWrongKo, exactFixKo }]\``,
     ].join("\n");
     fs.writeFileSync(path.join(PACK_DIR, "03-frontier-llm-5surface-adversarial-prompt.md"), llmPrompt, "utf8");
+    }
 
     await brokerCtx.close();
   } finally {

@@ -14,6 +14,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import sharp from 'sharp';
 import AdmZip from 'adm-zip';
 import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
+import { resolveLive0to1Stages } from '../release/release-gate-presets';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
@@ -81,6 +82,21 @@ function record(stage: string, ok: boolean, details: Record<string, unknown>, er
 }
 
 async function main() {
+  const onlyArg = process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? null;
+  const stagePlan = resolveLive0to1Stages(onlyArg);
+  if (!stagePlan.ok) {
+    console.error(stagePlan.error);
+    process.exit(2);
+  }
+  const selectedStages = stagePlan.stages;
+  if (onlyArg) {
+    console.log(
+      `[live-0to1] Selected stages: ${[...selectedStages].sort().join(', ')}${
+        stagePlan.autoAdded.length > 0 ? ` (auto-added prerequisites: ${stagePlan.autoAdded.join(', ')})` : ''
+      }`,
+    );
+  }
+
   const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!sbUrl || !sbKey) {
@@ -242,6 +258,7 @@ async function main() {
     let shareToken = '';
     const byodMemo =
       '서울시 마포구 서교동 395-12 외 1필지 청림빌딩 / 매매 95억 / 대지 90평 연면적 280평 / 1층 스타벅스 보증금 1억 월세 600만 렌트프리 1개월 / 2층 올리브영 보증금 5천 월세 400만 / 3층 김원장 치과의원 전세 3억5천 / 4층 공실 / 소유주 010-9999-8888 급매';
+    if (selectedStages.has('stage_b')) {
     try {
       await page.goto(`${BASE}/broker/w/dealcards`, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
       await waitLoadingDone(page);
@@ -495,6 +512,7 @@ async function main() {
     } catch (e: any) {
       record('STAGE_B_BYOD_DEALCARD_AND_PUBLIC', false, {}, e?.message || String(e));
     }
+    }
 
     // ------------------------------------------------------------------
     // STAGE C: DC -> IM Handoff, Jeonse + Rent-Free + 422 Recovery + Photo Upload + Web IM + PPTX
@@ -502,6 +520,7 @@ async function main() {
     let imBuildingId = '';
     let imDocId = '';
     let imWsId = '';
+    if (selectedStages.has('stage_c')) {
     try {
       const targetDcId = dealcardBuildingId || dealcardId;
       const handoffRes = await page.request.post(`${BASE}/api/broker/workspace/im/from-dealcard`, {
@@ -951,11 +970,13 @@ async function main() {
     } catch (e: any) {
       record('STAGE_C_DC_TO_IM_JEONSE_UPLOAD_PPTX', false, {}, e?.message || String(e));
     }
+    }
 
     // ------------------------------------------------------------------
     // STAGE D: Gate Inquiry -> Broker Inbox Approval -> Approved View -> Revoke
     // ------------------------------------------------------------------
     let gateRequestId = '';
+    if (selectedStages.has('stage_d')) {
     try {
       const targetDealId = imBuildingId || dealcardBuildingId;
       const submitRes = await fetch(`${BASE}/api/public/gate/submit`, {
@@ -1041,12 +1062,14 @@ async function main() {
     } catch (e: any) {
       record('STAGE_D_GATE_INBOX_APPROVE_VIEW', false, {}, e?.message || String(e));
     }
+    }
 
     // ------------------------------------------------------------------
     // STAGE E: Door 1 Newsletter (0→1 Empty State -> Draft -> Publish -> Reader View)
     // ------------------------------------------------------------------
     let editionId = '';
     let editionLabel = '';
+    if (selectedStages.has('stage_e')) {
     try {
       await page.goto(`${BASE}/broker/w/newsletter`, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
       await waitLoadingDone(page);
@@ -1163,6 +1186,7 @@ async function main() {
       );
     } catch (e: any) {
       record('STAGE_E_NEWSLETTER_0TO1_PUBLISH_READER', false, {}, e?.message || String(e));
+    }
     }
 
     await brokerCtx.close();

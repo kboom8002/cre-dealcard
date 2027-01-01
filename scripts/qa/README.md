@@ -6,11 +6,14 @@
 
 | 명령 | 시점 | 묶음 |
 |---|---|---|
-| `npm run release:gate` | 배포 전 · CI 동일 | tsc → `qa:essentialism:audit` → `qa:newsletter:editorial` → 헌법·핵심 회귀 테스트 → build |
-| `npm run release:gate:live` | 배포 전 · 운영 DB 읽기 전용 | `qa:market:freshness` → `qa:trends:live-audit` → `qa:newsletter:live-audit` → `qa:im:live-parity --skip-live-http` |
-| `npm run release:verify:prod` | 배포 직후 | `qa:im:live-parity` → `qa:live:0to1` |
+| `npm run release:gate` | 배포 전 · 졸업/코어 전수(`full`) | tsc → `qa:essentialism:audit` → `qa:newsletter:editorial` → 헌법·핵심 회귀 테스트 전수 → build |
+| `npm run release:gate:live` | 배포 전 · 졸업/코어 DB(`full`) | `qa:market:freshness` → `qa:trends:live-audit` → `qa:newsletter:live-audit` → `qa:im:live-parity --skip-live-http` |
+| `npm run release:verify:prod` | 배포 직후 · 졸업/코어(`full`) | `qa:im:live-parity` → `qa:live:0to1` |
+| `npm run release:gate:c1` / `:c1:live` / `release:verify:c1` | **C1 Inner-Loop** (T1·T2 딜카드/IM) | `tsc`+`essentialism`+C1/헌법 Vitest → `im-parity-db` → `im-parity-http`+`exact-replay(stage0..3)` |
+| `npm run release:gate:c2` / `:c2:live` / `release:verify:c2` | **C2 Inner-Loop** (T5·T6 UI/구조) | `tsc`+`essentialism`+C2/헌법 Vitest+`build` → `im-parity-db` → `qa:essentialism:pack(24셀)` |
+| `npm run release:gate:c3` / `:c3:live` / `release:verify:c3` | **C3 Inner-Loop** (T3·T4 뉴스/소통) | `tsc`+`essentialism`+`newsletter-editorial`+C3/헌법 Vitest → `market/trends/newsletter-live` → `live-0to1(A,B,D,E)`+`exact-replay(0,1,4)` |
 
-실행기: [scripts/release/release-gate.mts](../release/release-gate.mts) (`--list`, `--from=<id>`, `--only=<id>` 지원, 기록은 `.data/release-gate/`).
+실행기: [scripts/release/release-gate.mts](../release/release-gate.mts) · 프리셋 SSOT: [scripts/release/release-gate-presets.ts](../release/release-gate-presets.ts) (`--cycle=full|c1|c2|c3`, `--with-build`, `--strict-core`, `--list`, `--from=<id>`, `--only=<id>`, 기록은 `.data/release-gate/`).
 
 ## 2. 개별 정본 게이트
 
