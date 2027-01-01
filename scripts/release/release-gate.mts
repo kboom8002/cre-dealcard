@@ -56,6 +56,15 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/chatgpt-uat-v2-30findings.test.tsx",
   "src/tests/qa/predictive-audit-pred01-pred09-and-roundtrip.test.tsx",
   "src/tests/qa/chatgpt-reaudit-r01-r30-closure.test.tsx",
+  "src/tests/qa/dealcard-ref-council-kit-and-ingest.test.ts",
+  "src/tests/qa/im-copy-ref-council-kit-and-ingest.test.ts",
+  "src/tests/qa/cycle1-t2-parity-closure.test.tsx",
+  "src/tests/qa/cycle1-wave1a-t1-p0-gate.test.ts",
+  "src/tests/qa/cycle1-wave1b-t1-p0-bands.test.ts",
+  "src/tests/qa/cycle1-wave2-t2-p0-closure.test.ts",
+  "src/tests/qa/cycle1-wave3a-t1-p1-craft-parity.test.ts",
+  "src/tests/qa/cycle1-wave3b1-t2-p1-handoff.test.ts",
+  "src/tests/qa/cycle1-wave3b2-t2-blind-studio.test.ts",
 ];
 
 const TIERS: Record<Tier, Step[]> = {
