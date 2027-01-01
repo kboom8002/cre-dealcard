@@ -66,6 +66,21 @@ const GENERIC_TENANT_OR_USE_TERMS = new Set([
   '의료시설',
   '임차업종',
   '상호 비공개',
+  '미확인',
+  '확인 중',
+  '확인중',
+  '미입력',
+  '미기재',
+  '해당없음',
+  '해당 없음',
+  '전세',
+  '전세(월세 없음)',
+  '무상',
+  '임대료 미확인',
+  '임대 여부 미확인',
+  '임대 중',
+  '-',
+  '—',
 ]);
 
 const PROTECTED_BROKER_KEYS = new Set([
@@ -1601,17 +1616,19 @@ function applyBlindAntiTriangulation(
       : [];
     const dataRowCount = sourceRowsForSum.length;
     const maskIndividualUnitsDeeply = dataRowCount > 0 && dataRowCount <= 2;
-    const rawTotalArea = knownGfaSqm > 0
-      ? knownGfaSqm
-      : sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[primaryAreaIdx] ?? '')), 0);
-    const gfaBandStr = rawTotalArea > 0 ? bracketSqmRange(rawTotalArea) : '';
+    const rowLeasedAreaSum = sourceRowsForSum.reduce(
+      (s: number, r) => s + extractFirstNumber(String(r[primaryAreaIdx] ?? '')),
+      0,
+    );
     if (maskIndividualUnitsDeeply) {
       sec.summaryUnitCountLabel = `${dataRowCount}개 호실`;
       sec.blindAreaColumnHeader = '계약면적(㎡)';
-      sec.blindTotalAreaLabel = '비공개';
+      sec.blindTotalAreaLabel = rowLeasedAreaSum > 0 ? '비공개' : '-';
     } else {
-      if (rawTotalArea > 0) {
-        sec.blindTotalAreaLabel = bracketSqmRange(rawTotalArea).replace(/㎡$/, '');
+      if (rowLeasedAreaSum > 0) {
+        sec.blindTotalAreaLabel = bracketSqmRange(rowLeasedAreaSum).replace(/㎡$/, '');
+      } else {
+        delete sec.blindTotalAreaLabel;
       }
       if (!sec.summaryUnitCountLabel && dataRowCount > 0) {
         const mergedCnt = sourceRowsForSum.filter((r) => {

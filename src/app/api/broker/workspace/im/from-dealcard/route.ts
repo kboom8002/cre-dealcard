@@ -20,7 +20,12 @@ import { deriveSecondaryParcelPnu } from "@/lib/external/vworld-pnu-centroid";
 import { resolveAddress } from "@/lib/external/address-resolver";
 import { fetchBuildingRegister } from "@/lib/external/building-register-api";
 import { fetchLandUsePlan } from "@/lib/external/land-use-api";
-import { extractMemoExactAddressAndPrice, extractMemoStructuredFacts } from "@/lib/deal-card/memo-pairing";
+import {
+  extractMemoExactAddressAndPrice,
+  extractMemoStructuredFacts,
+  sumMemoDepositAndJeonseManwon,
+  sumMemoMonthlyRentManwon,
+} from "@/lib/deal-card/memo-pairing";
 import { extractSellerContactFromMemo } from "@/lib/deal-card/seller-contact";
 import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
@@ -639,7 +644,7 @@ export async function POST(req: NextRequest) {
     ),
   ).slice(0, 10);
   const scaffoldRentRollSummary = rentRollScaffold
-    .slice(0, 8)
+    .slice(0, 12)
     .map((r: any) => {
       const fl = String(r?.floor || "").trim();
       const useStr = String(r?.tenantName || r?.tenant || r?.use || r?.status || "").trim();
@@ -799,6 +804,32 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const explicitMemoDepSum = memoText ? sumMemoDepositAndJeonseManwon(memoText) : 0;
+  const explicitMemoRentInfo = memoText ? sumMemoMonthlyRentManwon(memoText) : null;
+  const discrepancyParts: string[] = [];
+  if (
+    explicitMemoDepSum > 0 &&
+    scaffoldSummary.totalDepositManwon > 0 &&
+    Math.abs(explicitMemoDepSum - scaffoldSummary.totalDepositManwon) / explicitMemoDepSum > 0.01
+  ) {
+    discrepancyParts.push(
+      `보증금 합계 차이(메모 ${formatExactManwonKo(explicitMemoDepSum)} vs 층별 합산 ${formatExactManwonKo(scaffoldSummary.totalDepositManwon)})`,
+    );
+  }
+  if (
+    explicitMemoRentInfo?.isExplicitTotal &&
+    explicitMemoRentInfo.totalMonthlyRentManwon > 0 &&
+    scaffoldSummary.totalMonthlyRentManwon > 0 &&
+    Math.abs(explicitMemoRentInfo.totalMonthlyRentManwon - scaffoldSummary.totalMonthlyRentManwon) /
+      explicitMemoRentInfo.totalMonthlyRentManwon >
+      0.01
+  ) {
+    discrepancyParts.push(
+      `월세 합계 차이(메모 ${formatExactManwonKo(explicitMemoRentInfo.totalMonthlyRentManwon)} vs 층별 합산 ${formatExactManwonKo(scaffoldSummary.totalMonthlyRentManwon)})`,
+    );
+  }
+  const rentRollDiscrepancyNote = discrepancyParts.join(" · ");
+
   const newImId = `im-${canonicalBuildingId}`;
   const nowIso = new Date().toISOString();
   const imItem = {
@@ -904,6 +935,20 @@ export async function POST(req: NextRequest) {
     axiosHighlights,
     photoNames: [],
     rentRoll: rentRollScaffold,
+    ...(rentRollDiscrepancyNote
+      ? {
+          rentRollDiscrepancyNote,
+          memoParseAudit: {
+            explicitDepositManwon: explicitMemoDepSum,
+            parsedDepositManwon: scaffoldSummary.totalDepositManwon,
+            explicitMonthlyRentManwon: explicitMemoRentInfo?.isExplicitTotal
+              ? explicitMemoRentInfo.totalMonthlyRentManwon
+              : 0,
+            parsedMonthlyRentManwon: scaffoldSummary.totalMonthlyRentManwon,
+            discrepancyNote: rentRollDiscrepancyNote,
+          },
+        }
+      : {}),
     ...(memoStructuredFacts.estimatedDepositManwon && memoStructuredFacts.estimatedDepositManwon > 0
       ? {
           memoDepositHint: {

@@ -404,25 +404,35 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
 
     let incPt2: string;
     if (rentFreeRows.length > 0) {
-      const firstRf = rentFreeRows[0];
-      const rfFloor = String(firstRf?.floor ?? '').replace(/F$/i, '층');
-      const rfMonths = Number(
-        firstRf?.rentFreeMonthsPerYear ?? firstRf?.rentFreeMonths ?? firstRf?.rent_free_months ?? 1,
-      );
-      const rfRent = Number(firstRf?.monthlyRentManwon ?? firstRf?.rent_manwon ?? 0);
+      const rfDetails = rentFreeRows.map((row: any) => {
+        const floor = String(row?.floor ?? '').replace(/F$/i, '층').trim();
+        const months = Number(
+          row?.rentFreeMonthsPerYear ?? row?.rentFreeMonths ?? row?.rent_free_months ?? 1,
+        );
+        const rent = Number(row?.monthlyRentManwon ?? row?.rent_manwon ?? 0);
+        return {
+          floor,
+          months: Number.isFinite(months) && months > 0 ? months : 1,
+          annualDeduction: (Number.isFinite(rent) && rent > 0 ? rent : 0) * (Number.isFinite(months) && months > 0 ? months : 1),
+        };
+      });
+      const totalRfDeduction = rfDetails.reduce((sum, d) => sum + d.annualDeduction, 0);
+      const rfTermsLabel = rfDetails
+        .map((d) => `${d.floor ? `${d.floor} ` : ''}연 ${d.months}개월`)
+        .join('·');
       const netInvManwon = Math.max(0, priceNum - effectiveDepositManwon);
       const netEqYield =
         netInvManwon > 0 && effectiveMonthlyRentManwon > 0
           ? ((effectiveMonthlyRentManwon * 12) / netInvManwon) * 100
           : 0;
       const rfAdjYield =
-        netInvManwon > 0 && effectiveMonthlyRentManwon > 0 && rfRent > 0
-          ? ((effectiveMonthlyRentManwon * 12 - rfRent * rfMonths) / netInvManwon) * 100
+        netInvManwon > 0 && effectiveMonthlyRentManwon > 0 && totalRfDeduction > 0
+          ? ((effectiveMonthlyRentManwon * 12 - totalRfDeduction) / netInvManwon) * 100
           : 0;
       incPt2 =
         netEqYield > 0 && rfAdjYield > 0
-          ? `실투자 수익률 ${netEqYield.toFixed(2)}% 현금흐름 — ${rfFloor ? `${rfFloor} ` : ''}연 ${rfMonths}개월 무상임대(연 ${(rfRent * rfMonths).toLocaleString('ko-KR')}만 원 차감)를 반영하면 렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%입니다.`
-          : `${usesLabel || '현행 임차'} 운영 및 무상임대 조건 — ${rfFloor ? `${rfFloor}에 ` : ''}연 ${rfMonths}개월 무상임대 약정이 포함되어 있어 연간 실수입 산정 시 함께 반영합니다.`;
+          ? `실투자 수익률 ${netEqYield.toFixed(2)}% 현금흐름 — ${rfTermsLabel} 렌트프리(연 ${totalRfDeduction.toLocaleString('ko-KR')}만 원 차감)를 반영하면 렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%입니다.`
+          : `${usesLabel || '현행 임차'} 운영 및 렌트프리 조건 — ${rfTermsLabel} 렌트프리 약정이 포함되어 있어 연간 실수입 산정 시 함께 반영합니다.`;
     } else if (usesLabel) {
       incPt2 = hasVacantFloor
         ? `${usesLabel} 임차 운영 중 — 공실 호실에 신규 임차인을 유치하면 월 임대수입과 실투자 수익률을 추가로 높일 수 있습니다.`

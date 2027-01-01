@@ -1348,14 +1348,23 @@ export function buildDeterministicImPointsFallback(
       : hasParkLevelAccess
         ? '대지 단차로 공부상 지하 1층이 외부 지상 1층 레벨로 직접 출입되는 '
         : '';
-    const rfDetailMatch = String(input.rentRollSummary ?? '').match(
-      /(지하\s*\d+층|\d+층|B\d+|\d+F)[^/\n]*?(?:연\s*)?(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)|(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)[^/\n]*?(지하\s*\d+층|\d+층|B\d+|\d+F)/,
-    );
-    const rfMonthsMatch = String(input.rentRollSummary ?? '').match(
-      /(?:연\s*)?(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)|(?:렌트프리|무상\s*임대)\s*(?:연\s*)?(\d+)\s*개월/,
-    );
-    const rfMonthsVal = Number(rfDetailMatch?.[2] || rfDetailMatch?.[3] || rfMonthsMatch?.[1] || rfMonthsMatch?.[2] || 0);
-    const rfFloorLabel = (rfDetailMatch?.[1] || rfDetailMatch?.[4] || '').trim();
+    const rfEntries: Array<{ floor: string; months: number }> = [];
+    for (const seg of String(input.rentRollSummary ?? '').split(/\s*[|\n]\s*|\s*\/(?!\s*월)\s*/)) {
+      if (!/(?:렌트\s*프리|무상\s*임대)/.test(seg)) continue;
+      const segFloorMatch = seg.match(/(지하\s*\d+층|\d+층|B\d+|\d+F)/);
+      const segMonthsMatch = seg.match(
+        /(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월/,
+      );
+      const mVal = Number(segMonthsMatch?.[1] || segMonthsMatch?.[2] || 0);
+      if (mVal > 0) {
+        rfEntries.push({
+          floor: (segFloorMatch?.[1] || '').trim(),
+          months: mVal,
+        });
+      }
+    }
+    const rfMonthsVal = rfEntries.length === 1 ? rfEntries[0].months : 0;
+    const rfFloorLabel = rfEntries.length === 1 ? rfEntries[0].floor : '';
     const kstNowMs = Date.now() + 9 * 60 * 60 * 1000;
     const kstNow = new Date(kstNowMs);
     const kstTodayYmd = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(kstNow.getUTCDate()).padStart(2, '0')}`;
@@ -1422,11 +1431,19 @@ export function buildDeterministicImPointsFallback(
               ? `${verifiedTenantNames.slice(0, 4).join('·')} 업종이 임대차 명부에 기재돼 있습니다.`
               : '임대차 명부상 층별 임차인이 기재돼 있습니다.'
           }`;
+    const rfDeductionPart =
+      typeof input.rentFreeAnnualDeductionManwon === 'number' && input.rentFreeAnnualDeductionManwon > 0
+        ? `연 ${formatManwonAsEok(input.rentFreeAnnualDeductionManwon)} 차감`
+        : '';
     const rfClause =
       rentFreeAdjustedYieldPct > 0
-        ? rfMonthsVal > 0
-          ? ` ${rfFloorLabel ? `${rfFloorLabel} ` : ''}연 ${rfMonthsVal}개월 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-          : ` 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+        ? rfEntries.length >= 2
+          ? ` ${rfEntries
+              .map((e) => `${e.floor ? `${e.floor} ` : ''}연 ${e.months}개월`)
+              .join('·')} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+          : rfMonthsVal > 0
+            ? ` ${rfFloorLabel ? `${rfFloorLabel} ` : ''}연 ${rfMonthsVal}개월 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+            : ` 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
         : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.';
 
     rawPoints = [
