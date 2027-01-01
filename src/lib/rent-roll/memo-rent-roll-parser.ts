@@ -337,8 +337,11 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
       const rentMan = parseKoreanAmountToManwon(fm[4], true);
       if (depMan > 0 || rentMan > 0) {
         const rfDetail = extractRentFreeDetail(clause, hasRentFree);
+        const mgmtMatch = clause.match(/관리비\s*(?:월\s*)?(?:\([^)]*\))?\s*(\d[\d,.]*(?:\s*(?:억|천만?|만)\s*(?:\d[\d,]*(?:\s*만)?)?)?)/i);
+        const mgmtMan = mgmtMatch ? parseKoreanAmountToManwon(mgmtMatch[1], true) : 0;
         const noteParts: string[] = [];
         if (rfDetail.months) noteParts.push(formatRentFreeNote(rfDetail.months, rfDetail.endDateLabel, rfDetail.isOneTime));
+        if (mgmtMan > 0) noteParts.push(`관리비 월 ${mgmtMan.toLocaleString('ko-KR')}만원 별도`);
         rows.push({
           id: `memo-lease-${rowSeq++}`,
           floor,
@@ -349,7 +352,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
           ...(areaSqm !== undefined ? { areaSqm } : {}),
           depositManwon: depMan,
           monthlyRentManwon: rentMan,
-          maintenanceManwon: 0,
+          maintenanceManwon: mgmtMan > 0 ? mgmtMan : 0,
           depositInputState: depMan > 0 ? 'entered' : 'missing',
           monthlyRentInputState: rentMan > 0 ? 'entered' : 'missing',
           leaseExpiry: '',

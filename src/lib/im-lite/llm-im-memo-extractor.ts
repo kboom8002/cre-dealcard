@@ -63,6 +63,11 @@ export const LlmImFloorLeaseSchema = z.object({
     .min(0)
     .nullish()
     .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
+  mgmt_fee_manwon: z
+    .number()
+    .min(0)
+    .nullish()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
   lease_state: z.enum(['임대중', '전세', '공실', '자가사용', '미확인']),
   is_vacant: z
     .boolean()
@@ -179,9 +184,10 @@ const IM_MEMO_SYSTEM_PROMPT = [
   '   - "공실": 명시적 공실만 (is_vacant: true)',
   '   - "자가사용": 자가/사옥/직영',
   '   - "미확인": "임대 여부 미확인", "임대 현황 미확인", "공실 여부 미확인"인 경우 반드시 "미확인" (is_vacant: false, deposit_manwon: 0, rent_manwon: 0)',
-  '5) 금액 단위는 만원(1억=10000). 면적이 평이면 ×3.305785로 ㎡ 환산해 소수 둘째 자리까지 기재.',
-  '6) 렌트프리: rent_free_months(개월), rent_free_recurrence("annual"|"first_year"|"one_time"|"unspecified"), rent_free_end_date("2월 말까지" 등 원문).',
-  '7) "2009년 준공", "주차 3대", "매매가 80억" 같은 건물 전체 정보는 절대 임대차 행 tenant_name/floor에 섞지 말 것.',
+  '5) 금액 단위는 만원(1억=10000). 매매가 만원 단위 엄수: 128억 = 1280000, 142억 = 1420000 (0 누락 금지!). 면적이 평이면 ×3.305785로 ㎡ 환산해 소수 둘째 자리까지 기재.',
+  '6) 개별 층 계약이 1건 이상 있으면 "전층 합계"·"확인분 합계"·"건물 전체" 같은 집계행은 floorLeases에 절대 넣지 말 것! 별도 관리비가 있으면 mgmt_fee_manwon(만원)에 기재.',
+  '7) 렌트프리: rent_free_months(개월), rent_free_recurrence("annual"|"first_year"|"one_time"|"unspecified"), rent_free_end_date("2월 말까지" 등 원문).',
+  '8) "2009년 준공", "주차 3대", "매매가 80억" 같은 건물 전체 정보는 절대 임대차 행 tenant_name/floor에 섞지 말 것.',
 ].join('\n');
 
 export async function extractImMemoStructuredWithLlm(
@@ -256,6 +262,20 @@ function normalizeFloorKey(fl: string): string {
     .replace(/층$/, 'F');
 }
 
+export const IS_SUMMARY_RENT_ROW_RE =
+  /^(?:전층\s*합계|건물\s*전체|임대\s*합계|전세\s*합계|합계|총계|소계|전체\s*합계|확인분\s*합계|전층)$/;
+
+export function isSummaryRentRollRow(row: { floor?: string; unit?: string; use?: string }): boolean {
+  const fl = String(row?.floor ?? '').trim();
+  const unit = String(row?.unit ?? '').trim();
+  const use = String(row?.use ?? '').trim();
+  return (
+    IS_SUMMARY_RENT_ROW_RE.test(fl) ||
+    unit === '건물 전체' ||
+    /^(?:임대|전세|전층|확인분)\s*합계$/.test(use)
+  );
+}
+
 /**
  * Pure deterministic reconciler for `from-dealcard`:
  * LLM Strict JSON is primary when present; regex parser verifies missing floors & serves as fallback.
@@ -267,7 +287,13 @@ export function reconcileImMemoLlmWithRegex(params: {
 }): ReconciledImMemoExtraction {
   const { llm, regexExtracted, regexLeases } = params;
 
+  const stripSummaryWhenPhysicalExists = (rows: RentRollRowItem[]): RentRollRowItem[] => {
+    const physical = rows.filter((r) => !isSummaryRentRollRow(r));
+    return physical.length > 0 ? physical : rows;
+  };
+
   if (!llm) {
+    const cleanRows = stripSummaryWhenPhysicalExists(regexLeases.rows);
     return {
       parcels: [],
       totalLandAreaSqm: regexExtracted.landAreaSqm,
@@ -275,7 +301,24 @@ export function reconcileImMemoLlmWithRegex(params: {
       askingPriceManwon: regexExtracted.askingPriceManwon,
       zoning: regexExtracted.zoning,
       buildingName: regexExtracted.buildingName,
-      leases: regexLeases,
+      leases:
+        cleanRows.length === regexLeases.rows.length
+          ? regexLeases
+          : {
+              ...regexLeases,
+              rows: cleanRows,
+              totalDepositManwon: cleanRows.reduce(
+                (acc, r) => (r.status === 'vacant' || r.status === 'unconfirmed' ? acc : acc + (Number(r.depositManwon) || 0)),
+                0,
+              ),
+              totalMonthlyRentManwon: cleanRows.reduce(
+                (acc, r) =>
+                  r.status === 'vacant' || r.status === 'unconfirmed' || r.status === 'jeonse'
+                    ? acc
+                    : acc + (Number(r.monthlyRentManwon) || 0),
+                0,
+              ),
+            },
     };
   }
 
@@ -340,7 +383,8 @@ export function reconcileImMemoLlmWithRegex(params: {
       depositManwon: status === 'unconfirmed' ? 0 : r.deposit_manwon,
       monthlyRentManwon:
         status === 'unconfirmed' || status === 'jeonse' || status === 'vacant' ? 0 : r.rent_manwon,
-      maintenanceManwon: 0,
+      maintenanceManwon:
+        status === 'unconfirmed' || status === 'vacant' ? 0 : r.mgmt_fee_manwon ?? 0,
       leaseExpiry: r.expiry || '',
       status,
       ...(r.rent_free_months && r.rent_free_months > 0 ? { rentFreeMonths: r.rent_free_months } : {}),
@@ -348,12 +392,22 @@ export function reconcileImMemoLlmWithRegex(params: {
     };
   });
 
-  let mergedRows: RentRollRowItem[] = convertedLlmRows;
-  if (convertedLlmRows.length === 0) {
+  const physicalLlmRows = convertedLlmRows.filter((r) => !isSummaryRentRollRow(r));
+  const physicalRegexRows = regexLeases.rows.filter((r) => !isSummaryRentRollRow(r));
+
+  let mergedRows: RentRollRowItem[] =
+    physicalLlmRows.length > 0 ? physicalLlmRows : convertedLlmRows;
+  if (physicalLlmRows.length === 0 && physicalRegexRows.length > 0) {
+    mergedRows = physicalRegexRows;
+  } else if (mergedRows.length === 0) {
     mergedRows = regexLeases.rows;
   } else {
-    const seenFloors = new Set(convertedLlmRows.map((r) => normalizeFloorKey(r.floor)));
-    for (const rxRow of regexLeases.rows) {
+    const seenFloors = new Set(mergedRows.map((r) => normalizeFloorKey(r.floor)));
+    const sourceRegex = physicalRegexRows.length > 0 ? physicalRegexRows : regexLeases.rows;
+    for (const rxRow of sourceRegex) {
+      if (mergedRows.some((r) => !isSummaryRentRollRow(r)) && isSummaryRentRollRow(rxRow)) {
+        continue;
+      }
       const key = normalizeFloorKey(rxRow.floor);
       if (key && !seenFloors.has(key)) {
         seenFloors.add(key);
@@ -361,6 +415,7 @@ export function reconcileImMemoLlmWithRegex(params: {
       }
     }
   }
+  mergedRows = stripSummaryWhenPhysicalExists(mergedRows);
 
   let totalDepositManwon = 0;
   let totalMonthlyRentManwon = 0;
@@ -384,7 +439,8 @@ export function reconcileImMemoLlmWithRegex(params: {
     parcels,
     totalLandAreaSqm,
     gfaSqm: llm.totalGfaSqm ?? regexExtracted.gfaSqm,
-    askingPriceManwon: llm.askingPriceManwon ?? regexExtracted.askingPriceManwon,
+    // Claude T2-01 P0: ALWAYS prefer deterministic regex asking price (never let LLM drop a zero: 128억 -> 12.8억!)
+    askingPriceManwon: regexExtracted.askingPriceManwon ?? llm.askingPriceManwon ?? undefined,
     floorsAbove: llm.floorsAbove ?? undefined,
     floorsBelow: llm.floorsBelow ?? undefined,
     parkingCount: llm.parkingCount ?? undefined,

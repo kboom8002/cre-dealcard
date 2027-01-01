@@ -59,8 +59,16 @@ export function bindEditionRibbonAndRentRollFinish(
       if (regAbove > 0 && flsAll.length > 0) {
         let maxLeaseAbove = 0;
         for (const l of flsAll) {
+          const rawFloor = String(l?.floor ?? '').trim();
+          if (
+            !rawFloor ||
+            /전층|합계|전체|총계|소계|건물/.test(rawFloor) ||
+            !/^(?:B?\d+(?:\s*[~-]\s*B?\d+)?F?|\d+\s*층|지하\s*\d+\s*층?)/i.test(rawFloor)
+          ) {
+            continue;
+          }
           const resolved = splitFloorAndUnit(
-            String(l?.floor ?? ''),
+            rawFloor,
             l?.unit_label ?? l?.unit_number ?? l?.unit,
           );
           if (!resolved.isSubterranean && resolved.order > maxLeaseAbove && resolved.order < 90) {

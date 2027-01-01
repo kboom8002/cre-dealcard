@@ -33,8 +33,10 @@ import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-flo
 import { parseFloorLeasesFromMemo } from "@/lib/rent-roll/memo-rent-roll-parser";
 import {
   extractImMemoStructuredWithLlm,
+  isSummaryRentRollRow,
   reconcileImMemoLlmWithRegex,
 } from "@/lib/im-lite/llm-im-memo-extractor";
+import { parseKoreanPriceKrw } from "@/lib/deal-card/price-band";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { computeRentFreeAnnualDeductionFromRentRoll } from "@/domain/building/mobile-im/highlight-number-parity";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
@@ -524,12 +526,15 @@ export async function POST(req: NextRequest) {
       });
     }
   }
-  const combinedMemoRows = [
+  const rawCombinedMemoRows = [
     ...memoLeases.rows,
     ...memoVacantFloors.filter(
       (vf) => !memoLeases.rows.some((mr) => mr.floor.toUpperCase() === vf.floor.toUpperCase()),
     ),
   ];
+  const physicalCombinedRows = rawCombinedMemoRows.filter((r) => !isSummaryRentRollRow(r as any));
+  const combinedMemoRows =
+    physicalCombinedRows.length > 0 ? physicalCombinedRows : rawCombinedMemoRows;
   const rentRollScaffold =
     combinedMemoRows.length > 0
       ? (() => {
@@ -588,11 +593,32 @@ export async function POST(req: NextRequest) {
     use: card4.use,
     hasActiveLeases: hasActiveLeasesInMemo,
   });
-  const askingPriceManwon =
+  const card4BandKrw = card4.priceBand ? parseKoreanPriceKrw(card4.priceBand) : null;
+  const card4BandManwon = card4BandKrw && card4BandKrw > 0 ? Math.round(card4BandKrw / 10_000) : 0;
+  const rawAskingManwon =
     memoExtracted.askingPriceManwon ||
     (typeof dcPayload.exactAskingPriceManwon === "number" && dcPayload.exactAskingPriceManwon > 0
       ? Math.round(dcPayload.exactAskingPriceManwon)
       : 0);
+  // Claude T2-01 P0: Never accept a 10x-wrong asking price (e.g. 12.8억 instead of 128억)
+  const askingPriceManwon = (() => {
+    if (card4BandManwon > 0 && rawAskingManwon > 0) {
+      const ratio = rawAskingManwon / card4BandManwon;
+      if (ratio < 0.4 || ratio > 2.5) {
+        if (
+          regexMemoExtracted.askingPriceManwon &&
+          regexMemoExtracted.askingPriceManwon > 0
+        ) {
+          const rxRatio = regexMemoExtracted.askingPriceManwon / card4BandManwon;
+          if (rxRatio >= 0.4 && rxRatio <= 2.5) {
+            return regexMemoExtracted.askingPriceManwon;
+          }
+        }
+        return card4BandManwon;
+      }
+    }
+    return rawAskingManwon;
+  })();
 
   const formatExactManwonKo = (man: number): string => {
     const rounded = Math.round(man);
@@ -639,11 +665,11 @@ export async function POST(req: NextRequest) {
     }
     if (
       /(?:계약\s*월세|월\s*임대료|월세)/.test(s) &&
-      /(?:만원대|만\s*원대|억원대|억대)/.test(s) &&
+      /(?:천\s*만\s*원?대|만원대|만\s*원대|억원대|억대)/.test(s) &&
       memoLeases.totalMonthlyRentManwon > 0
     ) {
       s = s.replace(
-        /(계약\s*월세(?:\s*합계)?|월\s*임대료(?:\s*합계)?|월세(?:\s*합계)?)\s*[\d,]+\s*(?:억\s*원?대|만\s*원?대)/g,
+        /(계약\s*월세(?:\s*합계)?|월\s*임대료(?:\s*합계)?|월세(?:\s*합계)?)\s*[\d,]+\s*(?:천\s*만\s*원?대|억\s*원?대|만\s*원?대)/g,
         `$1 ${formatExactManwonKo(memoLeases.totalMonthlyRentManwon)}`,
       );
     }
