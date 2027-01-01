@@ -81,7 +81,7 @@ export function formatDealCardAreaProjection(
           : DEALCARD_SURFACE_LABELS.areaLand
         : DEALCARD_SURFACE_LABELS.areaGfa;
   const areaStripped = hasPublicArea
-    ? areaLabel !== TERMS.areaLabel && areaLabel !== DEALCARD_SURFACE_LABELS.areaFallback
+    ? areaLabel !== DEALCARD_SURFACE_LABELS.areaFallback
       ? rawBandedArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim()
       : rawBandedArea
     : '';
