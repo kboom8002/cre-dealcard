@@ -277,9 +277,16 @@ describe('Cycle 1 Wave 4D — Offline Adversarial Combinatorial Matrix (72+ comb
 
                 // Invariant 6: 0-won unit price parity & unconfirmed excluded from vacancy
                 expect(snap.unitPrice.landPerPyeongManwon).toBe(expectedUnitPrice);
-                expect(String(studio.overview?.landUnitPrice || '')).toContain(
-                  expectedUnitPrice.toLocaleString('ko-KR'),
-                );
+                if (mode === 'blind') {
+                  expect(String(studio.overview?.landUnitPrice || '')).toBe(snap.unitPrice.landDisplay);
+                  expect(String(studio.overview?.landUnitPrice || '')).not.toContain(
+                    expectedUnitPrice.toLocaleString('ko-KR'),
+                  );
+                } else {
+                  expect(String(studio.overview?.landUnitPrice || '')).toContain(
+                    expectedUnitPrice.toLocaleString('ko-KR'),
+                  );
+                }
                 expect(snap.occupancy.unconfirmedCount).toBe(1);
                 expect(snap.occupancy.leasableCount).toBe(2);
                 expect(snap.occupancy.vacancyPct).toBe(50);
