@@ -702,6 +702,9 @@ function formatBandedDeposit(totalMan: number): string {
 }
 
 function formatBandedMonthlyRent(totalMan: number): string {
+  if (totalMan < 100) {
+    return "100만원 미만";
+  }
   if (totalMan >= 10000) {
     const wholeEok = Math.floor(totalMan / 10000);
     return `${wholeEok}억원대`;
@@ -724,12 +727,13 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
   clauseCount: number;
   totalMonthlyRentManwon: number;
   tenantCategories: string[];
+  isExplicitTotal: boolean;
 } {
   const text = String(memoText ?? "").trim();
-  if (!text) return { clauseCount: 0, totalMonthlyRentManwon: 0, tenantCategories: [] };
+  if (!text) return { clauseCount: 0, totalMonthlyRentManwon: 0, tenantCategories: [], isExplicitTotal: false };
 
   const explicitTotalMatch = text.match(
-    /(?:월세\s*(?:총액|합계|총합|합산)|(?:총|합계|합산|전체)\s*(?:계약\s*)?(?:월\s*임대료|월세))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+    /(?:(?:월\s*임대료|계약\s*월세|월세)\s*(?:총액|합계|총합|합산|합)|(?:총|합계|합산|전체)\s*(?:계약\s*)?(?:월\s*임대료|월세))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
   );
   // 건물 전체 요약 줄("보증금 2억 2,000만원 / 월 임대료 1,817만원" 등 층 접두어 없는 총괄 임대 조건) 인식
   const summaryRentMatch = (() => {
@@ -781,6 +785,7 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
         clauseCount: 1,
         totalMonthlyRentManwon: explicitNum,
         tenantCategories: [...categories],
+        isExplicitTotal: true,
       };
     }
   }
@@ -830,13 +835,60 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     clauseCount,
     totalMonthlyRentManwon: total,
     tenantCategories: [...categories],
+    isExplicitTotal: false,
   };
 }
 
 export function sumMemoDepositAndJeonseManwon(memoText: string): number {
   const text = String(memoText ?? "").trim();
   if (!text) return 0;
-  const segments = text
+
+  // Step A: Explicit deposit total takes priority to prevent double-counting per-floor or parenthetical jeonse rows.
+  const explicitDepMatch = text.match(
+    /(?:(?:현재\s*)?(?:총|합계|합산|전체)\s*(?:임대\s*)?보증금|(?:임대\s*)?보증금\s*(?:총액|합계|총합|합산|합))\s*(?:\([^)]{0,24}\))?\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+  );
+  if (explicitDepMatch) {
+    const parsedExplicit =
+      parseLooseKoreanAmountManwon(explicitDepMatch[1].trim()) ??
+      (() => {
+        const plain = parseFloat(explicitDepMatch[1].replace(/,/g, "").trim());
+        return Number.isFinite(plain) && plain > 0 && plain < 1000000 ? Math.round(plain) : null;
+      })();
+    if (parsedExplicit && parsedExplicit > 0) return parsedExplicit;
+  }
+
+  // Step B: Whole-building summary line (no floor prefix, paired deposit + monthly rent).
+  const cleanedForSummary = text.replace(/\([^)]*\)/g, " ");
+  for (const rawLine of cleanedForSummary.split(/\n+/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/(?:^|\s)(?:B\d+|지하\s*\d+\s*층|\d+\s*(?:[~,-]\s*\d+\s*)?층|\d{3,4}\s*호)/.test(line)) {
+      continue;
+    }
+    if (/(?:예\s*[:：]|예시|적용\s*시|가정\s*시|렌트프리|무상\s*임대)/.test(line)) {
+      continue;
+    }
+    const lineDep = line.match(
+      /(?:임대\s*)?보증금\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+    );
+    const hasRentPair = /(?:월\s*임대료|계약\s*월세|월세)\s*[:：]?\s*(?:약\s*|대략\s*)?[\d,.]+\s*(?:억|천|만)/.test(line);
+    if (lineDep && hasRentPair) {
+      const parsedSummary =
+        parseLooseKoreanAmountManwon(lineDep[1].trim()) ??
+        (() => {
+          const plain = parseFloat(lineDep[1].replace(/,/g, "").trim());
+          return Number.isFinite(plain) && plain > 0 && plain < 1000000 ? Math.round(plain) : null;
+        })();
+      if (parsedSummary && parsedSummary > 0) return parsedSummary;
+    }
+  }
+
+  // Step C: Strip parenthesized inclusion/example notes before summing per-floor deposit/jeonse clauses.
+  const textWithoutParens = text.replace(
+    /\([^)]*(?:포함|예\s*[:：]|예시|적용\s*시|가정\s*시|차감\s*시|렌트프리|무상\s*임대)[^)]*\)/g,
+    " ",
+  );
+  const segments = textWithoutParens
     .split(/\n+|\/|;|,(?!\d{3}\b)/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -844,7 +896,7 @@ export function sumMemoDepositAndJeonseManwon(memoText: string): number {
   for (const seg of segments) {
     const depMatches = Array.from(
       seg.matchAll(
-        /(?:전세보증금|임대보증금|보증금|전세|(?<=\s|^)보(?=\s*\d))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+        /(?:전세보증금|임대보증금|보증금|전세|(?<=\s|^)보(?=\s*\d))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
       ),
     );
     for (const dm of depMatches) {
@@ -880,6 +932,12 @@ function parseLooseKoreanAmountManwon(rawAmt: string): number | null {
   if (manM && !cheonM) {
     total += parseFloat(manM[1]);
     hit = true;
+  }
+  if (eokM && !cheonM && !manM) {
+    const bareRem = afterEok.trim().match(/^(\d{2,4})(?!\d)/);
+    if (bareRem) {
+      total += parseFloat(bareRem[1]);
+    }
   }
   return hit && total > 0 ? Math.round(total) : null;
 }
@@ -1505,7 +1563,8 @@ export function parseMemoIntoCard4(
   const rentSumInfo = sumMemoMonthlyRentManwon(text);
   const hasSummaryRent = rentSumInfo.totalMonthlyRentManwon > 0;
   const hasMultiFloorRent =
-    rentSumInfo.clauseCount >= 2 && rentSumInfo.totalMonthlyRentManwon > 0;
+    rentSumInfo.totalMonthlyRentManwon > 0 &&
+    (rentSumInfo.clauseCount >= 2 || rentSumInfo.isExplicitTotal || posture === "income");
   const stationWalkInMemo = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
   const parkingInMemo = text.match(/((?:자주식|기계식)\s*)?주차\s*(?:[:：]?\s*)?(?:약\s*)?(\d{1,3})\s*대/);
   const hasCompletionHandover = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(text);
@@ -1518,7 +1577,7 @@ export function parseMemoIntoCard4(
     candidatePoints.push(
       repairDealCardLine(
         hasRentFreeInMemo
-          ? `계약 월세 합계 ${sumBand}, 일부 무상임대`
+          ? `계약 월세 합계 ${sumBand}, 일부 렌트프리`
           : `계약 월세 합계 ${sumBand}`,
         {
           max: DEAL_CARD_ONE_LINE_POINT_MAX,
@@ -2659,7 +2718,7 @@ export function ensureMemoLeaseConstraintsInPoints(
   points: [string, string, string],
 ): [string, string, string] {
   const text = String(memoText || "");
-  const hasMemoJeonse = /전세\s*[\d,.]+\s*(?:억|만)|일부\s*전세|층\s*전세/.test(text);
+  const hasMemoJeonse = /전세\s*[\d,.]+\s*(?:억|천|만)|일부\s*전세|층\s*전세|전세\s*포함/.test(text);
   if (!hasMemoJeonse) {
     return points;
   }
@@ -2675,14 +2734,19 @@ export function ensureMemoLeaseConstraintsInPoints(
   }
 
   const depSum = sumMemoDepositAndJeonseManwon(text);
-  const depBand = depSum >= 10000 ? formatBandedDeposit(depSum) : "";
+  const depBand =
+    depSum >= 10000
+      ? formatBandedDeposit(depSum)
+      : depSum > 0
+        ? "1억 미만"
+        : "";
   const hasRentFreeInMemo = /렌트\s*프리|무상\s*임대/.test(text);
   const constraintLine = depBand
     ? hasRentFreeInMemo
-      ? `보증금 ${depBand}·전세 포함·일부 무상임대`
+      ? `보증금 ${depBand}·전세 포함·일부 렌트프리`
       : `보증금 ${depBand}, 전세·월세 혼재`
     : hasRentFreeInMemo
-      ? "전세·월세 혼재, 일부 무상임대"
+      ? "전세·월세 혼재, 일부 렌트프리"
       : "전세와 월세 계약 혼재";
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
   if (bareScaleIdx >= 0) {

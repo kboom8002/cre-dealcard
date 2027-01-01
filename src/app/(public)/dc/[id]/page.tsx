@@ -19,6 +19,7 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
+import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
 import { shouldStripExactAreaFromPublicCard4 } from '@/lib/deal-card/public-snapshot';
 import {
   getInboxState,
@@ -1717,6 +1718,10 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       : areaDisplayRaw
   ).replace(/^약\s+(\d[\d,]*평대)$/, "$1");
   const areaDisplayParts = splitSemanticAreaRangeLabel(areaDisplay);
+  const areaSqmSuffix =
+    hasPublicArea && !isHiddenInquiryArea
+      ? formatAreaBandSqmSuffix(areaDisplay)
+      : null;
   // F-02: 딜카드 편집기는 지역·용도·연면적(또는 토지)·가격 4칸만 편집하므로, 연면적 기준 카드에 미편집 대지 면적대를 임의로 덧붙이지 않는다.
   const secondaryLandBandDisplay = "";
   const resolvedHeroTitle =
@@ -1836,6 +1841,14 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                       areaDisplay
                     )}
                   </span>
+                  {areaSqmSuffix ? (
+                    <span
+                      data-testid="public-dealcard-area-sqm"
+                      className="block text-sm font-semibold text-slate-300 mt-0.5 leading-tight tabular-nums"
+                    >
+                      {areaSqmSuffix}
+                    </span>
+                  ) : null}
                   {secondaryLandBandDisplay ? (
                     <span
                       data-testid="public-dealcard-land-area-value"

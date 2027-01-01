@@ -13,6 +13,7 @@ import {
   projectPublicDealCardDisplay,
   resolvePublicDealCardArea,
 } from '@/lib/deal-card/readiness';
+import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
 import { formatPriceRange, parseLegacyBand } from '@/lib/deal-card/price-band';
 import { collectSensitiveNeedles, maskNeedles } from '@/domain/public-projection/deal-card';
 import { cleanBlindPoints } from '@/lib/deal-card/blind-guard';
@@ -603,6 +604,13 @@ export async function GET(
   const displayRegion = sanitizeV2Text(region, '-');
   const displayUse = sanitizeV2Text(use, '-');
   const displayArea = sanitizeV2Text(compactOgAreaLabel(areaLabel), '-');
+  const rawAreaSqmSub = formatAreaBandSqmSuffix(displayArea);
+  const hasSqmGlyph = !fontData.glyphs || fontData.glyphs.has(0x33a1);
+  const hasSup2Glyph = !fontData.glyphs || fontData.glyphs.has(0x00b2);
+  const ogSqmUnit = hasSqmGlyph ? '㎡' : hasSup2Glyph ? 'm²' : '제곱미터';
+  const displayAreaSqmSub = rawAreaSqmSub
+    ? sanitizeV2Text(rawAreaSqmSub.replace(/㎡/g, ogSqmUnit), '')
+    : '';
   const displayPriceBand = sanitizeV2Text(priceBand, '-');
   const secondaryLandOg = (() => {
     if (effectiveAreaCard4.disclosurePolicy?.areaMode === 'hidden') return '';
@@ -745,6 +753,19 @@ export async function GET(
               >
                 {displayArea}
               </span>
+              {displayAreaSqmSub ? (
+                <span
+                  style={{
+                    fontSize: '28px',
+                    fontWeight: 700,
+                    color: '#CBD5E1',
+                    marginTop: '6px',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {displayAreaSqmSub}
+                </span>
+              ) : null}
               {secondaryLandOg ? (
                 <span
                   style={{

@@ -35,6 +35,7 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
+import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
 import { TERMS } from '@/lib/ux/lexicon';
 
 export type DealCardPreviewViewFilter = 'all' | 'bubble' | 'detail';
@@ -202,6 +203,7 @@ export function KakaoBubblePreview({
   ).replace(/^약\s+(\d[\d,]*평대)$/, '$1');
   const areaText = resolvedArea || '—';
   const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
+  const areaSqmSuffix = formatAreaBandSqmSuffix(resolvedArea);
   const rawPriceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '';
   const hasCardContent = Boolean(
     card4.region?.trim() ||
@@ -411,6 +413,11 @@ export function KakaoBubblePreview({
                       areaText
                     )}
                   </span>
+                  {areaSqmSuffix ? (
+                    <span className="text-sm font-semibold text-slate-300 leading-tight mt-0.5 tabular-nums">
+                      {areaSqmSuffix}
+                    </span>
+                  ) : null}
                 </PreviewEditableUnit>
               ) : (
                 <div
@@ -432,6 +439,11 @@ export function KakaoBubblePreview({
                       areaText
                     )}
                   </span>
+                  {areaSqmSuffix ? (
+                    <span className="text-sm font-semibold text-slate-300 leading-tight mt-0.5 tabular-nums">
+                      {areaSqmSuffix}
+                    </span>
+                  ) : null}
                 </div>
               )}
 
@@ -623,6 +635,11 @@ export function KakaoBubblePreview({
                         {resolvedArea}
                       </span>
                     )}
+                    {areaSqmSuffix ? (
+                      <span className="text-sm font-semibold text-slate-300 leading-tight tabular-nums">
+                        {areaSqmSuffix}
+                      </span>
+                    ) : null}
                   </div>
                 ) : null}
                 <div

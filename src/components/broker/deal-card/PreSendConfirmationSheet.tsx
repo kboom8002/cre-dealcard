@@ -21,6 +21,7 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
+import { formatAreaBandSqmSuffix } from '@/lib/deal-card/format-area-band';
 import type { BlindViolation } from '@/lib/deal-card/blind-guard';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import type { Card4ImReconciliationResult } from '@/lib/deal-card/memo-pairing';
@@ -441,6 +442,7 @@ export function PreSendConfirmationSheet({
     repairDealCardLine(card4.headline) ||
     generateAiOgHeadline(card4);
   const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
+  const areaSqmSuffix = formatAreaBandSqmSuffix(resolvedArea);
   const publicOgHash = card4.disclosurePolicy
     ? computeCard4Hash({
         ...card4,
@@ -1453,6 +1455,11 @@ export function PreSendConfirmationSheet({
                         '— (미입력)'
                       )}
                     </p>
+                    {areaSqmSuffix ? (
+                      <p className="text-sm font-semibold text-slate-300 mt-0.5 leading-tight tabular-nums">
+                        {areaSqmSuffix}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="min-w-0 p-3.5 text-center">
                     <p className="text-sm font-bold text-slate-300">{TERMS.priceLabel}</p>
