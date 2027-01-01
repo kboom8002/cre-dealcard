@@ -97,13 +97,23 @@ export function bindBuildingOverviewBasicSpecs(
         const brokerSpecs = input.doc.body?.broker_physical_inputs;
         const explicitElevRaw =
           ssot.elevator_count ?? ssot.elevators ?? heroCard.elevatorCount ?? bldg.elevator_count ?? bldg.elevators ?? brokerSpecs?.elevator_count;
+        const hasVerifiedBuildingRegister = Boolean(
+          enrichment?.buildingRegister &&
+            (Number(br.totalArea ?? br.totArea ?? 0) > 0 ||
+              String(br.useAprDay ?? br.approvalDate ?? '').trim().length >= 6 ||
+              Number(br.bcRat ?? br.bcrPct ?? 0) > 0),
+        );
         const hasExplicitZeroElev =
-          (br.elevatorCount === 0 || brokerSpecs?.elevator_count === 0) ||
-          (Boolean(input.doc.body?.ledgerApplied) &&
-            explicitElevRaw !== undefined &&
-            explicitElevRaw !== null &&
-            explicitElevRaw !== '' &&
-            Number(explicitElevRaw) === 0);
+          br.elevatorCount === 0 ||
+          br.rideUseElvtCnt === 0 ||
+          br.rideUseLiftCnt === 0 ||
+          brokerSpecs?.elevator_count === 0 ||
+          ((Boolean(input.doc.body?.ledgerApplied) ||
+            (hasVerifiedBuildingRegister && (overviewSpecs.floorsAbove ?? 0) < 6)) &&
+            (explicitElevRaw === undefined ||
+              explicitElevRaw === null ||
+              explicitElevRaw === '' ||
+              Number(explicitElevRaw) === 0));
         const resolvedSpecs = resolvePhysicalSpecs({
           register: {
             parkingCount: br.parkingCount || ssot.parking_count || ssot.parking_spaces || ssot.parking_total || heroCard.parkingCount || bldg.parking_count || bldg.parking_spaces || br.parkingCnt,

@@ -933,6 +933,22 @@ export async function POST(req: NextRequest) {
     nowIso,
   });
 
+  const rawExplicitReqElev = body.elevators ?? body.elevatorCount;
+  if (
+    rawExplicitReqElev !== undefined &&
+    rawExplicitReqElev !== null &&
+    String(rawExplicitReqElev).trim() !== '' &&
+    Number.isFinite(Number(rawExplicitReqElev))
+  ) {
+    const existingBrokerPhys = (
+      (fullDocBody as Record<string, unknown>).broker_physical_inputs ?? {}
+    ) as Record<string, unknown>;
+    (fullDocBody as Record<string, unknown>).broker_physical_inputs = {
+      ...existingBrokerPhys,
+      elevator_count: Number(rawExplicitReqElev),
+    };
+  }
+
   const persistedOwnerId = existingOwnerId || userId;
 
   // 헌법 §1 (v1.1): IM 기본 공개용 sellerContact를 요청/기존문서/연결 딜카드/메모 순으로 보존·추출한다.

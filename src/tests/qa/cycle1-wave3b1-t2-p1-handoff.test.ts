@@ -8,6 +8,8 @@ import {
   selectVacantRentRollRows,
 } from '@/domain/building/mobile-im/viewmodel/rentroll-caption-vm';
 import { buildGalleryFallbackViewModel } from '@/domain/building/mobile-im/viewmodel/gallery-vm';
+import { bindBuildingOverviewBasicSpecs } from '@/domain/building/mobile-im/pptx/binder/building-overview-binder';
+import type { DeckBuildContext } from '@/domain/building/mobile-im/pptx/binder/deck-build-context';
 
 const readSrc = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 
@@ -66,12 +68,91 @@ describe('Cycle 1 Wave 3-B1 — T2 P1 handoff, unconfirmed vacancy & gallery/bui
     expect(vmHidden.headline).toContain('비밀유지계약 체결 후 별도 제공합니다');
   });
 
-  it('guards building-overview-binder against cover-title 건물명 and unverified zero elevators', () => {
+  it('guards building-overview-binder against cover-title 건물명 and differentiates verified vs unverified zero elevators', () => {
     const binderSrc = readSrc(
       'src/domain/building/mobile-im/pptx/binder/building-overview-binder.ts',
     );
     expect(binderSrc).toContain('제안서|투자설명서|매각\\s*제안서');
     expect(binderSrc).toContain('rawExplicitBldgName === docTitleTrimmed');
-    expect(binderSrc).toContain('br.elevatorCount === 0 || brokerSpecs?.elevator_count === 0');
+
+    const runBinder = (opts: {
+      enrichment: Record<string, unknown>;
+      docBody: Record<string, unknown>;
+      initialRows: [string, string][];
+    }) => {
+      const dataMap: Record<string, any> = {
+        building: {
+          title: '물건 개요',
+          content: '',
+          tables: [],
+          metrics: {},
+          left: { sub: '', rows: opts.initialRows.map(([k, v]) => [k, v]) },
+        },
+      };
+      const ctx = {
+        input: {
+          doc: {
+            id: 'doc-test',
+            title: '테스트 제안서',
+            body: opts.docBody,
+          },
+          building: {},
+          core: { physical: {} },
+        },
+        theme: { presetId: 'credeal_basic' },
+        posture: 'income',
+        layoutCtx: { isV25: true },
+        isBasicPreset: true,
+        enrichment: opts.enrichment,
+        dualAddrForDeck: { twoLine: '' },
+        dataMap,
+        warnings: [],
+      } as unknown as DeckBuildContext;
+      bindBuildingOverviewBasicSpecs(ctx);
+      return dataMap.building.left.rows as [string, string][];
+    };
+
+    // 1) Verified real building register (<6F) with omitted elevatorCount (as returned by fetchBuildingRegister)
+    const verifiedZeroRows = runBinder({
+      enrichment: {
+        buildingRegister: {
+          totalArea: 426.11,
+          platArea: 137.2,
+          useAprDay: '20190530',
+          floorsAbove: 4,
+          floorsBelow: 2,
+          bcRat: 59.81,
+          vlRat: 189.69,
+        },
+      },
+      docBody: {
+        ssot_summary: { parking_count: 3, elevator_count: 0 },
+      },
+      initialRows: [['주차', '총 3대']],
+    });
+    expect(verifiedZeroRows).toContainEqual(['주차 / 승강기', '3대 / 승강기 없음']);
+    expect(verifiedZeroRows.some(([, v]) => v.includes('2019.05.30'))).toBe(true);
+
+    // 2) Unverified fake parcel with no buildingRegister and no explicit broker input
+    const unverifiedRows = runBinder({
+      enrichment: {},
+      docBody: {
+        ssot_summary: { parking_count: 7, elevator_count: 0 },
+      },
+      initialRows: [['주차', '총 7대']],
+    });
+    expect(unverifiedRows).toContainEqual(['주차', '총 7대']);
+    expect(unverifiedRows.some(([, v]) => v.includes('승강기 없음'))).toBe(false);
+
+    // 3) Unverified parcel with explicit broker_physical_inputs.elevator_count === 0
+    const explicitZeroRows = runBinder({
+      enrichment: {},
+      docBody: {
+        ssot_summary: { parking_count: 7, elevator_count: 0 },
+        broker_physical_inputs: { elevator_count: 0 },
+      },
+      initialRows: [['주차', '총 7대']],
+    });
+    expect(explicitZeroRows).toContainEqual(['주차 / 승강기', '7대 / 승강기 없음']);
   });
 });
