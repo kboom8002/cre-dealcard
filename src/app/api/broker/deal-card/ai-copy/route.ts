@@ -473,6 +473,8 @@ export async function POST(req: NextRequest) {
         if (input.posture === 'value_add') {
           const devConstraintChecks: Array<[RegExp, string, DealCardPointAxis]> = [
             [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미정|일정\s*미정|협의)/, '명도 협의 진행 중', 'tenant'],
+            [/명도\s*매수인\s*(?:책임|부담)|매수인\s*명도\s*(?:책임|부담)/, '명도 매수인 부담·조건 확인', 'tenant'],
+            [/제소전화해\s*미체결/, '제소전화해 미체결·확인 필요', 'tenant'],
             [/인허가\s*(?:미확정|미정|확인\s*필요)/, '신축 인허가 조건 확인', 'value'],
             [/철거비\s*매수자\s*부담/, '철거비 매수자 부담', 'value'],
             [/(?:(\d+\s*층|지하)\s*공실)/, '공실 포함·명도 확인', 'tenant'],
@@ -491,8 +493,12 @@ export async function POST(req: NextRequest) {
             }
           }
         } else if (input.posture === 'owner_occupied') {
-          if (/전\s*층\s*명도\s*미합의|잔금일\s*전체\s*입주\s*불가/.test(memoSummaryRaw)) {
+          if (/전\s*층\s*명도\s*(?:미합의|합의\s*전)|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정/.test(memoSummaryRaw)) {
             factDerivedRaw.push({ text: '전층 명도 미합의·입주 협의', axis: 'tenant' });
+          }
+          const succMatch = memoSummaryRaw.match(/(\d+\s*층)[^\n,.]{0,20}(20\d{2})\s*년[^\n,.]{0,12}승계/);
+          if (succMatch) {
+            factDerivedRaw.push({ text: `${succMatch[1].replace(/\s+/g, '')} ${succMatch[2]}년까지 임차 승계`, axis: 'tenant' });
           }
           const immVacant = memoSummaryRaw.match(/(\d+\s*층)\s*공실\s*(?:즉시\s*입주)?/);
           if (immVacant) {

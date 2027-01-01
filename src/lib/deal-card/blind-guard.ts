@@ -990,11 +990,15 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
   }
 
   // 2b. Road-name addresses with specific building numbers: e.g. "테헤란로 152", "테헤란로87길36", "연무장7길 11"
+  // Exclude currency-particle phrases like "880만으로 2028".
+  const ROAD_CURRENCY_TAIL_RE = /(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
   ROAD_ADDRESS_RE.lastIndex = 0;
   let rMatch: RegExpExecArray | null;
   while ((rMatch = ROAD_ADDRESS_RE.exec(text)) !== null) {
     const roadPart = rMatch[1].trim();
     const baseRoad = roadPart.replace(/\s*\d{1,4}(?:번)?길$/, '').trim();
+    const prevSlice = text.slice(Math.max(0, rMatch.index - 6), rMatch.index);
+    if (/\d\s*$/.test(prevSlice) && ROAD_CURRENCY_TAIL_RE.test(roadPart)) continue;
     if (!GENERIC_ROAD_TERMS.has(baseRoad) && !GENERIC_ROAD_TERMS.has(roadPart)) {
       violations.push({
         pointIndex,
@@ -1586,11 +1590,16 @@ export function cleanBlindPoints(points: string[]): string[] {
     // Mask road-name addresses with building numbers: e.g. "테헤란로 152" -> "테헤란로 인근",
     // while stripping numbered sub-street alleys ("테헤란로25길 37", "테헤란로25길 인근") completely.
     const roadAddressCleanRe = new RegExp(`${ROAD_ADDRESS_RE.source}(\\s*인근)?`, 'g');
+    const roadCurrencyTailRe = /(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
     cleaned = cleaned.replace(
       roadAddressCleanRe,
-      (match, roadPart: string) => {
+      (match, roadPart: string, _num: string, _in: string, offset: number, fullStr: string) => {
         const trimmedRoad = roadPart.trim();
         const baseRoad = trimmedRoad.replace(/\s*\d{1,4}(?:번)?길$/, '').trim();
+        const prevSlice = String(fullStr || '').slice(Math.max(0, offset - 6), offset);
+        if (/\d\s*$/.test(prevSlice) && roadCurrencyTailRe.test(trimmedRoad)) {
+          return match;
+        }
         if (GENERIC_ROAD_TERMS.has(baseRoad) || GENERIC_ROAD_TERMS.has(trimmedRoad)) {
           return match;
         }

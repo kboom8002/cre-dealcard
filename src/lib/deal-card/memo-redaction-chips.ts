@@ -177,6 +177,7 @@ export function extractMemoRedactionChips(
 
   // 2. Road-address building numbers (e.g. 테헤란로 152, 잔다리로 48)
   // Exclude generic road width notations like "도로 4m", "전면도로 6미터", "도로 2차선".
+  const ROAD_CURRENCY_TAIL_RE = /(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
   ROAD_ADDR_RE.lastIndex = 0;
   while ((m = ROAD_ADDR_RE.exec(source)) !== null) {
     const start = m.index;
@@ -184,6 +185,13 @@ export function extractMemoRedactionChips(
     if (isOverlapping(start, end, phoneRanges)) continue;
     const roadPrefix = m[0].replace(/\s+\d+(?:-\d+)?$/, "").trim();
     if (GENERIC_ROAD_NOUN_RE.test(roadPrefix)) continue;
+    const prevSlice = source.slice(Math.max(0, start - 6), start);
+    if (
+      /\d\s*(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/.test(roadPrefix) ||
+      (/\d\s*$/.test(prevSlice) && ROAD_CURRENCY_TAIL_RE.test(roadPrefix))
+    ) {
+      continue;
+    }
     if (/^\s*(?:m|㎡|미터|차선|차로|폭)/i.test(source.slice(end))) continue;
     consumedRanges.push([start, end]);
     pushChip("jibun", m[0]);
@@ -233,29 +241,45 @@ export function extractMemoRedactionChips(
     }
   }
 
-  // 5. Explicit owner/landlord names adjacent to role keywords — classify as "owner" (never "phone" without digits)
+  // 5. Explicit owner/landlord names (individuals + corporate holding companies) — classify as "owner"
   const OWNER_STOP_RE =
-    /^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의|책임|부담|진행|완료|예정|가능|불가|포함|제외|기준|방식|비용|일정|협조|승계|인도|명도|매각|매도|매수|계약|측|쪽|소유|명의|부재|거주|단독|공동|전속)$/;
+    /^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의|책임|부담|진행|완료|예정|가능|불가|포함|제외|기준|방식|비용|일정|협조|승계|인도|명도|매각|매도|매수|계약|측|쪽|소유|명의|부재|거주|단독|공동|전속|법인|개인|임대|보유)$/;
+  const OWNER_CORP_SUFFIX_SRC =
+    "(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|컴퍼니|코퍼레이션|투자|디앤씨|디엔씨|프롭티|리츠|재단)";
   const OWNER_NAME_RE =
-    /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
+    /(?:주인|소유주|건물주|토지주|지주|임대인|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣A-Za-z0-9]{2,15}(?:\s*(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|원장|회장|대표|사장|여사|선생|씨|님))?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|소유|보유|명의|측|은|는|이|가|와|과|의|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
-    const nameTok = (m[1] || "").replace(/님$/, "").trim();
-    if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) {
-      pushChip("owner", nameTok);
+    const rawTok = (m[1] || "")
+      .replace(/\s*(?:님|여사|선생|씨)$/, "")
+      .trim();
+    const isCorp = new RegExp(`${OWNER_CORP_SUFFIX_SRC}$`).test(rawTok);
+    const maxLen = isCorp ? 15 : 6;
+    if (rawTok.length >= 2 && rawTok.length <= maxLen && !OWNER_STOP_RE.test(rawTok)) {
+      pushChip("owner", rawTok);
+    }
+  }
+  const OWNER_CORP_STANDALONE_RE = new RegExp(
+    `(?:^|[\\s,(·/])([가-힣A-Za-z0-9]{2,12}${OWNER_CORP_SUFFIX_SRC})(?=\\s*(?:소유|보유|명의|매도|매각|측|법인|은|는|이|가|의|와|과|[,/·\\n]|$))`,
+    "g",
+  );
+  while ((m = OWNER_CORP_STANDALONE_RE.exec(source)) !== null) {
+    const corpTok = (m[1] || "").trim();
+    if (corpTok.length >= 4 && !OWNER_STOP_RE.test(corpTok)) {
+      pushChip("owner", corpTok);
     }
   }
   const OWNER_BRACKET_NAME_RE =
-    /\[(?:주인|소유주|건물주|매도인)[^\n\]]{0,20}\]\s*[:：-]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
+    /\[(?:주인|소유주|건물주|토지주|매도인)[^\n\]]{0,20}\]\s*[:：-]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|여사|선생|씨|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
   while ((m = OWNER_BRACKET_NAME_RE.exec(source)) !== null) {
-    const nameTok = (m[1] || "").replace(/님$/, "").trim();
+    const nameTok = (m[1] || "").replace(/(?:님|여사|선생|씨)$/, "").trim();
     if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) {
       pushChip("owner", nameTok);
     }
   }
   const OWNER_BEFORE_ROLE_RE =
-    /([가-힣]{2,4}(?:원장|회장|대표|사장))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5])/g;
+    /([가-힣]{2,4}(?:원장|회장|대표|사장|여사|선생))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5])/g;
   while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
-    const nameTok = (m[1] || "").trim();
+    const nameTok = (m[1] || "").replace(/(?:여사|선생)$/, "").trim();
     if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) pushChip("owner", nameTok);
   }
 

@@ -149,9 +149,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       ? `${siteUrl}/og-default.png?v=3`
       : `${siteUrl}/og-default.png?v=2`;
 
+  const commitSha =
+    process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || 'local';
   return {
     title: { absolute: fallbackTitle },
     description: fallbackDesc,
+    robots: { index: false, follow: false },
+    other: { 'credeal-commit': commitSha },
     openGraph: {
       title: fallbackTitle,
       description: fallbackDesc,

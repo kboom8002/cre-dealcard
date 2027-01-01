@@ -66,6 +66,23 @@ export function getFieldStrengthTagsForPosture(
   const hasSouthLot = /남향|정방형/.test(text);
   const hasRemodel = /리모델링|올수리|대수선|신축급/.test(text);
   const hasCorner = /코너|각지|양면\s*도로/.test(text);
+  const hasSubway = /(?:[가-힣0-9]{2,8}역|역세권|초역세권|도보\s*\d+\s*분)/.test(text);
+  const hasElevator =
+    !noElevator &&
+    /(?:승강기|엘리베이터|엘베|E\/V|EV)\s*(?:[:：]?\s*(?:[1-9]\d*\s*대|있음|운행|설치|유))/i.test(
+      text,
+    );
+  const hasParking =
+    !noParking &&
+    /(?:주차|자주식|기계식)\s*(?:[:：]?\s*)?(?:[1-9]\d*\s*대|가능|확보|있음)/i.test(text);
+  const hasRoadWide = /(?:대로변|전면\s*도로|도로\s*(?:폭\s*)?\d+\s*m|\d+\s*m\s*도로)/i.test(text);
+  const hasFarRoom = /용적률\s*(?:여유|잔여|미달|상향|완화|\d+\s*%)/.test(text);
+  const hasEvictPossible =
+    /명도\s*(?:가능|완료|합의|수월|협의|예정)/.test(text) && !/명도\s*미합의/.test(text);
+  const hasMoveIn = /즉시\s*입주|공실|명도\s*(?:완료|협의|예정|가능)/.test(text);
+  const hasSignage = /단독\s*사옥|사옥\s*(?:용|형|전용)|간판/.test(text);
+  const has1fRetail = /1\s*층|지상\s*1\s*층|근생|카페|약국|음식점|편의점|상가/.test(text);
+  const hasStableRent = /(?:만실|전\s*층\s*임대|월세\s*[\d,.]+|임대\s*수익|보증금\s*[\d,.]+)/.test(text);
 
   const out: FieldStrengthTag[] = [];
   for (const tag of base) {
@@ -73,9 +90,20 @@ export function getFieldStrengthTagsForPosture(
     if (tag.id === 'land_south' && !hasSouthLot) continue;
     if (tag.id === 'cond_remodel' && !hasRemodel) continue;
     if (tag.id === 'loc_corner' && !hasCorner) continue;
+    if (tag.id === 'inc_subway' && !hasSubway) continue;
+    if (tag.id === 'cond_elev' && !hasElevator) continue;
+    if (tag.id === 'cond_parking' && !hasParking) continue;
+    if (tag.id === 'own_road' && !hasRoadWide) continue;
+    if (tag.id === 'dev_road' && !hasRoadWide) continue;
+    if (tag.id === 'dev_far' && !hasFarRoom) continue;
+    if (tag.id === 'dev_evict' && !hasEvictPossible) continue;
+    if (tag.id === 'own_movein' && !hasMoveIn) continue;
+    if (tag.id === 'own_sign' && !hasSignage) continue;
     if (noElevator && tag.id === 'cond_elev') continue;
     if (noParking && tag.id === 'cond_parking') continue;
     if (hasVacancy && tag.id === 'inc_full') continue;
+    if (tag.id === 'inc_full' && !hasStableRent) continue;
+    if (tag.id === 'inc_1f_retail' && !has1fRetail) continue;
     if (
       hasVacancy &&
       tag.id === 'inc_1f_retail' &&

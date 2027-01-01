@@ -203,7 +203,7 @@ export function DealCardPreviewColumn({
           brokerSpecialty={(() => {
             const office = (brokerProfile?.officeName || brokerProfile?.company || "").trim();
             const rawComp = (brokerProfile?.company || "").trim();
-            return rawComp && rawComp !== office ? rawComp : undefined;
+            return rawComp && rawComp !== office ? rawComp : "";
           })()}
           brokerPhone={sanitizeBrokerPhone(brokerProfile?.phone)}
           activeUnitId={activeDealCardUnitIdCompat(activeUnitId)}

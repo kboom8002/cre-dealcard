@@ -1585,10 +1585,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   // P0-SEC: 비공개(archived / internal_only) 딜카드는 크롤러에 어떤 내용도 노출하지 않는다.
   if (!isPublicDealCard(data)) {
+    const commitSha =
+      process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || 'local';
     return {
       title: { absolute: "비공개 매물 안내 | 크리딜" },
       description: "담당 중개사가 비공개로 전환한 매물 안내입니다.",
       robots: { index: false, follow: false },
+      other: { 'credeal-commit': commitSha },
     };
   }
 
@@ -1612,9 +1615,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     : undefined;
   const absoluteOgImage = `${siteUrl}/api/og/deal/${id}/kakao-v2${card4Hash ? `?v=sz4-${encodeURIComponent(card4Hash)}` : '?v=sz4'}`;
 
+  const commitSha =
+    process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || 'local';
   return {
     title: { absolute: `${ogTitle} | 크리딜 (CREDEAL)` },
     description: ogDescription,
+    robots: { index: false, follow: false },
+    other: { 'credeal-commit': commitSha },
     openGraph: {
       title: ogTitle,
       description: ogDescription,

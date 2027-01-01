@@ -19,6 +19,7 @@ import {
   type BlindViolation,
 } from './blind-guard';
 import { extractMemoTenantNames } from './memo-redaction-chips';
+import { sumMemoDepositAndJeonseManwon } from './memo-pairing';
 import {
   findExtractedEntityLeakages,
   mergePrivateEntities,
@@ -102,23 +103,32 @@ function parseMaxMemoJeonseManwon(memoText: string): number {
   return maxManwon;
 }
 
-function parseDepositBandUpperBoundManwon(text: string): number | null {
+function parseDepositBandBoundsManwon(text: string): { lower: number; upper: number } | null {
   const underM = text.match(/보증금\s*(\d+(?:\.\d+)?)\s*억\s*미만/);
   if (underM) {
     const n = parseFloat(underM[1]);
-    return Number.isFinite(n) && n > 0 ? Math.round(n * 10000) : null;
+    return Number.isFinite(n) && n > 0 ? { lower: 0, upper: Math.round(n * 10000) } : null;
   }
   const eokBandM = text.match(/보증금\s*(\d+(?:\.\d+)?)\s*억\s*대/);
   if (eokBandM) {
     const n = parseFloat(eokBandM[1]);
-    return Number.isFinite(n) && n > 0 ? Math.round((n + 1) * 10000) : null;
+    if (!Number.isFinite(n) || n <= 0) return null;
+    const step = n >= 10 && n % 10 === 0 ? 10 : 1;
+    return { lower: Math.round(n * 10000), upper: Math.round((n + step) * 10000) };
   }
-  const rangeM = text.match(/보증금\s*\d+(?:\.\d+)?\s*[~-]\s*(\d+(?:\.\d+)?)\s*억/);
+  const rangeM = text.match(/보증금\s*(\d+(?:\.\d+)?)\s*[~-]\s*(\d+(?:\.\d+)?)\s*억/);
   if (rangeM) {
-    const n = parseFloat(rangeM[1]);
-    return Number.isFinite(n) && n > 0 ? Math.round(n * 10000) : null;
+    const lo = parseFloat(rangeM[1]);
+    const hi = parseFloat(rangeM[2]);
+    return Number.isFinite(lo) && Number.isFinite(hi) && hi > lo
+      ? { lower: Math.round(lo * 10000), upper: Math.round(hi * 10000) }
+      : null;
   }
   return null;
+}
+
+function parseDepositBandUpperBoundManwon(text: string): number | null {
+  return parseDepositBandBoundsManwon(text)?.upper ?? null;
 }
 
 const DANGLING_NUMBERLESS_RATIO_RE =
@@ -240,6 +250,8 @@ export function evaluateDealCardPublishContent(
     mergedEntities.buildingNames.length > 0 ||
     mergedEntities.addresses.length > 0 ||
     mergedEntities.ownerContacts.length > 0 ||
+    mergedEntities.owners.length > 0 ||
+    mergedEntities.roadNames.length > 0 ||
     mergedEntities.exactAmounts.length > 0
   ) {
     allBlindViolations.push(
@@ -249,6 +261,7 @@ export function evaluateDealCardPublishContent(
     );
   }
   const maxMemoJeonseManwon = parseMaxMemoJeonseManwon(cleanStr(opts?.memoText));
+  const memoDepositTotalManwon = sumMemoDepositAndJeonseManwon(cleanStr(opts?.memoText));
   for (const entry of freeCopyEntries) {
     if (DANGLING_NUMBERLESS_RATIO_RE.test(entry.text)) {
       allBlindViolations.push({
@@ -267,6 +280,21 @@ export function evaluateDealCardPublishContent(
           pointText: entry.text,
           keyword: '보증금 구간 불일치',
           reason: '표시된 보증금 구간 상한이 메모의 전세 보증금보다 작아 공개할 수 없습니다.',
+          severity: 'error',
+        });
+      }
+    }
+    if (memoDepositTotalManwon >= 10000) {
+      const bounds = parseDepositBandBoundsManwon(entry.text);
+      if (
+        bounds &&
+        (memoDepositTotalManwon < bounds.lower || memoDepositTotalManwon >= bounds.upper)
+      ) {
+        allBlindViolations.push({
+          pointIndex: entry.pointIndex,
+          pointText: entry.text,
+          keyword: '보증금 합계 구간 불일치',
+          reason: '표시된 보증금 구간이 메모의 총보증금 합계와 일치하지 않아 공개할 수 없습니다.',
           severity: 'error',
         });
       }

@@ -18,6 +18,8 @@ export const ExtractedPrivateEntitiesSchema = z.object({
   buildingNames: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   addresses: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
   ownerContacts: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  owners: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  roadNames: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   exactAmounts: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
 });
 
@@ -95,6 +97,26 @@ function normalizeEntityKey(s: string): string {
   return stripKoreanParticlesExtended(s).toLowerCase().replace(/\s+/g, '');
 }
 
+const BUILDING_STEM_SUFFIX_RE =
+  /(?:스퀘어빌딩|메디컬빌딩|오피스빌딩|빌딩|타워|스퀘어|팰리스|펠리스|프라자|플라자|센터|캐슬|하우스|맨션|빌라|오피스텔|파크|몰|회관|사옥|여관|모텔|호텔|홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|디앤씨|디엔씨)$/;
+
+const SAFE_STEM_DENY_RE =
+  /^(?:근생|근린|상업|업무|주거|신축|구축|꼬마|소형|대형|중소형|단독|자체|브랜드|스포츠|피트니스|메디컬|오피스|사옥|임대|투자|수익|매각|개발|전층|통임대|본사|서울|강남|서초|송파|마포|성동|용산|중구|종로|영등포|강서|강동|강북|광진|동작|관악|은평|노원|도봉|중랑|양천|구로|금천|동대문|서대문|성북|홍대|성수|여의도|판교|분당|잠실|역삼|논현|신사|청담|삼성|서교|동교|합정|연남|망원|공덕|한남|이태원|명동|을지로)$/;
+
+const ROAD_CURRENCY_PARTICLE_RE = /\d\s*(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
+
+function extractUniqueBuildingStem(name: string): string | null {
+  const compact = String(name || '').trim().replace(/\s+/g, '');
+  if (!BUILDING_STEM_SUFFIX_RE.test(compact)) return null;
+  const stem = compact.replace(BUILDING_STEM_SUFFIX_RE, '').trim();
+  if (stem.length < 2) return null;
+  if (GENERIC_CRE_ENTITY_RE.test(stem)) return null;
+  if (ADMIN_REGION_OR_STATION_RE.test(stem)) return null;
+  if (SAFE_STEM_DENY_RE.test(stem)) return null;
+  if (/^\d+$/.test(stem)) return null;
+  return stem;
+}
+
 function sanitizeEntityList(
   items: ReadonlyArray<unknown>,
   kind: keyof ExtractedPrivateEntities,
@@ -106,22 +128,31 @@ function sanitizeEntityList(
     const trimmed = raw.trim();
     if (!trimmed) continue;
     const cleaned =
-      kind === 'tenants' || kind === 'buildingNames'
+      kind === 'tenants' || kind === 'buildingNames' || kind === 'owners'
         ? stripKoreanParticlesExtended(trimmed)
         : trimmed;
-    if (kind === 'tenants' || kind === 'buildingNames') {
+    if (kind === 'tenants' || kind === 'buildingNames' || kind === 'owners') {
       const compact = cleaned.replace(/\s+/g, '');
       if (cleaned.length < 2) continue;
       if (GENERIC_CRE_ENTITY_RE.test(compact)) continue;
       if (ADMIN_REGION_OR_STATION_RE.test(compact)) continue;
       if (kind === 'tenants' && GENERIC_TENANT_DESC_SUFFIX_RE.test(compact)) continue;
+      if (kind === 'owners' && /^(?:책임|부담|협의|소유|보유|법인|개인|임대|매도|매수|진행|완료|예정|가능|불가|직접|동의)$/.test(compact)) continue;
       if (ROAD_WIDTH_RE.test(cleaned)) continue;
       if (/^B?\d+(?:F|층)?$/i.test(cleaned)) continue;
       if (/^\d+(?:[.,]\d+)?(?:평|㎡|억|천|만|원|개월|년|대|분|m)?$/i.test(cleaned)) continue;
     }
     if (kind === 'addresses') {
       if (ROAD_WIDTH_RE.test(cleaned)) continue;
+      if (ROAD_CURRENCY_PARTICLE_RE.test(cleaned.replace(/\s+\d+(?:-\d+)?$/, ''))) continue;
       if (!SPECIFIC_ADDRESS_NUMBER_RE.test(cleaned)) continue;
+    }
+    if (kind === 'roadNames') {
+      const compact = cleaned.replace(/\s+/g, '');
+      if (compact.length < 3) continue;
+      if (!/(?:대로|로|길)$/.test(compact)) continue;
+      if (/^(?:도로|전면도로|인접도로|진입도로|이면도로|광대로|중로|소로|세로|대로|차도로|보도로|주도로)$/.test(compact)) continue;
+      if (ROAD_CURRENCY_PARTICLE_RE.test(compact)) continue;
     }
     if (kind === 'exactAmounts') {
       if (!/\d/.test(cleaned)) continue;
@@ -145,6 +176,8 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
       buildingNames: [],
       addresses: [],
       ownerContacts: [],
+      owners: [],
+      roadNames: [],
       exactAmounts: [],
     };
   }
@@ -154,12 +187,15 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
   const buildingNames: string[] = [];
   const addresses: string[] = [];
   const ownerContacts: string[] = [];
+  const owners: string[] = [];
+  const roadNames: string[] = [];
 
   for (const chip of chips) {
     if (chip.kind === 'tenant') tenants.push(chip.token);
     else if (chip.kind === 'building') buildingNames.push(chip.token);
     else if (chip.kind === 'jibun') addresses.push(chip.token);
     else if (chip.kind === 'phone') ownerContacts.push(chip.token);
+    else if (chip.kind === 'owner') owners.push(chip.token);
   }
 
   // Catch owner/building label prefixes & existing buildings before "건물 있음/철거"
@@ -181,6 +217,30 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     }
   }
 
+  // Derive unique stems from proper building names and corporate owner names (e.g. 세르빈홀딩스 -> 세르빈)
+  for (const bName of [...buildingNames, ...owners]) {
+    const stem = extractUniqueBuildingStem(bName);
+    if (stem && stem.length >= 3) {
+      buildingNames.push(stem);
+    }
+  }
+
+  // Derive bare road names from specific road-address tokens (e.g. 연무장길 913 -> 연무장길, 테헤란로25길 37 -> 테헤란로25길)
+  for (const addr of addresses) {
+    const roadM = addr.match(/^([가-힣]{2,12}(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?)\s+\d{1,5}(?:-\d{1,5})?$/);
+    if (roadM && roadM[1]) {
+      const bareRoad = roadM[1].replace(/\s+/g, '');
+      if (!ROAD_CURRENCY_PARTICLE_RE.test(bareRoad)) {
+        roadNames.push(bareRoad);
+      }
+    }
+  }
+  // Also extract standalone numbered sub-street alleys directly from memo (e.g. 테헤란로25길)
+  const subGilRe = /[가-힣]{2,10}(?:대로|로|길)\s*\d{1,4}(?:번)?길(?![가-힣0-9])/g;
+  while ((m = subGilRe.exec(source)) !== null) {
+    roadNames.push((m[0] || '').replace(/\s+/g, ''));
+  }
+
   // Catch standalone brand tokens followed by extended particles + lease/sales context
   const extendedTenantRe =
     /(?:^|[\s,(·/])([가-힣A-Za-z][가-힣A-Za-z0-9&]{2,20})(?:으로부터|로부터|측에서|측이|측은|측과|에서는|에서|이랑|과는|와는)\s*(?:임차|입점|영업|운영|사용|전세|월세|보증금|렌트프리|명도|계약|약정|만기)/g;
@@ -193,6 +253,8 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     buildingNames: sanitizeEntityList(buildingNames, 'buildingNames'),
     addresses: sanitizeEntityList(addresses, 'addresses'),
     ownerContacts: sanitizeEntityList(ownerContacts, 'ownerContacts'),
+    owners: sanitizeEntityList(owners, 'owners'),
+    roadNames: sanitizeEntityList(roadNames, 'roadNames'),
     exactAmounts: [],
   };
 }
@@ -266,6 +328,8 @@ export function mergePrivateEntities(
       [...det.ownerContacts, ...(extra?.ownerContacts ?? [])],
       'ownerContacts',
     ),
+    owners: sanitizeEntityList([...det.owners, ...(extra?.owners ?? [])], 'owners'),
+    roadNames: sanitizeEntityList([...det.roadNames, ...(extra?.roadNames ?? [])], 'roadNames'),
     exactAmounts: sanitizeEntityList(
       [...det.exactAmounts, ...(extra?.exactAmounts ?? [])],
       'exactAmounts',
@@ -279,6 +343,8 @@ export function hasAnyExtractedPrivateEntity(entities: ExtractedPrivateEntities)
     entities.buildingNames.length > 0 ||
     entities.addresses.length > 0 ||
     entities.ownerContacts.length > 0 ||
+    entities.owners.length > 0 ||
+    entities.roadNames.length > 0 ||
     entities.exactAmounts.length > 0
   );
 }
@@ -352,6 +418,8 @@ export function findExtractedEntityLeakages(
   checkEntityList(entities.tenants, '비공개 임차인 상호', 'stem', true);
   checkEntityList(entities.buildingNames, '비공개 건물명', 'stem', true);
   checkEntityList(entities.addresses, '비공개 지번/주소', 'substring', true);
+  checkEntityList(entities.roadNames, '비공개 도로명', 'substring', true);
+  checkEntityList(entities.owners, '비공개 소유주명', 'stem', true);
   checkEntityList(entities.ownerContacts, '비공개 연락처', 'exact_digits', false);
   checkEntityList(entities.exactAmounts, '비공개 정밀 임대금액', 'substring', false);
 

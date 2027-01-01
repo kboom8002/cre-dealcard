@@ -135,7 +135,7 @@ export function KakaoBubblePreview({
   brokerOffice,
   brokerRegNumber,
   brokerOfficeAddress,
-  brokerSpecialty = '상업용 부동산 중개',
+  brokerSpecialty = '',
   brokerPhone,
   activeUnitId = null,
   onActivateUnit,
@@ -582,6 +582,14 @@ export function KakaoBubblePreview({
                       : '임대수익형'}
                 </span>
               </div>
+              <div className="px-3 py-2 bg-slate-900/90 border-b border-slate-700/70">
+                <DealCardLineText
+                  testId="dealcard-preview-customer-title"
+                  text={bubbleTitle}
+                  preRepaired
+                  className="text-sm font-extrabold text-white text-center"
+                />
+              </div>
               <div className="grid grid-cols-2 text-center divide-x divide-slate-700/70 border-b border-slate-700/70">
                 <div
                   data-testid="dealcard-detail-region-chip"
@@ -644,14 +652,6 @@ export function KakaoBubblePreview({
                     {priceText}
                   </span>
                 </div>
-              </div>
-              <div className="px-3 py-2 bg-slate-900/90 border-t border-slate-700/70">
-                <DealCardLineText
-                  testId="dealcard-preview-customer-title"
-                  text={bubbleTitle}
-                  preRepaired
-                  className="text-sm font-extrabold text-white text-center"
-                />
               </div>
             </div>
 

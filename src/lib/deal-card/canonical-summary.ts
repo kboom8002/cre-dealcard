@@ -134,10 +134,10 @@ export function resolveCanonicalAssetUse(input: {
     }
   }
   const pNorm = String(input.posture ?? "").trim().toLowerCase();
+  if (candidates.length > 0) return candidates[0];
   if (pNorm === "owner_occupied" || pNorm === "owner_occupier" || pNorm.includes("사옥")) {
     return "사옥형 빌딩";
   }
-  if (candidates.length > 0) return candidates[0];
   return input.fallbackUse || "근린생활시설";
 }
 
