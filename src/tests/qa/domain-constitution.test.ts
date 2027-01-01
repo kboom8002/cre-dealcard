@@ -2,6 +2,8 @@
  * 크리딜 불변 도메인 헌법(.agents/rules/00-domain-constitution.md) 회귀 테스트.
  * 이 테스트의 기대값을 약하게 바꾸는 것은 헌법 조항 변경과 같은 절차(대표 승인)를 따른다.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_IM_DISCLOSURE_POLICY,
@@ -24,8 +26,8 @@ import { MOBILE_BOTTOM_NAV_SERVICE_IDS, WORKSPACE_IDENTITY_ORDER } from "@/lib/u
 
 const AS_OF = "2026-12-24T00:00:00.000Z";
 
-describe("헌법 §1 공개 경계 — 딜카드는 가리고, 제안서는 보여준다", () => {
-  it("IM 기본 공개 정책은 지번·건물명·임차상호 공개 + 매도인 직거래 방지용 소유주 연락처 기본 비공개(hideOwnerContact: true)이며, 정책이 비어도 지번·건물명을 가리지 않는다", () => {
+describe("헌법 §1 (v1.2) 공개 경계 — 딜카드는 항상 블라인드, 제안서(IM)는 항상 지번 전체·상세 공개 단일 모드", () => {
+  it("IM 런타임 공개 정책은 레거시 비공개 플래그가 저장되어 있어도 항상 지번·건물명·임차상호 전체 공개 + 소유주 연락처 비공개(hideOwnerContact: true)로 강제 정규화한다", () => {
     expect(DEFAULT_IM_DISCLOSURE_POLICY).toEqual({
       hideAddressDetail: false,
       hideTenantNames: false,
@@ -34,27 +36,40 @@ describe("헌법 §1 공개 경계 — 딜카드는 가리고, 제안서는 보�
     });
     expect(resolveImDisclosurePolicy(null)).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
     expect(resolveImDisclosurePolicy({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
-    expect(resolveImDisclosurePolicy({}).hideOwnerContact).toBe(true);
-    expect(resolveImDisclosurePolicy({ hideOwnerContact: false }).hideOwnerContact).toBe(false);
-    expect(STRICT_BLIND_IM_DISCLOSURE_POLICY.hideOwnerContact).toBe(true);
-    expect(resolveImDisclosurePolicy({ hideAddressDetail: true }).hideOwnerContact).toBe(true);
     expect(extractImDisclosurePolicyFromBody({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
+    expect(
+      extractImDisclosurePolicyFromBody({
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+        is_blind: true,
+      }),
+    ).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
   });
 
-  it("기본 정책의 IM 표지 제목·주소에는 지번과 건물명이 그대로 남는다", () => {
+  it("IM 편집기·하단 액션바·스튜디오 UX에서 '동까지만 비공개' 등 공개 범위 제한 설정 UI를 전면 배제한다", () => {
+    const editorPanelsSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx"),
+      "utf8",
+    );
+    const bottomBarSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx"),
+      "utf8",
+    );
+    const studioPageSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/(broker)/broker/basic-im-studio/[buildingId]/page.tsx"),
+      "utf8",
+    );
+    expect(editorPanelsSrc).not.toContain('data-testid="im-disclosure-policy-controls"');
+    expect(editorPanelsSrc).not.toContain("동까지만 비공개");
+    expect(bottomBarSrc).not.toContain("동 단위 비공개 링크");
+    expect(studioPageSrc).not.toContain('data-testid="studio-blind-badge"');
+  });
+
+  it("기본 정책의 IM 표지 제목·주소·PPTX 본문에는 지번과 건물명이 그대로 보존된다", () => {
     expect(formatImPublicTitle("역삼동 823-24 청송빌딩 매각")).toContain("823-24");
     expect(formatImPublicTitle("역삼동 823-24 청송빌딩 매각")).toContain("청송빌딩");
     expect(maskImAddressToDong("서울 강남구 역삼동 823-24")).toBe("서울 강남구 역삼동 823-24");
-  });
-
-  it("기본 정책의 PPTX 반출 본문은 블라인드 스크럽을 거치지 않는다", () => {
     const body = { address: "서울 마포구 서교동 395-12", building_name: "웰빙프라자", title: "서교동 395-12 웰빙프라자" };
     expect(scrubBodyForBlindPptxExport(body, { ...DEFAULT_IM_DISCLOSURE_POLICY })).toBe(body);
-  });
-
-  it("중개인이 '동까지만 비공개'를 명시적으로 고른 경우에만 IM 지번·건물명을 가린다", () => {
-    expect(maskImAddressToDong("서울 강남구 역삼동 823-24", STRICT_BLIND_IM_DISCLOSURE_POLICY)).not.toContain("823-24");
-    expect(formatImPublicTitle("역삼동 823-24 청송빌딩 매각", STRICT_BLIND_IM_DISCLOSURE_POLICY)).not.toContain("823-24");
   });
 
   it("딜카드 공개 문구는 지번·고유 건물명·소유주 연락처를 항상 차단한다", () => {

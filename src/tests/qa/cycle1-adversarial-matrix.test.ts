@@ -275,18 +275,11 @@ describe('Cycle 1 Wave 4D — Offline Adversarial Combinatorial Matrix (72+ comb
                 const snap = projectImDisplaySnapshot(docBody, mode);
                 const studio = buildBasicImSlideDefaults('역삼동 테스트 제안서', docBody);
 
-                // Invariant 6: 0-won unit price parity & unconfirmed excluded from vacancy
+                // 헌법 §1 (v1.2): Studio는 항상 지번 전체·상세 공개 단일 모드로 렌더링한다.
                 expect(snap.unitPrice.landPerPyeongManwon).toBe(expectedUnitPrice);
-                if (mode === 'blind') {
-                  expect(String(studio.overview?.landUnitPrice || '')).toBe(snap.unitPrice.landDisplay);
-                  expect(String(studio.overview?.landUnitPrice || '')).not.toContain(
-                    expectedUnitPrice.toLocaleString('ko-KR'),
-                  );
-                } else {
-                  expect(String(studio.overview?.landUnitPrice || '')).toContain(
-                    expectedUnitPrice.toLocaleString('ko-KR'),
-                  );
-                }
+                expect(String(studio.overview?.landUnitPrice || '')).toContain(
+                  expectedUnitPrice.toLocaleString('ko-KR'),
+                );
                 expect(snap.occupancy.unconfirmedCount).toBe(1);
                 expect(snap.occupancy.leasableCount).toBe(2);
                 expect(snap.occupancy.vacancyPct).toBe(50);

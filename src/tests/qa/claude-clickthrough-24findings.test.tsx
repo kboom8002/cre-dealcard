@@ -59,7 +59,8 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
     const extracted = extractImDisclosurePolicyFromBody({
       disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
-    expect(extracted).toEqual(STRICT_BLIND_IM_DISCLOSURE_POLICY);
+    // 헌법 §1 (v1.2): 레거시 비공개 정책이 저장된 문서도 항상 지번 전체·상세 공개 단일 모드로 정규화
+    expect(extracted).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
 
     const fetchSrc = readRepoFile("src/app/(public)/im-lite/[buildingId]/fetch-im-data.ts");
     expect(fetchSrc).toContain("disclosurePolicy");

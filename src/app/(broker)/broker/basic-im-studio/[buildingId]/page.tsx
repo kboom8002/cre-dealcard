@@ -460,13 +460,8 @@ function BasicImStudioInner({
   const canonicalPosture = normalizePostureForLayoutProfile(String(rawPosture));
   const postureLabel = IM_POSTURE_LABELS[canonicalPosture] || '임대수익';
   const recommendedEdition = resolveV25DefaultEditorialEdition(canonicalPosture);
-  const isBlindMode = Boolean(
-    ctxObj.is_blind ||
-      ctxObj.isBlind ||
-      disclosurePolicy.mode === 'blind' ||
-      resolvedDisclosure?.hideAddressDetail ||
-      resolvedDisclosure?.hideTenantNames
-  );
+  // 헌법 §1 (v1.2): IM은 항상 지번 전체·상세 공개 단일 모드로 동작한다.
+  const isBlindMode = false;
   const activeEmbeddedFonts = getEditionEmbeddedFonts(editorialEdition);
   const activeEditionLabel = getEditorialEditionSpec(editorialEdition).label;
 
@@ -954,14 +949,6 @@ function BasicImStudioInner({
               >
                 🏷️ {postureLabel}
               </span>
-              {isBlindMode && (
-                <span
-                  data-testid="studio-blind-badge"
-                  className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-sm font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]"
-                >
-                  🔒 비공개
-                </span>
-              )}
               <button
                 type="button"
                 data-testid="studio-font-embed-badge"

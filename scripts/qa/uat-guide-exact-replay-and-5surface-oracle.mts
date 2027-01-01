@@ -1061,8 +1061,9 @@ async function main() {
       const pdfSummaryPage = pdfPages.find((p) => p.pageNum === 2)?.text || "";
       const pdfYieldPage = pdfPages.find((p) => /투자수익률|총수익률/.test(p.text) && p.pageNum >= 5)?.text || "";
 
-      // I4: Switch to STRICT_BLIND_IM_DISCLOSURE_POLICY ('동까지만 비공개') -> republish -> verify same token URL + PPTX + PDF have 0 leaks!
-      const blindQgRes = await withSocketRetry("quick-generate-blind", () =>
+      // I4 (헌법 §1 v1.2): Even if a legacy request sends STRICT_BLIND_IM_DISCLOSURE_POLICY,
+      // IM pipeline MUST normalize to full detailed property disclosure (189-6 & photos preserved, seller phone still blocked)!
+      const blindQgRes = await withSocketRetry("quick-generate-v12-full-normalization", () =>
         page.request.post(`${BASE}/api/broker/im-lite/quick-generate`, {
           data: {
             buildingId: imBuildingId,
@@ -1092,22 +1093,23 @@ async function main() {
 
       await incogImPage.goto(webImUrl, { waitUntil: "networkidle", timeout: 45000 }).catch(() => null);
       await incogImPage.waitForTimeout(1500);
-      const blindTokensToBlock = ["189-6", "와우산로37길 9", "더파크빌딩", "THE.PARK", "그랑핸드", "마음쉼표", "연을담다", "돌디", "02-555-0198"];
+      const permanentSecretTokensToBlock = ["02-555-0198", "검증용 임시 메모", "UAT-1229"];
       const webImBlind = await incogImPage.evaluate((denyList: string[]) => {
         const text = (document.body?.innerText || "").replace(/\s+/g, " ").trim();
         const leaks = denyList.filter((tok) => text.toLowerCase().includes(tok.toLowerCase()));
-        return { text, leaks };
-      }, blindTokensToBlock);
-      await safeScreenshot(incogImPage, path.join(PACK_DIR, "i4-web-im-dong-only-blind-390x844.png"), true);
+        const hasFullLot189_6 = text.includes("189-6");
+        return { text, leaks, hasFullLot189_6 };
+      }, permanentSecretTokensToBlock);
+      await safeScreenshot(incogImPage, path.join(PACK_DIR, "i4-web-im-v12-full-normalized-390x844.png"), true);
       await incogImCtx.close();
 
       const blindBinQuery = new URLSearchParams({ direct: "1" });
       if (blindDocId) blindBinQuery.set("doc_id", blindDocId);
       const [blindPptxRes, blindPdfRes] = await Promise.all([
-        withSocketRetry("pptx-blind", () =>
+        withSocketRetry("pptx-v12-full", () =>
           page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pptx?${blindBinQuery.toString()}`, { timeout: 90000 })
         ),
-        withSocketRetry("pdf-blind", () =>
+        withSocketRetry("pdf-v12-full", () =>
           page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pdf?${blindBinQuery.toString()}`, { timeout: 120000 })
         ),
       ]);
@@ -1115,10 +1117,10 @@ async function main() {
       const blindPptxErrBody = blindPptxRes.status() !== 200 ? (await blindPptxRes.text().catch(() => "")).slice(0, 500) : "";
       const blindPdfBuf = blindPdfRes.status() === 200 ? await blindPdfRes.body() : Buffer.alloc(0);
       const blindPdfErrBody = blindPdfRes.status() !== 200 ? (await blindPdfRes.text().catch(() => "")).slice(0, 500) : "";
-      if (blindPptxErrBody) console.warn("BLIND PPTX ERR BODY:", blindPptxErrBody);
-      if (blindPdfErrBody) console.warn("BLIND PDF ERR BODY:", blindPdfErrBody);
-      if (blindPptxBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-dong-only-blind-im.pptx"), blindPptxBuf);
-      if (blindPdfBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-dong-only-blind-im.pdf"), blindPdfBuf);
+      if (blindPptxErrBody) console.warn("V12 PPTX ERR BODY:", blindPptxErrBody);
+      if (blindPdfErrBody) console.warn("V12 PDF ERR BODY:", blindPdfErrBody);
+      if (blindPptxBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-v12-full-normalized-im.pptx"), blindPptxBuf);
+      if (blindPdfBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-v12-full-normalized-im.pdf"), blindPdfBuf);
 
       const blindPptxSlides = blindPptxBuf.length > 100 ? extractPptxSlidesPlainText(blindPptxBuf) : [];
       const blindPptxText = blindPptxSlides.map((s) => `[Slide ${s.slideNum}] ${s.text}`).join("\n");
@@ -1129,8 +1131,8 @@ async function main() {
         text: t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, " ").replace(/\s+/g, " ").trim(),
       }));
       const blindPdfText = blindPdfPages.map((p) => `[Page ${p.pageNum}] ${p.text}`).join("\n");
-      const blindPptxLeaks = blindTokensToBlock.filter((tok) => blindPptxText.toLowerCase().includes(tok.toLowerCase()));
-      const blindPdfLeaks = blindTokensToBlock.filter((tok) => blindPdfText.toLowerCase().includes(tok.toLowerCase()));
+      const blindPptxLeaks = permanentSecretTokensToBlock.filter((tok) => blindPptxText.toLowerCase().includes(tok.toLowerCase()));
+      const blindPdfLeaks = permanentSecretTokensToBlock.filter((tok) => blindPdfText.toLowerCase().includes(tok.toLowerCase()));
 
       const countPptxImages = (buf: Buffer): number => {
         if (buf.length <= 100) return 0;
@@ -1269,17 +1271,12 @@ async function main() {
         pdfConstitutionMoneyClean: !/74\.8억|2\.20억|2\.18억|1\.86억\/평/.test(pdfFullText),
         detailedProseClean: !/\(\(|\)\)|\(동교동\)|무상임대\s*조건을\s*반영하면\s*렌트프리\s*반영|농협경제지주\s*온라인사업부/.test(allDetailedText),
         noMergedSinchonStation: !/신촌역\s*\(\s*2호선\s*·\s*경의중앙선\s*\)/.test(allDetailedText),
+        v12NormalizedKeepsFullLot: Boolean(webImBlind.hasFullLot189_6) && blindPptxText.includes("189-6") && blindPdfText.includes("189-6"),
+        v12NormalizedNoBlindLabel: !/동 단위 비공개/.test(allBlindText) && !/-B\b/.test(blindPptxText) && !/-B\b/.test(blindPdfText),
+        v12NormalizedKeepsMedia: detailedPptxMediaCount > 0 && blindPptxMediaCount > 0,
         blindWebImLeaks: webImBlind.leaks,
-        blindWebImProseClean: !/약\s*100~빌딩|약\s*50~100평\s*미만|노선\s*환승\s*·\s*빌딩|410~440㎡|500세대\s*이상|generic\s*일대|상세\s*접도\s*비공개\s*·\s*상세\s*접도\s*비공개|약\s*327\s*m/.test(allBlindText),
-        blindZeroNetLandUnitPrice: !/보증금\s*차감\s*토지\s*1억\s*8,02/.test(allBlindText),
-        blindWebImZeroTenantSectorBleed: !/스튜디오|의원/.test(webImBlind.text.match(/임대차\s*현황[\s\S]{0,1200}/)?.[0] || ""),
-        blindWebImKeepsMergedScope: /통합/.test(webImBlind.text),
         blindPdfPage6Has5Contracts: !blindPdfText.includes("6개 호실 · 4계약") && blindPdfText.includes("6개 호실 · 5계약"),
         detailedLandAreaAll2Decimals: !pptxFullText.includes("137.2㎡") && !pdfFullText.includes("137.2㎡") && pptxOverviewSlide.includes("137.20㎡"),
-        blindLandDensityHeaderClean: blindPdfText.includes("건축 밀도 (개략) 건폐율 약") && !blindPptxText.includes("건축 밀도 · 용도지역 법정 상한") && !blindPdfText.includes("건축 밀도 · 용도지역 법정 상한"),
-        blindDocNoSuffixB: /-B\b/.test(blindPptxText) && /-B\b/.test(blindPdfText),
-        blindPptxZeroMedia: blindPptxMediaCount === 0,
-        blindWebImNoExactMeta: !/2019\.05\.30|59\.81%|189\.69%|908개소|946곳|카카오맵 보기|네이버지도 보기/.test(webImBlind.text),
         webImRoadGradeMatchesPptx:
           /도로\s*·\s*광역망\s*양호/.test(webImDetailed.text) &&
           !/도로\s*·\s*광역망\s*우수/.test(webImDetailed.text) &&
@@ -1290,10 +1287,6 @@ async function main() {
           webImDetailed.text.includes("토지거래계약에관한허가구역"),
         webImRentRollHasB2And6Units:
           webImDetailed.text.includes("B2") && webImDetailed.text.includes("6개 호실 · 5계약"),
-        blindPdfPage3And4Clean:
-          !blindPdfText.includes("현장 외관 이미지") &&
-          !blindPdfText.includes("위치 개념도") &&
-          blindPdfText.includes("동교동 일대 교통"),
         detailedPdfLandBar2DecAndNoSilcheuk:
           pdfLandPage.includes("59.81%") &&
           pdfLandPage.includes("189.69%") &&
@@ -1310,17 +1303,13 @@ async function main() {
         pptxSlide4LegendNoTruncate:
           (pptxSlides.find((s) => s.slideNum === 4)?.text || "").includes("2호선 7분"),
         blindPptxNoRentFreeParenDup: !blindPptxText.includes("렌트프리(무상임대)"),
-        blindHighlightsNoExactWalk4Min: !/도보\s*4분/.test(allBlindText),
         blindPptxSlide4ZeroOverlap: blindS4Audit.slide4ZeroOverlap,
         blindPptxSlide4OverlapPairs: blindS4Audit.overlapPairs,
         blindPptxNoPptxGenJsMeta: blindS4Audit.noPptxGenJsMeta,
         blindPptxSlide3NoLabelInversion: !/투자\s*매력:|수익\s*안정성:/.test(blindPptxSlide3),
         blindWebImNoDobokwonDup: !/도보권\s+도보권/.test(webImBlind.text),
-        blindWebImTocSync: !/07\s*현장\s*사진/.test(webImBlind.text),
-        blindHighlightsNoForestParkPin: !/경의선\s*숲길/.test(blindPptxSummarySlide),
         detailedPptxMediaCount,
         blindPptxMediaCount,
-        blindStrippedExteriorPhotos: detailedPptxMediaCount > 0 && blindPptxMediaCount === 0,
         blindPptxStatus: blindPptxRes.status(),
         blindPdfStatus: blindPdfRes.status(),
         blindPptxLeaks,
@@ -1390,35 +1379,25 @@ async function main() {
         crossOracle.pdfNoStatutoryMislabeledAsRegister &&
         crossOracle.detailedProseClean &&
         crossOracle.noMergedSinchonStation &&
+        crossOracle.v12NormalizedKeepsFullLot &&
+        crossOracle.v12NormalizedNoBlindLabel &&
+        crossOracle.v12NormalizedKeepsMedia &&
         crossOracle.blindWebImLeaks.length === 0 &&
-        crossOracle.blindWebImProseClean &&
-        crossOracle.blindZeroNetLandUnitPrice &&
-        crossOracle.blindWebImZeroTenantSectorBleed &&
-        crossOracle.blindWebImKeepsMergedScope &&
         crossOracle.blindPdfPage6Has5Contracts &&
         crossOracle.detailedLandAreaAll2Decimals &&
-        crossOracle.blindLandDensityHeaderClean &&
-        crossOracle.blindDocNoSuffixB &&
-        crossOracle.blindPptxZeroMedia &&
-        crossOracle.blindWebImNoExactMeta &&
         crossOracle.webImRoadGradeMatchesPptx &&
         crossOracle.webImHasLandRegulations &&
         crossOracle.webImRentRollHasB2And6Units &&
-        crossOracle.blindPdfPage3And4Clean &&
         crossOracle.detailedPdfLandBar2DecAndNoSilcheuk &&
         crossOracle.detailedHighlightsNoLabelInversion &&
         crossOracle.webImRentRollNoFalse5Of6 &&
         crossOracle.pdfPage4LegendNoTruncate &&
         crossOracle.pptxSlide4LegendNoTruncate &&
         crossOracle.blindPptxNoRentFreeParenDup &&
-        crossOracle.blindHighlightsNoExactWalk4Min &&
         crossOracle.blindPptxSlide4ZeroOverlap &&
         crossOracle.blindPptxNoPptxGenJsMeta &&
         crossOracle.blindPptxSlide3NoLabelInversion &&
         crossOracle.blindWebImNoDobokwonDup &&
-        crossOracle.blindWebImTocSync &&
-        crossOracle.blindHighlightsNoForestParkPin &&
-        crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&
         crossOracle.blindPdfStatus === 200 &&
         crossOracle.blindPptxLeaks.length === 0 &&

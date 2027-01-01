@@ -491,14 +491,8 @@ export async function GET(
       disclosureDenyTokens,
     );
     const safeBuildingForExport = scrubBuildingForBlindPptxExport(building, disclosurePolicy);
-    const isBlindExport = Boolean(
-      fullBody.is_blind ||
-        fullBody.isBlind ||
-        fullBody.blind ||
-        fullBody.disclosure_policy?.mode === 'blind' ||
-        disclosurePolicy.hideAddressDetail ||
-        disclosurePolicy.hideTenantNames
-    );
+    // 헌법 §1 (v1.2): IM 스튜디오 반출은 항상 지번 전체·상세 공개 단일 모드
+    const isBlindExport = false;
     const effectiveProfileLabel = effectiveLayoutProfile || 'v2.0';
     const effectiveEditionLabel = effectiveEditorialEdition || 'institutional_standard';
     const exposedHeaders =
