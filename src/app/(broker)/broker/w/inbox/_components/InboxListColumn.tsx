@@ -461,7 +461,7 @@ export function InboxListColumn({
         role="tablist"
         aria-label="고객 소통 분류"
         data-testid="inbox-filter-tabs"
-        className="grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] border border-slate-300/75 bg-[#E2E8F0]/75 p-1"
+        className="grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] bg-[#E2E8F0] p-1"
       >
         {(
           [
@@ -486,8 +486,8 @@ export function InboxListColumn({
               onClick={() => onFilterChange(flt.key)}
               className={`min-h-[44px] rounded-[7px] px-1 py-1 text-sm leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
                 isSelected
-                  ? "bg-[#1E293B] text-white font-extrabold shadow-xs"
-                  : "bg-transparent text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/60"
+                  ? "bg-white text-[#1D4ED8] font-extrabold shadow-[0_1px_4px_rgba(15,23,42,0.10)] ring-1 ring-[#2563EB]/30"
+                  : "bg-transparent text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
               }`}
             >
               {flt.label}

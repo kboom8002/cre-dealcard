@@ -193,7 +193,7 @@ export function NewsletterTitleStepPanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0 text-sm break-keep">
-            <span className="inline-flex items-center rounded-md bg-[#0F172A] px-2.5 py-0.5 text-sm font-bold text-white whitespace-nowrap">
+            <span className="inline-flex items-center rounded-md bg-[#FFF1F2] text-[#9F1239] border border-[#FECDD3] px-2.5 py-0.5 text-sm font-bold whitespace-nowrap">
               {NEWSLETTER_CADENCE_META[cadence].label}
             </span>
             <span className="font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">

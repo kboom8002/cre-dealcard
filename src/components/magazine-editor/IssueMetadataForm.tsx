@@ -215,7 +215,7 @@ export function IssueMetadataForm({
         >
           {stepNumber !== undefined && (
             <span
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-sm font-extrabold tabular-nums"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFDBFE]/80 text-sm font-extrabold tabular-nums"
               aria-hidden="true"
             >
               {stepNumber}

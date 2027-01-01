@@ -499,7 +499,7 @@ function MagazineEditorWorkspace() {
                   role="tablist"
                   aria-label="뉴스레터 작성 단계"
                   data-testid="newsletter-step-bar"
-                  className="grid w-full grid-cols-4 gap-1 rounded-[12px] border border-slate-300/70 bg-[#E2E8F0]/75 p-1"
+                  className="grid w-full grid-cols-4 gap-1 rounded-[12px] bg-[#E2E8F0] p-1"
                 >
                   {PRIMARY_STEP_TABS.map((tab) => {
                     const selected = s.activeStep === tab.key;
@@ -531,8 +531,8 @@ function MagazineEditorWorkspace() {
                         }}
                         className={`min-h-[44px] rounded-[9px] px-1.5 sm:px-2 py-1 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer ${
                           selected
-                            ? "bg-[#0F172A] text-white font-extrabold shadow-xs border border-[#0F172A]"
-                            : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70 border border-transparent"
+                            ? "bg-white text-[#1D4ED8] font-extrabold shadow-[0_2px_8px_rgba(37,99,235,0.14)] ring-[1.5px] ring-[#2563EB]/45"
+                            : "text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
                         }`}
                       >
                         <span className="whitespace-nowrap">{tab.label}</span>
@@ -542,7 +542,7 @@ function MagazineEditorWorkspace() {
                             className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
                           />
                         ) : isDone ? (
-                          <span className={`${selected ? "text-emerald-300" : "text-[#047857]"} shrink-0`} aria-label="완료">
+                          <span className="text-[#059669] shrink-0" aria-label="완료">
                             ✓<span className="sr-only">완료</span>
                           </span>
                         ) : null}
@@ -562,8 +562,8 @@ function MagazineEditorWorkspace() {
                     }}
                     className={`min-h-[44px] rounded-[9px] px-1.5 sm:px-2 py-1 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                       s.activeStep === "history"
-                        ? "bg-[#0F172A] text-white font-extrabold shadow-xs border border-[#0F172A]"
-                        : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70 border border-transparent"
+                        ? "bg-white text-[#1D4ED8] font-extrabold shadow-[0_2px_8px_rgba(37,99,235,0.14)] ring-[1.5px] ring-[#2563EB]/45"
+                        : "text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
                     }`}
                   >
                     <span className="sm:hidden whitespace-nowrap">기록</span>

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Phone, Sparkles } from "lucide-react";
 import { copyText } from "@/lib/ux/clipboard";
 import { TERMS } from "@/lib/ux/lexicon";
 import {
@@ -1227,9 +1227,10 @@ export function InboxEditorColumn({
                       <a
                         href={`tel:${activeThread.clientPhone.trim()}`}
                         data-testid="editor-call-link"
-                        className={`${WORKBENCH_V4.tier2Action} min-h-[46px]`}
+                        className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-[#34D399] bg-[#ECFDF5] hover:bg-[#D1FAE5] px-4 py-2 text-sm font-extrabold text-[#065F46] shadow-[0_1px_3px_rgba(5,150,105,0.10)] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        전화 걸기 ({formatPhoneKo(activeThread.clientPhone)})
+                        <Phone className="h-4 w-4 text-[#059669] shrink-0" aria-hidden="true" />
+                        <span>전화 걸기 ({formatPhoneKo(activeThread.clientPhone)})</span>
                       </a>
                     ) : (
                       <button

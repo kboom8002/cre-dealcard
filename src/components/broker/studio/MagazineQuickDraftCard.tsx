@@ -445,7 +445,7 @@ export function MagazineQuickDraftCard({
         <div className="flex items-center gap-2 min-w-0">
           {stepNumber !== undefined && (
             <span
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-sm font-extrabold tabular-nums"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFDBFE]/80 text-sm font-extrabold tabular-nums"
               aria-hidden="true"
             >
               {stepNumber}
@@ -505,16 +505,16 @@ export function MagazineQuickDraftCard({
               onClick={handleAiFullEdition}
               disabled={isBusy}
               aria-busy={fullEditionLoading}
-              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[10px] bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-sm font-extrabold text-white shadow-xs disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-[#60A5FA] bg-[#EBF3FF] hover:bg-[#DBEAFE] hover:border-[#3B82F6] px-4 py-2 text-sm font-extrabold text-[#1D4ED8] shadow-[0_1px_3px_rgba(29,78,216,0.10)] disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
             >
               {fullEditionLoading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-sky-300" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" aria-hidden="true" />
                   <span>전체 초안 쓰는 중…</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-sky-300" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />
                   <span>전체 초안 쓰기</span>
                 </>
               )}
@@ -529,8 +529,8 @@ export function MagazineQuickDraftCard({
             aria-busy={loading}
             className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-sm font-bold disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
               isStaleDraft || onApplyFullEdition
-                ? "border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] hover:border-[#94A3B8] text-[#1E293B] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-                : "bg-[#1E293B] hover:bg-[#0F172A] text-white shadow-xs"
+                ? "border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] hover:border-[#94A3B8] text-[#334155] font-bold shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                : "border-[1.5px] border-[#60A5FA] bg-[#EBF3FF] hover:bg-[#DBEAFE] text-[#1D4ED8] font-extrabold shadow-[0_1px_3px_rgba(29,78,216,0.10)]"
             }`}
           >
             {loading ? (
@@ -619,7 +619,7 @@ export function MagazineQuickDraftCard({
                         onClick={() => handleToneStanceChange(opt.id)}
                         className={`min-h-[44px] rounded-[8px] border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
                           active
-                            ? "border-[#0F172A] bg-[#0F172A] text-white"
+                            ? "border-[#2563EB] bg-[#EBF3FF] text-[#1D4ED8]"
                             : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
                         }`}
                       >

@@ -237,14 +237,14 @@ export function InboxDispatchTimeline({
                 ? "예: 열람 흐름 내부 참고 메모"
                 : "예: 금주 금요일 오후 현장 답사 희망"
             }
-            className="min-h-[48px] flex-1 min-w-0 rounded-[10px] border-[1.5px] border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-medium text-[#0F172A] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
+            className="min-h-[48px] flex-1 min-w-0 rounded-[10px] border border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-medium text-[#0F172A] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
           />
           <button
             type="button"
             data-testid="save-call-note-btn"
             disabled={Boolean(busyAction)}
             onClick={onSaveCallNote}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] bg-[#1E293B] hover:bg-[#1D1D1F] px-5 py-2 text-sm font-extrabold text-white shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-[#60A5FA] bg-[#EBF3FF] hover:bg-[#DBEAFE] hover:border-[#3B82F6] px-5 py-2 text-sm font-extrabold text-[#1D4ED8] shadow-[0_1px_3px_rgba(29,78,216,0.10)] disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
           >
             저장
           </button>
@@ -283,7 +283,7 @@ export function InboxDispatchTimeline({
                 type="datetime-local"
                 value={callbackAt}
                 onChange={(e) => onCallbackAtChange?.(e.target.value)}
-                className="min-h-[46px] w-full rounded-[10px] border-[1.5px] border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
+                className="min-h-[46px] w-full rounded-[10px] border border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
               />
             </div>
             <div>
@@ -302,7 +302,7 @@ export function InboxDispatchTimeline({
                     e.target.value as "call" | "tour" | "send_material" | ""
                   )
                 }
-                className="min-h-[46px] w-full rounded-[10px] border-[1.5px] border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
+                className="min-h-[46px] w-full rounded-[10px] border border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
               >
                 <option value="">선택 안 함 (일반 메모)</option>
                 <option value="call">전화 연락</option>
