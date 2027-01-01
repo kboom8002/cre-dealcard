@@ -196,7 +196,11 @@ export function evaluateDealCardPublishContent(
     mergedEntities.ownerContacts.length > 0 ||
     mergedEntities.exactAmounts.length > 0
   ) {
-    allBlindViolations.push(...findExtractedEntityLeakages(freeCopyEntries, mergedEntities));
+    allBlindViolations.push(
+      ...findExtractedEntityLeakages(freeCopyEntries, mergedEntities, {
+        region: region || undefined,
+      }),
+    );
   }
   for (const entry of freeCopyEntries) {
     const leaseHits = findExactLeaseAmountLeakages(entry.text);

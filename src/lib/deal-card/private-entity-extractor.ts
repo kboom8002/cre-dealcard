@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { callLLM } from '@/ai/llm-client';
 import { getModel } from '@/ai/model-selector';
 import { extractMemoRedactionChips, extractMemoTenantNames } from './memo-redaction-chips';
-import type { BlindViolation } from './blind-guard';
+import { findExactLeaseAmountLeakages, type BlindViolation } from './blind-guard';
 
 export const ExtractedPrivateEntitiesSchema = z.object({
   tenants: z.array(z.string().trim().min(1).max(60)).max(40).default([]),
@@ -30,7 +30,18 @@ const PROTECTED_NOUN_SUFFIX_RE =
   /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|상가|식당가|빌라)$/;
 
 const GENERIC_CRE_ENTITY_RE =
-  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
+  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
+
+const GENERIC_TENANT_DESC_SUFFIX_RE =
+  /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|공간|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
+
+const ADMIN_REGION_OR_STATION_RE =
+  /^[가-힣0-9]+(?:특별시|광역시|시|구|군|동(?:\d+가)?|읍|면|리|역)$/;
+
+const SPECIFIC_ADDRESS_NUMBER_RE =
+  /(?:(?:산\s*)?\d{1,4}-\d{1,4}(?:번지)?|\d{1,4}\s*번지|(?:[가-힣0-9]+(?:로|길))\s*\d{1,4}(?:-\d{1,3})?)/;
+
+const BAND_AMOUNT_SUFFIX_RE = /(?:대|미만|이상|초과|내외|전후)$/;
 
 const ROAD_WIDTH_RE = /^(?:도로|전면도로|인접도로|진입도로|이면도로|소로|중로|대로)\s*\d+(?:\.\d+)?\s*(?:m|미터)?$/i;
 
@@ -99,13 +110,24 @@ function sanitizeEntityList(
         ? stripKoreanParticlesExtended(trimmed)
         : trimmed;
     if (kind === 'tenants' || kind === 'buildingNames') {
+      const compact = cleaned.replace(/\s+/g, '');
       if (cleaned.length < 2) continue;
-      if (GENERIC_CRE_ENTITY_RE.test(cleaned.replace(/\s+/g, ''))) continue;
+      if (GENERIC_CRE_ENTITY_RE.test(compact)) continue;
+      if (ADMIN_REGION_OR_STATION_RE.test(compact)) continue;
+      if (kind === 'tenants' && GENERIC_TENANT_DESC_SUFFIX_RE.test(compact)) continue;
       if (ROAD_WIDTH_RE.test(cleaned)) continue;
       if (/^B?\d+(?:F|층)?$/i.test(cleaned)) continue;
       if (/^\d+(?:[.,]\d+)?(?:평|㎡|억|천|만|원|개월|년|대|분|m)?$/i.test(cleaned)) continue;
     }
-    if (kind === 'addresses' && ROAD_WIDTH_RE.test(cleaned)) continue;
+    if (kind === 'addresses') {
+      if (ROAD_WIDTH_RE.test(cleaned)) continue;
+      if (!SPECIFIC_ADDRESS_NUMBER_RE.test(cleaned)) continue;
+    }
+    if (kind === 'exactAmounts') {
+      if (!/\d/.test(cleaned)) continue;
+      if (BAND_AMOUNT_SUFFIX_RE.test(cleaned.replace(/\s+/g, ''))) continue;
+      if (findExactLeaseAmountLeakages(cleaned).length === 0) continue;
+    }
     if (kind === 'ownerContacts' && cleaned.replace(/\D/g, '').length < 7) continue;
     const key = cleaned.toLowerCase().replace(/\s+/g, '');
     if (seen.has(key)) continue;
@@ -256,12 +278,20 @@ export function hasAnyExtractedPrivateEntity(entities: ExtractedPrivateEntities)
 export function findExtractedEntityLeakages(
   entries: ReadonlyArray<{ text: string; pointIndex: number }>,
   entities: ExtractedPrivateEntities,
+  options?: { region?: string },
 ): BlindViolation[] {
+  const regionTokens = new Set(
+    String(options?.region || '')
+      .split(/\s+/)
+      .map((tok) => normalizeEntityKey(tok))
+      .filter((tok) => tok.length >= 2),
+  );
   const violations: BlindViolation[] = [];
   const checkEntityList = (
     list: ReadonlyArray<string>,
     label: string,
     mode: 'stem' | 'exact_digits' | 'substring',
+    skipRegionTokens = false,
   ) => {
     for (const rawEntity of list) {
       const cleanEntity = rawEntity.trim();
@@ -273,6 +303,7 @@ export function findExtractedEntityLeakages(
             ? normalizeEntityKey(cleanEntity)
             : cleanEntity.toLowerCase().replace(/\s+/g, '');
       if (entityNorm.length < (mode === 'exact_digits' ? 7 : 2)) continue;
+      if (skipRegionTokens && regionTokens.has(entityNorm)) continue;
 
       for (const entry of entries) {
         const txt = String(entry.text || '').trim();
@@ -307,11 +338,11 @@ export function findExtractedEntityLeakages(
     }
   };
 
-  checkEntityList(entities.tenants, '비공개 임차인 상호', 'stem');
-  checkEntityList(entities.buildingNames, '비공개 건물명', 'stem');
-  checkEntityList(entities.addresses, '비공개 지번/주소', 'substring');
-  checkEntityList(entities.ownerContacts, '비공개 연락처', 'exact_digits');
-  checkEntityList(entities.exactAmounts, '비공개 정밀 임대금액', 'substring');
+  checkEntityList(entities.tenants, '비공개 임차인 상호', 'stem', true);
+  checkEntityList(entities.buildingNames, '비공개 건물명', 'stem', true);
+  checkEntityList(entities.addresses, '비공개 지번/주소', 'substring', true);
+  checkEntityList(entities.ownerContacts, '비공개 연락처', 'exact_digits', false);
+  checkEntityList(entities.exactAmounts, '비공개 정밀 임대금액', 'substring', false);
 
   return violations;
 }
