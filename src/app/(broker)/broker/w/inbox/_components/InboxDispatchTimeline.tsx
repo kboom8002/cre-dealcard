@@ -244,7 +244,7 @@ export function InboxDispatchTimeline({
             data-testid="save-call-note-btn"
             disabled={Boolean(busyAction)}
             onClick={onSaveCallNote}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] bg-[#1E293B] hover:bg-[#0F172A] px-5 py-2 text-sm font-extrabold text-white shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] bg-[#1E293B] hover:bg-[#1D1D1F] px-5 py-2 text-sm font-extrabold text-white shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
           >
             저장
           </button>

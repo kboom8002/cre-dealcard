@@ -486,7 +486,7 @@ export function InboxListColumn({
               onClick={() => onFilterChange(flt.key)}
               className={`min-h-[44px] rounded-[7px] px-1 py-1 text-sm leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
                 isSelected
-                  ? "bg-[#0F172A] text-white font-extrabold shadow-xs"
+                  ? "bg-[#1E293B] text-white font-extrabold shadow-xs"
                   : "bg-transparent text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/60"
               }`}
             >

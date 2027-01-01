@@ -1098,7 +1098,7 @@ export function InboxEditorColumn({
 
               return (
                 <div className="flex flex-col gap-3">
-                  {/* 상단: 고객명·배지 + 우측 정보 수정 */}
+                  {/* 상단: 고객명·배지 + 정보 수정 */}
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <h2 className="text-[19px] font-extrabold text-[#0F172A] tracking-[-0.015em] whitespace-nowrap shrink-0">
