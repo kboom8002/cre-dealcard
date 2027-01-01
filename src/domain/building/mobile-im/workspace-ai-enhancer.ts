@@ -313,7 +313,7 @@ export function buildAuthoritativeImFactSheet(
       const rm = clause.match(/월(?:세|임대료)?\s*([\d,]+)\s*만/);
       const rentVal = rm ? Number(rm[1]!.replace(/,/g, '')) : 0;
       const monthsVal = extractApplicableNoteRentFreeMonths(clause, wholePrefixMatch?.[1]);
-      if (rentVal > 0 && monthsVal > 0 && monthsVal < 12) {
+      if (rentVal > 0 && monthsVal > 0 && monthsVal <= 12) {
         sum += rentVal * monthsVal;
       }
     }
@@ -1183,14 +1183,20 @@ export function buildDeterministicImPointsFallback(
     const isHybridHandover =
       /(?:승계|임대차|(?:일부|부분)\s*(?:층|명도|임대))/.test(handoverClean) ||
       (totalRentManwon > 0 && !/^전층\s*명도/.test(handoverClean));
+    const isNegotiableHandover = /협의|미합의|합의\s*전|조율|예상/.test(handoverClean) && !/완료|이전\s*확정/.test(handoverClean);
+    const hasMandatoryResearchRatio = /연구시설\s*의무\s*비율|입주\s*자격/.test(
+      `${input.memoHighlights ?? ''} ${input.rentRollSummary ?? ''} ${handoverClean}`,
+    );
     rawPoints = [
       {
         title: handoverClean ? `${handoverClean}` : `${regionLabel} 사옥 입주 여건`,
         body: isHybridHandover
           ? `${handoverClean} 조건으로 기존 임대차 승계 범위와 명도·입주 가능 층을 구분해 계획하는 구조입니다.`
-          : handoverClean
-            ? `${handoverClean} 조건이어서 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주를 준비하는 구조입니다.`
-            : `${regionLabel} 업무 동선에 자리한 건물로 매도인 협의를 통해 사옥 인도 일정을 조율합니다.`,
+          : isNegotiableHandover
+            ? `${handoverClean} 단계로, 기존 점유자 퇴거 시점과 본사 입주 희망일을 계약 전 협의해 인도 일정을 확정하는 조건입니다.`
+            : handoverClean
+              ? `${handoverClean} 조건으로 잔금 일정에 맞춰 사옥 입주와 공간 구성을 준비하는 구조입니다.`
+              : `${regionLabel} 업무 동선에 자리한 건물로 매도인 협의를 통해 사옥 인도 일정을 조율합니다.`,
       },
       {
         title: isHybridHandover
@@ -1206,27 +1212,34 @@ export function buildDeterministicImPointsFallback(
             } 규모로, 기존 임대 층의 현금흐름과 실사용 층의 사옥 활용을 함께 검토하는 구성입니다.`
           : `${scaleLabel ? `${scaleLabel}, ` : ''}${
               gfaPyeong > 0 ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평` : `${regionLabel} 단독 건물`
-            } 전체를 한 회사가 전층 단독 사옥으로 사용하는 규모입니다.`,
+            } 전체를 한 회사가 전층 사옥으로 사용하는 규모입니다.`,
       },
-      {
-        title:
-          stationText && input.parkingSpaces
-            ? `${stationText} · 주차 ${input.parkingSpaces}대`
-            : stationText
-              ? `${stationText} 역세권 통근 입지`
-              : `${regionLabel} 교통·주차 여건`,
-        body: `${
-          stationText
-            ? /(?:도보|역세권)/.test(stationText)
-              ? stationText
-              : `${stationText} 도보권`
-            : `${regionLabel} 주요 교통축`
-        }${
-          input.parkingSpaces
-            ? `이며 차량 ${input.parkingSpaces}대 주차 설비를 갖춘 통근 입지입니다.`
-            : `에 위치해 임직원 출퇴근과 방문객 이동이 편리한 입지입니다.`
-        }`,
-      },
+      hasMandatoryResearchRatio
+        ? {
+            title: '연구시설 의무 비율 · 입주 자격 확인',
+            body: `${
+              stationText ? `${stationText}${input.parkingSpaces ? ` · 주차 ${input.parkingSpaces}대` : ''} 여건이며, ` : ''
+            }산업단지 관리계획상 연구시설 의무 비율과 입주 업종 요건을 계약 전 관리기관에 확인하는 단지입니다.`,
+          }
+        : {
+            title:
+              stationText && input.parkingSpaces
+                ? `${stationText} · 주차 ${input.parkingSpaces}대`
+                : stationText
+                  ? `${stationText} 역세권 통근 입지`
+                  : `${regionLabel} 교통·주차 여건`,
+            body: `${
+              stationText
+                ? /(?:도보|역세권)/.test(stationText)
+                  ? stationText
+                  : `${stationText} 도보권`
+                : `${regionLabel} 주요 교통축`
+            }${
+              input.parkingSpaces
+                ? `이며 차량 ${input.parkingSpaces}대 주차 설비를 갖춘 통근 입지입니다.`
+                : `에 위치해 임직원 출퇴근과 방문객 이동이 편리한 입지입니다.`
+            }`,
+          },
     ];
   } else if (canonicalPosture === 'development') {
     const zoningClean =
@@ -1237,7 +1250,7 @@ export function buildDeterministicImPointsFallback(
           input.parcelsCount && input.parcelsCount >= 2 ? ` ${input.parcelsCount}필지` : ''
         }`
       : zoningClean && Number(input.farPct ?? 0) > 0
-        ? `${zoningClean}(법정 용적률 상한 ${Number(input.farPct)}%)`
+        ? `${zoningClean}(조례 용적률 상한 ${Number(input.farPct)}%)`
         : zoningClean;
     const devContextStr = `${input.handoverNote ?? ''} ${input.rentRollSummary ?? ''} ${input.memoHighlights ?? ''} ${input.title ?? ''}`;
     const isAllHandoverDone = /전\s*층\s*명도\s*완료/.test(devContextStr);
@@ -1446,6 +1459,14 @@ export function buildDeterministicImPointsFallback(
           : '';
     const formatRfEntryLabel = (e: { floor: string; months: number; endDateLabel?: string; isOneTime?: boolean }) =>
       `${e.floor ? `${e.floor} ` : ''}${e.isOneTime ? '' : '연 '}${e.months}개월${e.endDateLabel ? `(${e.endDateLabel})` : ''}`;
+    const explicitVacantCount = Number(input.vacantCount ?? 0);
+    const vacantFloorInSummary = String(input.rentRollSummary ?? '').match(
+      /(지하\s*\d+층|\d+층|B\d+|\d+F)\s*공실/,
+    )?.[1];
+    const vacancyTailClause =
+      explicitVacantCount > 0
+        ? ` (${vacantFloorInSummary ? `${vacantFloorInSummary.replace(/F$/i, '층')} 공실` : `공실 ${explicitVacantCount}개 호실`} 예상 임대료 제외)`
+        : '';
     const rfClause =
       rentFreeAdjustedYieldPct > 0
         ? rfEntries.length >= 2
@@ -1453,7 +1474,9 @@ export function buildDeterministicImPointsFallback(
           : rfSingleEntry && rfMonthsVal > 0
             ? ` ${formatRfEntryLabel(rfSingleEntry)} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
             : ` 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-        : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.';
+        : explicitVacantCount > 0
+          ? ` ${vacantFloorInSummary ? `${vacantFloorInSummary.replace(/F$/i, '층')}은` : `공실 ${explicitVacantCount}개 호실은`} 현재 비어 있어 직접 사용하거나 신규 임대를 검토하는 조건입니다.`
+          : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.';
 
     const formatJeonseDepKo = (raw: string | undefined): string => {
       const cleaned = String(raw || '').trim();
@@ -1482,7 +1505,7 @@ export function buildDeterministicImPointsFallback(
             : `현행 임대차 계약 승계 구조`,
         body:
           totalRentManwon > 0 && netYieldPct > 0
-            ? `실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다.${rfClause}`
+            ? `실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다${vacancyTailClause}.${rfClause}`
             : `기존 임대차 계약을 승계하며 호실별 정산 기준은 임대차계약서로 확인하는 구조입니다.`,
       },
       {

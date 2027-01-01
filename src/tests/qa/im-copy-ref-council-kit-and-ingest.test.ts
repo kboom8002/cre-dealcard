@@ -457,7 +457,7 @@ describe('IM Copy 50~500억 Reference Council Kit, 2-Stage Rubric & Inclusive Sy
     expect(craftFarOverclaim.passed).toBe(false);
     expect(craftFarOverclaim.defects.some((d) => d.code === 'CRAFT_IM_FAR_OVERCLAIM')).toBe(true);
 
-    // 4) strict_blind mode in generateImPointsWithSsotFallback strips building name, tenant brands, and specific station names
+    // 4) 헌법 v1.2 단일 상세 공개 모드: 레거시 strict_blind 플래그가 입력되어도 역명 등은 상세 공개되고, 서술문 지번 숫자(123-45) 반복 및 명도 시제 승격만 차단
     const prevMode = process.env.CRE_LLM_DETERMINISTIC_MODE;
     process.env.CRE_LLM_DETERMINISTIC_MODE = 'replay';
     try {
@@ -477,10 +477,10 @@ describe('IM Copy 50~500억 Reference Council Kit, 2-Stage Rubric & Inclusive Sy
         disclosureMode: 'strict_blind',
       });
       const joinedBlind = blindOut.points.map((p) => `${p.title} ${p.body}`).join(' ');
-      expect(joinedBlind).not.toContain('청람센트럴타워');
-      expect(joinedBlind).not.toContain('청람금융센터');
-      expect(joinedBlind).not.toContain('을지로입구역');
+      expect(joinedBlind).toContain('을지로입구역');
       expect(joinedBlind).not.toContain('123-45');
+      expect(joinedBlind).not.toContain('명도 완료');
+      expect(joinedBlind).not.toContain('퇴거 대기 없이');
     } finally {
       if (prevMode === undefined) delete process.env.CRE_LLM_DETERMINISTIC_MODE;
       else process.env.CRE_LLM_DETERMINISTIC_MODE = prevMode;
