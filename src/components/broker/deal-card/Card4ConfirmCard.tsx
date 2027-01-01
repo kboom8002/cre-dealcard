@@ -10,6 +10,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import {
   DEAL_CARD_POINT_AXIS_LABELS,
   reclusterDealCardPointsAsAxios,
@@ -1262,12 +1263,22 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[54px] px-3.5 py-2.5 justify-center sm:justify-start text-center sm:text-left transition cursor-pointer flex items-center gap-1.5 ${
+                  className={`min-h-[54px] px-3.5 py-2.5 justify-center sm:justify-start text-center sm:text-left transition cursor-pointer flex items-center gap-2 ${
                     active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                   }`}
                 >
-                  {active && (
-                    <span className="text-sky-300 font-extrabold shrink-0" aria-hidden="true">✓</span>
+                  {active ? (
+                    <span
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white"
+                      aria-hidden="true"
+                    >
+                      <Check className="h-3.5 w-3.5 stroke-[3]" />
+                    </span>
+                  ) : (
+                    <span
+                      className="inline-flex h-5 w-5 shrink-0 rounded-full border-[1.5px] border-[#CBD5E1] bg-white"
+                      aria-hidden="true"
+                    />
                   )}
                   <div className="text-[15px] font-bold break-keep">
                     {opt.title}
@@ -1582,7 +1593,7 @@ export function Card4ConfirmCard({
                       }
                       className={`min-h-[44px] px-3 py-1 rounded-[8px] border font-bold cursor-pointer transition ${
                         active
-                          ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                          ? 'border-[#2563EB] bg-[#EBF3FF] text-[#1D4ED8]'
                           : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
                       }`}
                     >
@@ -1617,7 +1628,7 @@ export function Card4ConfirmCard({
                       }
                       className={`min-h-[44px] px-3 py-1 rounded-[8px] border font-bold cursor-pointer transition ${
                         active
-                          ? 'border-[#0F172A] bg-[#0F172A] text-white'
+                          ? 'border-[#2563EB] bg-[#EBF3FF] text-[#1D4ED8]'
                           : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
                       }`}
                     >

@@ -48,7 +48,7 @@ export function EditorSectionCard({
               <h3 className={`${WORKBENCH_V4.sectionTitle} flex items-center gap-2`}>
                 {stepNumber !== undefined && (
                   <span
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-sm font-extrabold tabular-nums"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[#1D4ED8] border border-[#BFDBFE]/80 text-sm font-extrabold tabular-nums"
                     aria-hidden="true"
                   >
                     {stepNumber}
@@ -165,7 +165,7 @@ export function GenerativeActionButton({
   const toneClass = isUnavailable
     ? "border border-slate-300 bg-slate-200 text-slate-800 font-bold"
     : isSecondary
-    ? "border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] text-white font-extrabold shadow-xs"
+    ? "border-[1.5px] border-[#60A5FA] bg-[#EBF3FF] hover:bg-[#DBEAFE] hover:border-[#3B82F6] text-[#1D4ED8] font-extrabold shadow-[0_1px_3px_rgba(29,78,216,0.10)]"
     : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold";
   const resolvedIcon =
     icon !== undefined ? (
@@ -173,7 +173,7 @@ export function GenerativeActionButton({
     ) : (
       <Sparkles
         className={`h-4 w-4 shrink-0 ${
-          isUnavailable ? "text-slate-700" : isSecondary ? "text-sky-300" : "text-indigo-300"
+          isUnavailable ? "text-slate-700" : isSecondary ? "text-[#2563EB]" : "text-indigo-300"
         }`}
         aria-hidden="true"
       />
@@ -232,7 +232,7 @@ export function WorkspaceStepBar({
       role="tablist"
       aria-label={ariaLabel}
       data-testid={dataTestId ?? testId}
-      className={`grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-[12px] border border-slate-300/70 bg-[#E2E8F0]/75 p-1 ${className}`}
+      className={`grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-[12px] bg-[#E2E8F0] p-1 ${className}`}
     >
       {tabs.map((tab) => {
         const active = tab.key === activeKey;
@@ -248,14 +248,14 @@ export function WorkspaceStepBar({
             onClick={() => onSelect(tab.key)}
             className={`min-h-[44px] rounded-[9px] px-2 py-1.5 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
               active
-                ? "bg-[#0F172A] text-white font-extrabold shadow-xs border border-[#0F172A]"
-                : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70 border border-transparent"
+                ? "bg-white text-[#1D4ED8] font-extrabold shadow-[0_2px_6px_rgba(15,23,42,0.10)] ring-[1.5px] ring-[#2563EB]/35"
+                : "text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
             <span className="break-keep" aria-hidden={Boolean(tab.srLabel) || undefined}>{tab.label}</span>
             {tab.srLabel ? <span className="sr-only">{tab.srLabel}</span> : null}
             {tab.done && (
-              <span className={`${active ? "text-emerald-300" : "text-[#047857]"} shrink-0`} aria-label="완료">
+              <span className="text-[#059669] shrink-0" aria-label="완료">
                 ✓
               </span>
             )}

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Loader2, RotateCw } from "lucide-react";
+import { Check, Loader2, RotateCw } from "lucide-react";
 import { ImActionAlertRecoveryBar } from "./ImActionAlertRecoveryBar";
 import {
   RentRollGrid,
@@ -1064,8 +1064,8 @@ export function ImEditorPanels({
                     }}
                     className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-[11px] px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isActive
-                        ? "border border-[#0F172A] bg-[#0F172A] text-white shadow-xs"
-                        : "border border-transparent bg-transparent text-[#334155] hover:bg-[#F1F5F9]"
+                        ? "border-[1.5px] border-[#60A5FA] bg-[#EFF6FF] text-[#1E3A8A] shadow-[0_1px_4px_rgba(37,99,235,0.10)]"
+                        : "border border-transparent bg-transparent text-[#475569] hover:bg-[#F8FAFC]"
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -1073,24 +1073,24 @@ export function ImEditorPanels({
                         className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
                           step.done
                             ? isActive
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-emerald-50 text-[#047857]"
+                              ? "bg-[#2563EB] text-white"
+                              : "bg-emerald-50 text-[#059669]"
                             : isActive
-                              ? "bg-white/15 text-white"
-                              : "bg-[#F1F5F9] text-[#475569]"
+                              ? "bg-[#2563EB] text-white"
+                              : "bg-[#F1F5F9] text-[#64748B]"
                         }`}
                         aria-hidden="true"
                       >
                         {step.done ? "✓" : step.num}
                       </span>
-                      <span className={`text-sm font-extrabold truncate ${isActive ? "text-white" : ""}`}>{step.label}</span>
+                      <span className={`text-sm font-extrabold truncate ${isActive ? "text-[#1E3A8A]" : ""}`}>{step.label}</span>
                       <span className="sr-only">{step.srLabel}</span>
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       <span
                         data-testid={`im-accordion-summary-${step.key}`}
                         className={`text-sm font-semibold tabular-nums ${
-                          isActive ? "text-sky-200" : "text-[#475569]"
+                          isActive ? "text-[#1D4ED8]" : "text-[#64748B]"
                         }`}
                       >
                         {step.key === "axios_brief" && filledHighlightsCount > 0 ? (
@@ -1107,7 +1107,7 @@ export function ImEditorPanels({
                           step.summary
                         )}
                       </span>
-                      <span className={`text-sm font-bold ${isActive ? "text-slate-300" : "text-[#64748B]"}`} aria-hidden="true">
+                      <span className={`text-sm font-bold ${isActive ? "text-[#2563EB]" : "text-[#94A3B8]"}`} aria-hidden="true">
                         {isActive ? "▴" : "▾"}
                       </span>
                     </span>
@@ -1572,7 +1572,12 @@ export function ImEditorPanels({
                     }`}
                   >
                     {active && (
-                      <span className="text-sky-300 font-extrabold shrink-0" aria-hidden="true">✓</span>
+                      <span
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-white"
+                        aria-hidden="true"
+                      >
+                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                      </span>
                     )}
                     <div className="text-[15px] font-bold break-keep whitespace-nowrap">
                       {opt.title}
@@ -2536,14 +2541,14 @@ export function ImEditorPanels({
             </span>
           }
           headerAction={activeEditorTab === "rentroll" ? selectedItemActionsNode : undefined}
-          bodyClassName="p-4 sm:p-5 space-y-4"
+          bodyClassName="p-4 sm:p-5 space-y-5"
         >
           {/* Compact sub-tab segmented strip + 3-column KPI strip */}
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div
               role="tablist"
               aria-label="임대차 현황 구분"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-1 rounded-[10px] bg-[#E2E8F0]/75 p-1 border border-slate-300/60"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1 rounded-[12px] bg-[#E2E8F0] p-1"
             >
               <button
                 type="button"
@@ -2551,10 +2556,10 @@ export function ImEditorPanels({
                 aria-selected={rentRollSubTab === "actual"}
                 data-testid="im-rentroll-subtab-actual"
                 onClick={() => setRentRollSubTab("actual")}
-                className={`min-h-[44px] px-3.5 py-1.5 rounded-[8px] text-sm transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[9px] text-sm transition-all cursor-pointer ${
                   rentRollSubTab === "actual"
-                    ? "bg-[#0F172A] text-white font-extrabold shadow-xs"
-                    : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70"
+                    ? "bg-white text-[#1D4ED8] font-extrabold shadow-[0_2px_6px_rgba(15,23,42,0.10)] ring-[1.5px] ring-[#2563EB]/35"
+                    : "text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
                 }`}
               >
                 현재 임대 현황 (계약 · {rentRoll.length}개 호실)
@@ -2565,10 +2570,10 @@ export function ImEditorPanels({
                 aria-selected={rentRollSubTab === "expected"}
                 data-testid="im-rentroll-subtab-expected"
                 onClick={() => setRentRollSubTab("expected")}
-                className={`min-h-[44px] px-3.5 py-1.5 rounded-[8px] text-sm transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[9px] text-sm transition-all cursor-pointer ${
                   rentRollSubTab === "expected"
-                    ? "bg-[#0F172A] text-white font-extrabold shadow-xs"
-                    : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70"
+                    ? "bg-white text-[#1D4ED8] font-extrabold shadow-[0_2px_6px_rgba(15,23,42,0.10)] ring-[1.5px] ring-[#2563EB]/35"
+                    : "text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
                 }`}
               >
                 갱신·정상화 가정 (예상{hasExpectedData ? ` · ${expectedRentRoll.length}개 호실` : " · 선택"})
@@ -2577,11 +2582,11 @@ export function ImEditorPanels({
 
             <div
               data-testid="im-rentroll-summary-badges"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
             >
               {rentRollSubTab === "expected" ? (
                 <>
-                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
                     <span className="block text-sm font-semibold text-[#64748B]">보증금</span>
                     <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
                       {formatKoreanCurrencyReadout(computedExpectedDeposit).replace(
@@ -2590,14 +2595,14 @@ export function ImEditorPanels({
                       ) || "0원"}
                     </span>
                   </div>
-                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
                     <span className="block text-sm font-semibold text-[#64748B]">월세</span>
                     <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
                       {formatKoreanCurrencyReadout(computedExpectedRent).replace(/^=\s*/, "") ||
                         "0원"}
                     </span>
                   </div>
-                  <div className="rounded-[12px] border border-emerald-200/90 bg-emerald-50/75 px-3.5 py-2.5">
+                  <div className="rounded-[12px] border border-emerald-200 bg-emerald-50/75 p-3.5 space-y-1">
                     <span className="block text-sm font-semibold text-[#065F46]">기대수익률</span>
                     <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
                       {computedExpectedYield.toFixed(2)}%
@@ -2606,7 +2611,7 @@ export function ImEditorPanels({
                 </>
               ) : (
                 <>
-                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
                     <span className="block text-sm font-semibold text-[#64748B]">보증금</span>
                     <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
                       {formatKoreanCurrencyReadout(totalDepositManwon).replace(
@@ -2615,14 +2620,14 @@ export function ImEditorPanels({
                       ) || "0원"}
                     </span>
                   </div>
-                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
                     <span className="block text-sm font-semibold text-[#64748B]">월세</span>
                     <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
                       {formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") ||
                         "0원"}
                     </span>
                   </div>
-                  <div className="rounded-[12px] border border-emerald-200/90 bg-emerald-50/75 px-3.5 py-2.5">
+                  <div className="rounded-[12px] border border-emerald-200 bg-emerald-50/75 p-3.5 space-y-1">
                     <span className="block text-sm font-semibold text-[#065F46]">실투자 수익률</span>
                     {isActualYieldComputable ? (
                       <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
