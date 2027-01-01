@@ -1,18 +1,18 @@
 {
   "schemaVersion": "cre-dealcard-ref-council/1.0",
-  "synthesizedAt": "2026-12-31T07:56:30.694Z",
+  "synthesizedAt": "2027-01-01T13:55:00.000Z",
   "participatingProviders": [
     "claude",
     "chatgpt",
     "gemini"
   ],
   "stats": {
-    "totalReferenceEntries": 49,
+    "totalReferenceEntries": 58,
     "seedReferenceCount": 12,
-    "publicWebReferenceCount": 37,
-    "acceptedCandidateLines": 512,
+    "publicWebReferenceCount": 46,
+    "acceptedCandidateLines": 437,
     "rejectedByHardGateCount": 0,
-    "featureToBenefitPatternCount": 58,
+    "featureToBenefitPatternCount": 66,
     "consensusHardRuleCount": 6,
     "advisoryRuleBacklogCount": 16
   },
@@ -81,6 +81,24 @@
           "axis": "tenant",
           "provenance": "memo",
           "benefitNote": "임차 업종의 구성과 공실 여부를 함께 판단할 수 있다."
+        },
+        {
+          "text": "공원 산책로와 지하 1층 직접 연결",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "월세 합계 1,800만원대, 보증금 2억원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "쇼룸·의원·스튜디오 입점, 2010년대 준공",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -186,6 +204,24 @@
           "axis": "yield",
           "provenance": "derived_band",
           "benefitNote": "어느 층에서 나오는 임대료인지 밝혀 전 층 만실로 오해할 여지를 없앱니다."
+        },
+        {
+          "text": "비어 있는 층은 직접 쓰거나 새로 임대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "카페·사무실 월세 합계 1,000만원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "연면적 100평대, 2010년대 준공",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -291,6 +327,24 @@
           "axis": "building",
           "provenance": "memo",
           "benefitNote": "50억대 예산으로 개원 부지를 찾는 의사나 단독 사옥을 찾는 법인 대표에게 구체적 활용 그림을 즉시 각인시킵니다."
+        },
+        {
+          "text": "잔금 후 바로 공사하거나 입주 가능",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "일반상업지역, 대지 100평대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "연면적 300평대, 병의원이나 통사옥에 적합",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -396,6 +450,24 @@
           "axis": "building",
           "provenance": "derived_band",
           "benefitNote": "200억대 서초권 사옥 매수 법인이 현장 답사 전 1순위로 묻는 자주식 주차 대수와 승강기 유무를 한 줄에 해결합니다."
+        },
+        {
+          "text": "연면적 500평대를 한 회사가 단독 사용",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "자주식 주차 10대 이상, 승강기 운행",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "2010년대 준공, 내외관 상태 양호",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -501,6 +573,24 @@
           "axis": "scarcity",
           "provenance": "memo",
           "benefitNote": "땅 모양을 \"버리는 면적이 적다\"는 사업성 언어로 바꿨습니다."
+        },
+        {
+          "text": "일반상업지역, 대지 100평대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "땅 모양이 반듯하고 두 면이 도로",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "기존 임차인 6개월 내 명도 특약 협의 중",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -606,6 +696,24 @@
           "axis": "tenant",
           "provenance": "memo",
           "benefitNote": "이미 입점한 업종을 구체적으로 제시해 추가 입점 소문과 구분한다."
+        },
+        {
+          "text": "카페·의원·사무실 층별 임대 중",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "준공업지역 대지 100평대, 필지 통합",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "2010년대 준공, 연면적 400평대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -657,7 +765,7 @@
       "region": "기흥구 언남동",
       "use": "근린생활시설",
       "areaBand": "연면적 300평 이상 400평 미만",
-      "priceBand": "55억대",
+      "priceBand": "50억대",
       "edgeTags": [
         "conditional_yield",
         "seller_distress_scrub",
@@ -718,6 +826,24 @@
           "axis": "yield",
           "provenance": "derived_band",
           "benefitNote": "현재 수취 중인 월세(1,700만원대)를 먼저 밝혀 신뢰를 주고, 공실 해소 시 연 6%대 기대수익률을 조건부로 정직하게 병기합니다."
+        },
+        {
+          "text": "일부 공실, 채우는 만큼 월세 추가",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "역 도보 7분, 대단지 주거지 인접",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "도시개발사업지 인근, 승강기 있음",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -823,6 +949,18 @@
           "axis": "building",
           "provenance": "derived_band",
           "benefitNote": "법인 차량의 주차 방식을 대수 구간과 함께 비교할 수 있다."
+        },
+        {
+          "text": "자주식 주차 20대 이상, 내외관 상태 양호",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "연구시설 의무 비율이 적용되는 단지",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -923,6 +1061,18 @@
           "axis": "tenant",
           "provenance": "memo",
           "benefitNote": "은행이 차지하는 층과 입주 이력을 알려 준다."
+        },
+        {
+          "text": "은행 장기 임차, 월세 합계 3,400만원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "연면적 300평대, 보증금 4억원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -974,7 +1124,7 @@
       "region": "영등포구 당산동",
       "use": "근린생활시설",
       "areaBand": "연면적 200평 이상 300평 미만",
-      "priceBand": "65억대",
+      "priceBand": "60억대",
       "edgeTags": [
         "multi_floor_rent_sum",
         "jeonse_mixed_honesty"
@@ -1028,6 +1178,24 @@
           "axis": "value",
           "provenance": "memo",
           "benefitNote": "전세 4억 층을 숨기지 않고 향후 재계약 시 월세 전환을 통해 현금흐름을 크게 높일 수 있는 실질적 수익 개선 포인트로 제시합니다."
+        },
+        {
+          "text": "전세 뺀 월세 합계 1,500만원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "보증금 6억원대 승계, 카페·학원·의원 입점",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "자주식 주차 5대 이상, 승강기 보유",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -1132,6 +1300,18 @@
           "axis": "yield",
           "provenance": "derived_band",
           "benefitNote": "5개 임대 구간 합산 현행 월세(2,780만원→2,700만원대)와 2층 공실 해소에 따른 추가 현금흐름 여력을 한눈에 전달합니다."
+        },
+        {
+          "text": "나머지 층 월세 합계 2,700만원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "공실 층은 렌트프리 2개월 조건 협의 중",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -1237,6 +1417,24 @@
           "axis": "tenant",
           "provenance": "memo",
           "benefitNote": "저층은 인도 범위에 포함되지 않는다는 점을 분명히 한다."
+        },
+        {
+          "text": "4~12층 잔금 시 명도, 본사로 사용 가능",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "1~3층 임대 승계, 월세 8,200만원대",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
+        },
+        {
+          "text": "주차 30대 이상, 2020년대 로비 리모델링",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "Claude C1 골든 쌍 검증 보강 문구"
         }
       ],
       "hardNegativePoints": [
@@ -1784,7 +1982,7 @@
       "region": "강남구 논현동",
       "use": "사옥형 빌딩",
       "areaBand": "연면적 400평 이상 500평 미만",
-      "priceBand": "230억대",
+      "priceBand": "200억대",
       "edgeTags": [
         "entertainment_hq",
         "deep_basement",
@@ -1860,7 +2058,7 @@
       "region": "영등포구 영등포동",
       "use": "업무시설",
       "areaBand": "연면적 1,000평 이상 2,000평 미만",
-      "priceBand": "430억대",
+      "priceBand": "400억대",
       "edgeTags": [
         "full_handover_possible",
         "large_hq",
@@ -1941,7 +2139,7 @@
       "region": "동대문구 장안동",
       "use": "신축부지",
       "areaBand": "토지 200평 이상 300평 미만",
-      "priceBand": "310억대",
+      "priceBand": "300억대",
       "edgeTags": [
         "boulevard_corner",
         "commercial_zoning",
@@ -2303,7 +2501,7 @@
       "region": "용산구 원효로3가",
       "use": "업무시설",
       "areaBand": "연면적 900평 이상 1,000평 미만",
-      "priceBand": "320억대",
+      "priceBand": "300억대",
       "edgeTags": [
         "retail_office",
         "mixed_zoning",
@@ -2864,7 +3062,7 @@
       "region": "마포구 연남동",
       "use": "사옥형 빌딩",
       "areaBand": "연면적 100평 이상 200평 미만",
-      "priceBand": "85억대",
+      "priceBand": "80억대",
       "edgeTags": [
         "corner",
         "recent_build",
@@ -2940,7 +3138,7 @@
       "region": "성동구 성수동1가",
       "use": "사옥형 빌딩",
       "areaBand": "연면적 100평 미만",
-      "priceBand": "65억대",
+      "priceBand": "60억대",
       "edgeTags": [
         "double_station",
         "boulevard_front",
@@ -3834,7 +4032,7 @@
       "region": "강남구 역삼동",
       "use": "업무시설",
       "areaBand": "연면적 600평 이상 700평 미만",
-      "priceBand": "280억대",
+      "priceBand": "250억대",
       "edgeTags": [
         "station_1min",
         "nonhyeonro_boulevard",
@@ -4201,6 +4399,375 @@
         "gemini"
       ],
       "rubricScore100": 84
+    },
+    {
+      "refId": "REF-EXT-01",
+      "origin": "public_web_listing",
+      "priceTier": "250_500_eok",
+      "posture": "income",
+      "region": "서울 주요 상권",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "350억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "income"
+      ],
+      "sterileSourceSummary": "한 임차인이 통째로 쓰는 한솔역 상업지 신축빌딩 한솔역 사거리와 가까운 일반상업지역 땅입니다. 대지 330㎡(약 100평), 연면적 3,000㎡(약 908평)입니다. 층수, 사용승인일, 주차 대수는 서류로 확인 중입니다. 상업지역은 지구단위계획에 따라 나중에 지을 수 있는 규모가 달라지므로 토지이용계획도 함께 안내합니다. 임차인 한 곳이 전층을 씁니다. 월 임대료는 9,800만 원입니다. 임차인 이름, 업종, 계약 시작일과 만기는 확인 중입니다. 통임대에서는 만기, 중도해지, 전대 허용 여부, 원상복구 범위 네 가지가 건물 가치에 바로 영향을 줍니다. 보증금 13억 원을 뺀 실투자금은 367억 원, 연 임대료는 11억 7,600만 원입니다. 실투자 수익률은 3.20%, 총수익률은 3.09%입니다. 대지 평당가는 3억 8,065만 원, 연면적 평당가는 4,187만 원이며 비교할 실거래는 확인 중입니다. 월세 9,800만원대, 보증금 13억원대, 일반상업지역, 연면적 900평대, 임차인 한 곳이 건물 전체를 사용",
+      "goldHeadline": "한솔역 인근 신축빌딩, 전층 통임대",
+      "goldTop3Points": [
+        {
+          "text": "월세 9,800만원대, 보증금 13억원대",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "일반상업지역, 연면적 900평대",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "임차인 한 곳이 건물 전체를 사용",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 74
+    },
+    {
+      "refId": "REF-EXT-02",
+      "origin": "public_web_listing",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "서울 주요 상권",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "70억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "income"
+      ],
+      "sterileSourceSummary": "업무지구 바로 뒤, 전층 임대 중인 은재동 근생 은재역 업무지구의 이면도로에 있습니다. 연면적은 465㎡(약 141평)입니다. 대지면적은 토지대장으로, 층수와 사용승인일은 건축물대장으로 확인 중입니다. 큰길보다 조용한 자리라 사무실과 점심 장사를 하는 식당에 맞습니다. 전층 임대 중이며 월세 합계는 1,400만 원입니다. 층별 업종, 보증금, 만기일, 관리비는 확인 중입니다. 관리비가 월세에 들어 있는지에 따라 실제 수입이 달라지므로, 층별 내역이 나오면 월세와 관리비를 나눠 안내합니다. 연 임대료 1억 6,800만 원 기준 총수익률은 2.24%입니다. 보증금을 모르기 때문에 실투자금과 실투자 수익률은 산출 대기입니다. 보증금만큼 실투자금이 줄어들기 때문에 실투자 수익률은 총수익률보다 높게 나옵니다. 비교할 실거래도 확인 중입니다. 월세 합계 1,400만원대, 보증금은 확인 중, 연면적 100평대, 모든 층이 근생, 70억대 소형 건물, 업무지구 뒤편",
+      "goldHeadline": "은재역 이면 근생, 전층 임대 중",
+      "goldTop3Points": [
+        {
+          "text": "월세 합계 1,400만원대, 보증금은 확인 중",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "연면적 100평대, 모든 층이 근생",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "70억대 소형 건물, 업무지구 뒤편",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 73
+    },
+    {
+      "refId": "REF-EXT-03",
+      "origin": "public_web_listing",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "서울 주요 상권",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "50억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "income"
+      ],
+      "sterileSourceSummary": "예식장이 건물 전체를 빌려 쓰는 인천 준주거지역 빌딩 대지 1,415㎡(약 428평), 연면적 1,395㎡(약 422평)의 지하 1층~지상 2층 건물입니다. 준주거지역이고 주차 25대가 가능합니다. 주차는 대행 기준 대수라 실제 주차면 수는 도면으로 확인 중입니다. 용적률 상한은 인천시 조례와 지구단위계획에 따릅니다. 다온예식홀이 지하 1층~지상 2층 전체를 쓰며 보증금 3억 원에 월 2,200만 원을 냅니다. 만기일과 시설비, 권리금 관련 조건은 확인 중입니다. 예식 예약이 몇 달 앞까지 잡혀 있는지도 인도 시점에 영향을 주므로 함께 확인합니다. 매매가에서 보증금 3억 원을 빼면 실투자금은 52억 원입니다. 연 임대료 2억 6,400만 원 기준 실투자 수익률은 5.08%, 총수익률은 4.80%입니다. 대지 평당가는 1,285만 원입니다. 예식장 건물은 거래가 드물어, 비교는 인근 준주거지역 땅값으로 하시는 편이 맞습니다. 보증금 3억원대, 임차인 한 곳이 사용, 준주거지역, 대지 400평대, 주차 20대 이상, 예식장 용도로 운영 중",
+      "goldHeadline": "인천 예식장 건물, 월세 2,200만원대",
+      "goldTop3Points": [
+        {
+          "text": "보증금 3억원대, 임차인 한 곳이 사용",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "준주거지역, 대지 400평대",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "주차 20대 이상, 예식장 용도로 운영 중",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 83
+    },
+    {
+      "refId": "REF-EXT-04",
+      "origin": "public_web_listing",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "서울 주요 상권",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "130억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "income"
+      ],
+      "sterileSourceSummary": "은행이 들어온 새솔역 대로변 코너, 3필지 통합 매각 새솔역 도보 8분 거리의 대로변 코너입니다. 3필지를 합친 대지가 685㎡(약 207평)이고 건물은 지하 1층~지상 4층, 연면적 2,105㎡(약 637평)입니다. 제2종일반주거지역이며 용적률 상한은 고양시 조례에 따릅니다. 준공 연도와 주차 대수는 건축물대장으로 확인 중입니다. 은행이 입점해 있습니다. 그 밖의 층별 임차인, 보증금, 월세, 만기는 확인 중이며 공실이 있는지도 아직 말씀드릴 수 없습니다. 은행이 쓰는 층과 면적에 따라 나머지 층의 임대 계획이 달라집니다. 보증금과 월세가 없어 실투자 수익률과 총수익률 모두 산출 대기입니다. 가격만 놓고 보면 대지 평당가는 6,274만 원, 연면적 평당가는 2,042만 원입니다. 임대 내역과 인근 실거래가 확인되면 수익률과 가격 수준을 함께 안내합니다. 은행 입점, 임대 내역은 확인 중, 제2종일반주거지역, 대지 200평대, 연면적 600평대, 여러 필지 통합",
+      "goldHeadline": "새솔역 도보 8분 대로변 코너 근생",
+      "goldTop3Points": [
+        {
+          "text": "은행 입점, 임대 내역은 확인 중",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "제2종일반주거지역, 대지 200평대",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "연면적 600평대, 여러 필지 통합",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 80
+    },
+    {
+      "refId": "REF-EXT-06",
+      "origin": "public_web_listing",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "서울 주요 상권",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "300억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "owner_occupied"
+      ],
+      "sterileSourceSummary": "한 번도 임대하지 않은 논솔동 대로변 신축 사옥 대지 300㎡(약 91평), 연면적 1,600㎡(약 484평), 지하 3층~지상 8층 건물로 2025년 사용승인을 받았습니다. 공부 면적과 실사용 면적의 차이 약 104평은 발코니, 다락, 옥외 공간일 수도 있고 신고되지 않은 증축일 수도 있어 도면과 대장을 대조합니다. 현재 임차인은 없습니다. 매도인이 일부 층을 임차하는 조건을 협의할 수 있어, 합의되면 그 계약이 첫 임대차가 됩니다. 층, 임대료, 기간, 보증금 네 가지를 계약 전에 정하면 인수 첫 달부터 임대 수입이 생깁니다. 임대 중인 층이 없어 수익률은 산출 대기입니다. 연면적 평당가는 공부 면적 기준 6,198만 원, 대지 평당가는 3억 3,058만 원입니다. 실사용 면적으로 나누면 평당가가 낮아 보이므로, 다른 건물과 비교할 때는 공부 면적 기준을 씁니다. 전체가 비어 있어 잔금 후 바로 입주, 2020년대 준공, 연면적 400평대, 매도인이 일부 임차하는 조건도 협의",
+      "goldHeadline": "논솔동 대로변 신축, 전층 명도 완료",
+      "goldTop3Points": [
+        {
+          "text": "전체가 비어 있어 잔금 후 바로 입주",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "2020년대 준공, 연면적 400평대",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "매도인이 일부 임차하는 조건도 협의",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 77
+    },
+    {
+      "refId": "REF-EXT-07",
+      "origin": "public_web_listing",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "서울 주요 상권",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "400억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "owner_occupied"
+      ],
+      "sterileSourceSummary": "매도인이 명도를 책임지는 서온동 준공업지역 빌딩 대지 680㎡(약 206평), 연면적 1,805㎡(약 546평), 지하 1층~지상 4층 건물입니다. 준공업지역이며 용적률 상한은 서울시 조례와 일대 지구단위계획에 따릅니다. 준공 연도와 주차 대수는 건축물대장으로, 도로 폭은 현장에서 확인 중입니다. 4층은 공실이고 나머지 층은 임대 중입니다. 층별 업종, 보증금, 월세, 만기는 확인 중입니다. 명도를 전제로 한 거래라 임대료보다 만기일과 계약갱신요구권이 남은 임차인이 있는지가 더 중요합니다. 명도를 전제로 한 매물이라 수익률은 산출 대기입니다. 대지 평당가는 1억 9,932만 원, 연면적 평당가는 7,509만 원입니다. 비교할 실거래는 확인 중입니다. 명도가 끝난 땅과 견줄 때는 명도 기간만큼의 금융비용을 더해 비교합니다. 매도인 책임으로 전층 명도 예정, 4층은 현재 공실, 나머지는 임차 중, 대지 200평대, 연면적 500평대",
+      "goldHeadline": "서온역·숲마루역 준공업지역 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "매도인 책임으로 전층 명도 예정",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "4층은 현재 공실, 나머지는 임차 중",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "대지 200평대, 연면적 500평대",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 79
+    },
+    {
+      "refId": "REF-EXT-08",
+      "origin": "public_web_listing",
+      "priceTier": "100_250_eok",
+      "posture": "value_add",
+      "region": "서울 주요 상권",
+      "use": "신축부지",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "150억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "value_add"
+      ],
+      "sterileSourceSummary": "시장 입구에 묶인 2필지, 잠솔동 신축부지 2필지를 합친 대지가 845㎡(약 256평)입니다. 기존 건물은 지상 1층, 연면적 445㎡(약 135평)입니다. 제2종일반주거지역이며 개별공시지가는 1,000만 원/㎡입니다. 접한 도로의 폭은 현장에서 확인 중이며, 이 폭에 따라 지을 수 있는 높이와 주차 진입이 달라집니다. 기존 단층 건물을 누가 쓰고 있는지 확인 중입니다. 시장 입구라 영업 중인 점포가 있을 수 있습니다. 임차인이 있다면 계약 만기와 명도 책임을 매도인과 매수인 가운데 누가 지는지 계약 전에 정합니다. 신축 전이라 수익률은 산출 대기입니다. 대지 평당가는 5,868만 원입니다. 인근 땅의 확정 실거래는 확인 중이라 가격 수준을 비교하지 않았습니다. 용도지역과 도로 조건이 비슷한 땅을 골라 비교하시는 편이 정확합니다. 대지 200평대, 여러 필지 한꺼번에 매각, 제2종일반주거지역, 기존 건물은 단층, 사옥, 근생, 연립 모두 검토 가능",
+      "goldHeadline": "송파구 시장 입구 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "대지 200평대, 여러 필지 한꺼번에 매각",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "제2종일반주거지역, 기존 건물은 단층",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "사옥, 근생, 연립 모두 검토 가능",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 74
+    },
+    {
+      "refId": "REF-EXT-09",
+      "origin": "public_web_listing",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "서울 주요 상권",
+      "use": "신축부지",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "80억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "value_add"
+      ],
+      "sterileSourceSummary": "명도가 끝난 학솔동 소형 신축부지, 앞뒤로 도로 대지 210㎡(약 64평), 제3종일반주거지역입니다. 남쪽과 북쪽으로 4m·6m 도로에 접합니다. 좁은 도로는 중심선에서 물러나 지어야 할 수 있어, 도로로 빠지는 면적을 측량해 실제 대지면적을 다시 계산합니다. 현황 용적률은 212.8%입니다. 명도가 끝나 승계할 임대차가 없습니다. 명도 합의서와 열쇠 인수 여부, 남은 집기가 있는지를 현장에서 확인합니다. 전기와 수도가 끊겼는지, 체납 요금이 있는지도 잔금 전에 정리할 항목입니다. 신축 전이라 수익률은 산출 대기입니다. 대지 평당가는 1억 3,380만 원입니다. 도로로 내주는 면적이 있으면 실제로 쓰는 땅이 줄어 평당가가 그만큼 올라갑니다. 인근 실거래와 비교하실 때는 명도가 끝난 땅인지도 함께 보시기 바랍니다. 남북으로 두 도로에 접한 땅, 제3종일반주거지역, 도로 폭은 넓지 않음, 임차인 없이 설계부터 시작 가능",
+      "goldHeadline": "학솔동 양면도로 신축부지, 명도 완료",
+      "goldTop3Points": [
+        {
+          "text": "남북으로 두 도로에 접한 땅",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "제3종일반주거지역, 도로 폭은 넓지 않음",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "임차인 없이 설계부터 시작 가능",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 74
+    },
+    {
+      "refId": "REF-EXT-10",
+      "origin": "public_web_listing",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "서울 주요 상권",
+      "use": "신축부지",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "80억대",
+      "edgeTags": [
+        "c1_whitebox_golden_pair",
+        "value_add"
+      ],
+      "sterileSourceSummary": "명도에 12개월을 잡는 대솔역 대로변 준공업 빌딩 대솔역 도보 4분 거리의 대로변입니다. 대지 265㎡(약 80평), 연면적 1,260㎡(약 381평), 지하 2층~지상 9층 건물입니다. 준공업지역이며 준공 연도, 승강기, 주차 대수는 건축물대장으로 확인 중입니다. 고시원은 소방 시설 기준이 따로 있어 현재 상태도 함께 점검합니다. 아래층에 상가 세 곳, 위쪽 여덟 개 층에 고시원이 있습니다. 고시원은 빈방이 거의 없습니다. 보증금과 월세 합계는 확인 중입니다. 고시원 운영자가 한 명인지, 입실자와 개별 계약인지에 따라 명도 방식이 달라집니다. 명도와 용도 전환을 전제로 한 매물이라 수익률은 산출 대기입니다. 대지 평당가는 9,980만 원, 연면적 평당가는 2,099만 원입니다. 여기에 명도비, 공사비, 12개월치 금융비용을 더한 금액으로 비슷한 리모델링 건물과 비교합니다. 전층 명도 협의, 기간은 12개월 예상, 준공업지역, 연면적 300평대, 고시원·상가를 업무용으로 바꿀 건물",
+      "goldHeadline": "대솔역 도보 4분 대로변 준공업 건물",
+      "goldTop3Points": [
+        {
+          "text": "전층 명도 협의, 기간은 12개월 예상",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "준공업지역, 연면적 300평대",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "고시원·상가를 업무용으로 바꿀 건물",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [],
+      "hardNegativePoints": [],
+      "expertRationale": "[claude+chatgpt] C1 화이트박스 자문 가명화 실매물 골든 티저",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 86
     }
   ],
   "featureToBenefitPatterns": [
@@ -4840,6 +5407,102 @@
       "rationale": "준공연도와 리모델링 연도를 10년 단위로 투명하게 병기해 신축 오인을 막으면서도 대수선 비용 절감 효과를 부각하고, 공실 층은 추가 임대 여력으로 정직하게 프레이밍합니다.",
       "contributedBy": [
         "gemini"
+      ]
+    },
+    {
+      "id": "F2B-59",
+      "posture": "income",
+      "rawFeatureExample": "2층 계약 1건만 매년 렌트프리 2개월, 나머지 층 정상 수납",
+      "badCopyExample": "연 2개월 무상임대 / 렌트프리 조건 없음",
+      "goodBenefitCopy": "일부 층 매년 렌트프리 2개월 포함",
+      "rationale": "적용 범위(일부 층)와 반복 주기(매년 vs 첫해)를 함께 보존하고 무상임대 대신 렌트프리로 통일합니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-60",
+      "posture": "income",
+      "rawFeatureExample": "2층 공실(신규 임차 시 렌트프리 2개월 조건 협의 중)",
+      "badCopyExample": "현행 렌트프리 2개월 차감 적용 중",
+      "goodBenefitCopy": "2층 공실, 신규 임차 렌트프리 협의",
+      "rationale": "공실 층의 모집 협의 조건(proposed)은 현행 약정(contracted) 임대료 차감과 분리해 오인을 막습니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-61",
+      "posture": "all",
+      "rawFeatureExample": "4층 전체 공실(건물 전체 기준 부분 공실) vs 3층 절반(12평) 부분 공실",
+      "badCopyExample": "4층 일부 공실 / 3층 공실",
+      "goodBenefitCopy": "4층 공실, 즉시 입주·임대 가능",
+      "rationale": "건물 단위 부분 공실과 특정 층 내부의 일부 공실을 구분해 공실 면적이 축소·확대 해석되지 않게 합니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-62",
+      "posture": "income",
+      "rawFeatureExample": "소유주 자금 사정 급매 메모(실거래·감정 비교 근거 없음)",
+      "badCopyExample": "시세 대비 합리적 매입 단가·기회 / 자금난 급매",
+      "goodBenefitCopy": "계약 월 임대료 1,700만원대·코너 입지",
+      "rationale": "매도자 사정은 공개 문구에서 삭제하되, 비교 근거 없는 저가·합리적 단가 주장으로 치환하지 않고 검증 사실만 남깁니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-63",
+      "posture": "value_add",
+      "rawFeatureExample": "기존 건물 철거 미확정·명도 협의 필요, 대지 110평 코너",
+      "badCopyExample": "즉시 신축 가능한 코너 부지 / 3층 신규 임대 여력",
+      "goodBenefitCopy": "양면 도로 코너, 명도·철거 일정 협의",
+      "rationale": "개발형 매물에서 미확정 명도·철거 제약을 최우선 고지하고 철거 예정 건물의 공실을 신규 임대 장점으로 쓰지 않습니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-64",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "1층 카페 2028년 만기 승계, 2~5층 잔금 시 명도",
+      "badCopyExample": "전층 단독 사옥 활용 가능",
+      "goodBenefitCopy": "2~5층 잔금 시 명도·1층 임차 승계",
+      "rationale": "승계 임차인이 1곳이라도 있으면 단독 사옥 표현을 차단하고 명도 가능 층과 승계 층을 분리 표기합니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-65",
+      "posture": "income",
+      "rawFeatureExample": "지하 1층 임대 현황 미확인, 지상 1~4층 임대 중",
+      "badCopyExample": "전 층 만실 안정 운영 중",
+      "goodBenefitCopy": "지상 1~4층 임대 중·지하 현황 확인",
+      "rationale": "미확인 층이 남아 있을 때 전층 만실·전층 임대 표현을 차단합니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-66",
+      "posture": "value_add",
+      "rawFeatureExample": "2필지 합산 대지 163.8평, 제2종일반주거지역 용적률 200%",
+      "badCopyExample": "제2종일반주거지역 용적률 이하",
+      "goodBenefitCopy": "2필지 합산 대지, 2종일반주거 신축부지",
+      "rationale": "다필지 대지면적은 합산 기준으로 구간화하고, 법정 용적률 수치가 빠진 비문 조각 노출을 막습니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
       ]
     }
   ]
