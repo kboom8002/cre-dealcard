@@ -2605,7 +2605,11 @@ function DealCardsWorkspaceInner() {
         if (!rawText) return;
         setIsGeneratingFromMemo(true);
         try {
-          const { card4: generatedCard4, source: genSource } = await runHybridMemoGenerationWithMeta(rawText, EMPTY_CARD4);
+          const {
+            card4: generatedCard4,
+            source: genSource,
+            extractedPrivateEntities,
+          } = await runHybridMemoGenerationWithMeta(rawText, EMPTY_CARD4);
           const newId = `bld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
           const cardWithMeta: Card4Data = {
             ...generatedCard4,
@@ -2627,6 +2631,7 @@ function DealCardsWorkspaceInner() {
             updatedAtIso: nowIso,
             card4: cardWithMeta,
             memoText: rawText,
+            ...(extractedPrivateEntities ? { extractedPrivateEntities } : {}),
             pairedMemoId: targetMemoOnly.id,
             generationSource: "ai_memo",
             awaitingMemoGeneration: false,
@@ -2662,6 +2667,7 @@ function DealCardsWorkspaceInner() {
               buildingId: newId,
               card4: cardWithMeta,
               memoText: rawText,
+              ...(extractedPrivateEntities ? { extractedPrivateEntities } : {}),
               pairedMemoId: targetMemoOnly.id,
               generationSource: "ai_memo",
             }),
@@ -2742,7 +2748,11 @@ function DealCardsWorkspaceInner() {
       setIsGeneratingFromMemo(true);
       try {
         const baseForParse = EMPTY_CARD4;
-        const { card4: rawGenerated, source: genSource } = await runHybridMemoGenerationWithMeta(rawText, baseForParse);
+        const {
+          card4: rawGenerated,
+          source: genSource,
+          extractedPrivateEntities,
+        } = await runHybridMemoGenerationWithMeta(rawText, baseForParse);
         const hasManualPriceToKeep = Boolean(
           !wasAwaiting &&
             prevCard4Snapshot.priceBand?.trim() &&
@@ -2839,6 +2849,7 @@ function DealCardsWorkspaceInner() {
               ? { expectedVersion: knownExpectedVersion }
               : {}),
             memoText: rawText,
+            ...(extractedPrivateEntities ? { extractedPrivateEntities } : {}),
             pairedMemoId: targetItem?.pairedMemoId,
             generationSource: "ai_memo",
           }),

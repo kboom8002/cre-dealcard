@@ -26,6 +26,7 @@ import {
   stripUngroundedNumbers,
 } from "@/lib/deal-card/copy-limits";
 import { TERMS } from "@/lib/ux/lexicon";
+import type { ExtractedPrivateEntities } from "@/lib/deal-card/private-entity-extractor";
 
 export interface BuildingListItem {
   id: string;
@@ -49,6 +50,8 @@ export interface BuildingListItem {
   deliveryLogs?: Array<{ loggedAt: string; channel?: string; recipientNote?: string }>;
   /** 중개사 전용 비공개 원본 메모 — 고객 카톡·공유 링크(/dc/[id])·썸네일에는 절대 노출되지 않음 */
   memoText?: string;
+  /** 병렬 추출된 비공개 식별 엔티티 — 공개 차단 게이트(draft 전용, card4 미포함) */
+  extractedPrivateEntities?: ExtractedPrivateEntities;
   pairedMemoId?: string;
   generationSource?: DealCardGenerationSource;
   /** 연결된 기본 IM ID 및 요약 스냅샷 (배치 요약 기반, 행별 추가 네트워크 조회 없음) */
@@ -543,6 +546,7 @@ export interface HybridMemoGenerationResult {
   source: "llm" | "fallback";
   fallbackReason?: "timeout" | "http_error" | "network_error" | "llm_fallback";
   warnings?: string[];
+  extractedPrivateEntities?: ExtractedPrivateEntities;
 }
 
 export async function runHybridMemoGenerationWithMeta(
@@ -571,6 +575,7 @@ export async function runHybridMemoGenerationWithMeta(
         currentHeadline: "",
         currentPoints: [],
         ...(detectedAddressQuery ? { privateAddressQuery: detectedAddressQuery } : {}),
+        ...(rawMemoText.trim() ? { privateMemoForEntityAudit: rawMemoText.trim().slice(0, 2400) } : {}),
         facts: {
           ...structuredFacts,
           ...(slotMapped.landAreaPyung ? { landPyeong: slotMapped.landAreaPyung } : {}),
@@ -706,6 +711,10 @@ export async function runHybridMemoGenerationWithMeta(
       const warnings = Array.isArray(aiJson.warnings)
         ? aiJson.warnings.map((w: unknown) => String(w)).filter(Boolean)
         : undefined;
+      const extractedPrivateEntities =
+        aiJson.extractedPrivateEntities && typeof aiJson.extractedPrivateEntities === "object"
+          ? (aiJson.extractedPrivateEntities as ExtractedPrivateEntities)
+          : undefined;
 
       return {
         card4: {
@@ -733,6 +742,7 @@ export async function runHybridMemoGenerationWithMeta(
         source: apiSource,
         ...(apiSource === "fallback" ? { fallbackReason: "llm_fallback" as const } : {}),
         ...(warnings && warnings.length > 0 ? { warnings } : {}),
+        ...(extractedPrivateEntities ? { extractedPrivateEntities } : {}),
       };
     }
 

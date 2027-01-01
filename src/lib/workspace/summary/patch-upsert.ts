@@ -8,6 +8,7 @@ const log = createModuleLogger("workspace-summary-upsert");
 import { validateBlindPoints } from "@/lib/deal-card/blind-guard";
 import { validateBlindPriceBand } from "@/lib/deal-card/price-band";
 import { evaluateDealCardPublishContent } from "@/lib/deal-card/publish-content-gate";
+import { readExtractedPrivateEntitiesFromRecord } from "@/lib/deal-card/private-entity-extractor";
 import {
   computeCard4Hash,
   normalizeCard4PointCandidates,
@@ -237,6 +238,9 @@ export async function handlePatchWorkspaceUpsert(
   }
 
   const incomingPrivateMemo = typeof body?.memoText === "string" ? body.memoText : undefined;
+  const incomingExtractedEntities = readExtractedPrivateEntitiesFromRecord(
+    (body as Record<string, unknown>)?.extractedPrivateEntities
+  );
   const incomingPairedMemoId =
     (typeof body?.pairedMemoId === "string" && body.pairedMemoId.trim()) ||
     card4.pairedMemoId ||
@@ -331,6 +335,7 @@ export async function handlePatchWorkspaceUpsert(
   if (isExplicitPublish) {
     const contentGate = evaluateDealCardPublishContent(outCard4, {
       memoText: incomingPrivateMemo,
+      extractedPrivateEntities: incomingExtractedEntities,
     });
     if (!contentGate.ok) {
       log.warn("[workspace/summary] dealcard 422 rejected", {
@@ -756,6 +761,7 @@ export async function handlePatchWorkspaceUpsert(
         ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
       },
       ...(incomingPrivateMemo !== undefined ? { memoText: incomingPrivateMemo } : {}),
+      ...(incomingExtractedEntities ? { extractedPrivateEntities: incomingExtractedEntities } : {}),
       ...(syncedPairedMemoId ? { pairedMemoId: syncedPairedMemoId } : {}),
       ...(incomingGenSource ? { generationSource: incomingGenSource } : {}),
       ...(incomingManagementName !== undefined ? { managementName: incomingManagementName } : {}),

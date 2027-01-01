@@ -4,6 +4,7 @@ import { isRealProductionRuntime } from "@/lib/env";
 import type { createServiceClient } from "@/lib/supabase/service";
 import { assertPublishable } from "@/lib/legal/publish-gate";
 import { evaluateDealCardPublishContent } from "@/lib/deal-card/publish-content-gate";
+import { readExtractedPrivateEntitiesFromRecord } from "@/lib/deal-card/private-entity-extractor";
 import { syncLegacyBuildingPublishedStatus } from "@/lib/deal-card/publish-sync";
 import {
   computeCard4Hash,
@@ -1062,8 +1063,12 @@ export async function handlePatchWorkspaceLifecycle(
     ]
       .map((v) => (typeof v === "string" ? v.trim() : ""))
       .find(Boolean) || "";
+    const lifecycleExtractedEntities =
+      readExtractedPrivateEntitiesFromRecord((body as Record<string, unknown>)?.extractedPrivateEntities) ??
+      readExtractedPrivateEntitiesFromRecord((existingForGate?.draftPayload as Record<string, unknown> | null)?.extractedPrivateEntities);
     const contentGate = evaluateDealCardPublishContent(gateCard4, {
       memoText: lifecycleMemoText,
+      extractedPrivateEntities: lifecycleExtractedEntities,
     });
     if (!contentGate.ok) {
       return NextResponse.json(

@@ -16,6 +16,7 @@ import { assertPublishable } from '@/lib/legal/publish-gate';
 import { validateBlindPoints } from '@/lib/deal-card/blind-guard';
 import { validateBlindPriceBand } from '@/lib/deal-card/price-band';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
+import { readExtractedPrivateEntitiesFromRecord } from '@/lib/deal-card/private-entity-extractor';
 import {
   checkPublishRevisionConflict,
   verifyLinkedImAreaForPublish,
@@ -801,8 +802,12 @@ async function persistStandaloneWorkspaceCard4(params: {
     ]
       .map((v) => (typeof v === 'string' ? v.trim() : ''))
       .find(Boolean) || '';
+    const publishExtractedEntities =
+      readExtractedPrivateEntitiesFromRecord((updateData as Record<string, unknown>)?.extractedPrivateEntities) ??
+      readExtractedPrivateEntitiesFromRecord((wsItem?.draftPayload as Record<string, unknown> | undefined)?.extractedPrivateEntities);
     const contentGate = evaluateDealCardPublishContent(nextCard4, {
       memoText: publishMemoText,
+      extractedPrivateEntities: publishExtractedEntities,
     });
     if (!contentGate.ok) {
       return NextResponse.json(
@@ -1334,8 +1339,12 @@ export async function PATCH(
         ]
           .map((v) => (typeof v === 'string' ? v.trim() : ''))
           .find(Boolean) || '';
+        const card4ExtractedEntities =
+          readExtractedPrivateEntitiesFromRecord((updateData as Record<string, unknown>)?.extractedPrivateEntities) ??
+          readExtractedPrivateEntitiesFromRecord((existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.extractedPrivateEntities);
         const contentGate = evaluateDealCardPublishContent(updateData.card4, {
           memoText: card4MemoText,
+          extractedPrivateEntities: card4ExtractedEntities,
         });
         if (!contentGate.ok) {
           return NextResponse.json(
@@ -1762,8 +1771,12 @@ export async function PATCH(
       ]
         .map((v) => (typeof v === 'string' ? v.trim() : ''))
         .find(Boolean) || '';
+      const syncedExtractedEntities =
+        readExtractedPrivateEntitiesFromRecord((updateData as Record<string, unknown>)?.extractedPrivateEntities) ??
+        readExtractedPrivateEntitiesFromRecord((existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.extractedPrivateEntities);
       const contentGate = evaluateDealCardPublishContent(syncedCard4Candidate, {
         memoText: syncedMemoText,
+        extractedPrivateEntities: syncedExtractedEntities,
       });
       if (!contentGate.ok) {
         return NextResponse.json(

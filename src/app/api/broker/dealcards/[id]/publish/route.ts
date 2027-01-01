@@ -7,6 +7,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { assertBuildingOwner } from '@/lib/authz/assert-owner';
 import { assertPublishable } from '@/lib/legal/publish-gate';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
+import { readExtractedPrivateEntitiesFromRecord } from '@/lib/deal-card/private-entity-extractor';
 import {
   checkPublishRevisionConflict,
   verifyLinkedImAreaForPublish,
@@ -565,9 +566,16 @@ export async function POST(
     ]
       .map((v) => (typeof v === 'string' ? v.trim() : ''))
       .find(Boolean) || '';
+    const publishExtractedEntities =
+      readExtractedPrivateEntitiesFromRecord((reqBody as Record<string, unknown>)?.extractedPrivateEntities) ??
+      readExtractedPrivateEntitiesFromRecord((wsItem?.draftPayload as Record<string, unknown> | undefined)?.extractedPrivateEntities);
     const contentGate = evaluateDealCardPublishContent(
       wsExistingCard4 as Parameters<typeof evaluateDealCardPublishContent>[0],
-      { extraPriceBands: [requestedPriceBand], memoText: publishMemoText }
+      {
+        extraPriceBands: [requestedPriceBand],
+        memoText: publishMemoText,
+        extractedPrivateEntities: publishExtractedEntities,
+      }
     );
     if (!contentGate.ok) {
       return NextResponse.json(
