@@ -78,7 +78,8 @@ export function getFieldStrengthTagsForPosture(
   const hasRoadWide = /(?:대로변|전면\s*도로|도로\s*(?:폭\s*)?\d+\s*m|\d+\s*m\s*도로)/i.test(text);
   const hasFarRoom = /용적률\s*(?:여유|잔여|미달|상향|완화|\d+\s*%)/.test(text);
   const hasEvictPossible =
-    /명도\s*(?:가능|완료|합의|수월|협의|예정)/.test(text) && !/명도\s*미합의/.test(text);
+    /명도\s*(?:가능|완료|합의|수월|예정)/.test(text) &&
+    !/명도\s*(?:미합의|협의\s*필요|미완료)|잔여\s*임차|승계/.test(text);
   const hasMoveIn = /즉시\s*입주|공실|명도\s*(?:완료|협의|예정|가능)/.test(text);
   const hasSignage = /단독\s*사옥|사옥\s*(?:용|형|전용)|간판/.test(text);
   const has1fRetail = /1\s*층|지상\s*1\s*층|근생|카페|약국|음식점|편의점|상가/.test(text);

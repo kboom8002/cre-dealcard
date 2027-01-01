@@ -632,7 +632,11 @@ export function reconcileDealCardHeadlineWithUse(headline: string, use: string):
     return cleanHl.replace(/근린생활시설|근생빌딩|근생/g, '숙박시설').trim();
   }
   if (/토지|신축\s*부지|개발\s*부지/.test(cleanUse)) {
-    return cleanHl.replace(/근린생활시설|근생빌딩|근생/g, '개발부지').trim();
+    const hasDevNounAlready = /(?:신축\s*부지|개발\s*부지)/.test(cleanHl);
+    return cleanHl
+      .replace(/근린생활시설|근생빌딩|근생/g, hasDevNounAlready ? '' : '개발부지')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
   }
   return cleanHl;
 }
@@ -647,10 +651,13 @@ export function projectPublicDealCardDisplay(
   const priceBand = (safe.priceBand || '').trim();
   const safeHeadline = (safe.headline || '').trim();
   const unscrubbedHeadline = /\[내부\s*확인\]|privateReviewMemo/i.test(safeHeadline) ? '' : safeHeadline;
-  const headline = reconcileDealCardHeadlineWithUse(unscrubbedHeadline, use);
+  const rawHeadline = reconcileDealCardHeadlineWithUse(unscrubbedHeadline, use);
   const rawPts = Array.isArray(safe.points) ? safe.points : [];
   const shouldBandPoints = safe.disclosurePolicy?.areaMode !== 'exact';
   const fallbackAreaKind: '연면적' | '토지' = safe.posture === 'value_add' ? '토지' : '연면적';
+  const headline = shouldBandPoints
+    ? bandExactAreaTokensInPublicPoint(rawHeadline, fallbackAreaKind)
+    : rawHeadline;
   const scrubPoint = (val: unknown) => {
     const s = String(val ?? '').trim();
     if (/\[내부\s*확인\]|privateReviewMemo/i.test(s)) return '';

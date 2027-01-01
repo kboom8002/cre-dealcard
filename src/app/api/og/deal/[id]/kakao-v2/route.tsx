@@ -550,30 +550,25 @@ export async function GET(
       : undefined;
 
   const effectiveAreaCard4: Partial<Card4Data> =
-    bodyCard4?.disclosurePolicy?.areaMode === 'exact'
+    bodyCard4
       ? {
           ...bodyCard4,
           gfaPyung: bodyCard4.gfaPyung ?? fallbackGfaPyung,
           landAreaPyung: bodyCard4.landAreaPyung ?? fallbackLandPyung,
         }
       : {
-          ...(bodyCard4 || {
-            posture:
-              safeBuilding.investment_posture === 'development' ||
-              safeBuilding.investment_posture === 'value_add'
-                ? 'value_add'
-                : safeBuilding.investment_posture === 'owner_occupied'
-                ? 'owner_occupied'
-                : 'income',
-          }),
-          gfaPyung: bodyCard4?.gfaPyung ?? fallbackGfaPyung,
-          landAreaPyung: bodyCard4?.landAreaPyung ?? fallbackLandPyung,
+          posture:
+            safeBuilding.investment_posture === 'development' ||
+            safeBuilding.investment_posture === 'value_add'
+              ? 'value_add'
+              : safeBuilding.investment_posture === 'owner_occupied'
+              ? 'owner_occupied'
+              : 'income',
+          gfaPyung: fallbackGfaPyung,
+          landAreaPyung: fallbackLandPyung,
           disclosurePolicy: {
-            regionLevel: bodyCard4?.disclosurePolicy?.regionLevel ?? 'dong',
-            areaMode:
-              bodyCard4?.disclosurePolicy?.areaMode === 'hidden'
-                ? 'hidden'
-                : 'band',
+            regionLevel: 'dong',
+            areaMode: 'band',
           },
         };
   const areaLabel = resolvePublicDealCardArea(effectiveAreaCard4) || '별도 문의';

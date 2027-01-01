@@ -39,6 +39,10 @@ import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
 import { ensureMemoLeaseConstraintsInPoints } from '@/lib/deal-card/memo-pairing';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import {
+  bandExactAreaTokensInPublicPoint,
+  reconcileDealCardHeadlineWithUse,
+} from '@/lib/deal-card/readiness';
+import {
   extractPrivateEntitiesWithLlm,
   hasAnyExtractedPrivateEntity,
   mergePrivateEntities,
@@ -285,7 +289,14 @@ export async function POST(req: NextRequest) {
     const verifiedPublicFacts: Record<string, string | number | boolean | undefined> = {};
     if (publicEnrichment?.matched && publicEnrichment.ledgerTrusted === true) {
       const pf = publicEnrichment.facts;
-      if (pf.subwayWalkMinutes !== undefined && mergedRawFacts.subwayWalkMinutes === undefined) {
+      const hasMemoStationMention = /(?:[가-힣0-9]{2,6}역|지하철|역세권|도보\s*\d+\s*분)/.test(
+        `${rawAuditMemo} ${mergedRawFacts.stationName ?? ''} ${mergedRawFacts.memoSummary ?? ''}`,
+      );
+      if (
+        pf.subwayWalkMinutes !== undefined &&
+        mergedRawFacts.subwayWalkMinutes === undefined &&
+        hasMemoStationMention
+      ) {
         verifiedPublicFacts.subwayWalkMinutes = pf.subwayWalkMinutes;
       }
       if (pf.stationCountNearby !== undefined && mergedRawFacts.stationCountNearby === undefined) {
@@ -651,6 +662,9 @@ export async function POST(req: NextRequest) {
       );
       if (hasVerifiedPublicFacts && result.points) {
         result.pointProvenance = result.points.map((pt) => {
+          if (/보증금|월세|전세|렌트프리|무상임대|공실|명도/.test(pt)) {
+            return 'broker';
+          }
           const groundedInFull = !isDisqualifiedDealCardStrength(pt, prompt.factContext);
           const strippedInMemoOnly =
             stripUngroundedNumbers(pt, memoOnlyFactContext).stripped.length > 0;
@@ -658,7 +672,9 @@ export async function POST(req: NextRequest) {
           return groundedInFull && (strippedInMemoOnly || disqualifiedInMemoOnly) ? 'public' : 'ai';
         }) as ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
       } else {
-        result.pointProvenance = ['ai', 'ai', 'ai'];
+        result.pointProvenance = result.points.map((pt) =>
+          /보증금|월세|전세|렌트프리|무상임대|공실|명도/.test(pt) ? 'broker' : 'ai',
+        ) as ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
       }
 
       // 검증된 공공데이터 참고 후보는 Top-3 밖의 중개인 선택형 예비 칩(recommended: false)으로만 추가
@@ -702,7 +718,7 @@ export async function POST(req: NextRequest) {
         input.mode === 'headline' &&
         Boolean(finalized) &&
         avoidList.some((a) => a.replace(/\s+/g, '') === finalized.replace(/\s+/g, ''));
-      const headline =
+      const rawSelectedHeadline =
         finalized && !isRepeated
           ? finalized
           : pickFreshDealCardHeadline(
@@ -715,7 +731,10 @@ export async function POST(req: NextRequest) {
               },
               avoidList,
             );
-      result.headline = headline;
+      result.headline = bandExactAreaTokensInPublicPoint(
+        reconcileDealCardHeadlineWithUse(rawSelectedHeadline, effectiveUse),
+        input.posture === 'value_add' ? '토지' : '연면적',
+      );
     }
 
     // Claude T1-04 & T1-05: Self-publish-gate pass so unedited AI drafts & reserve chips

@@ -190,7 +190,11 @@ export function generateAiOgHeadline(card4: Partial<Card4Data>): string {
     return raw.replace(/근린생활시설|근생빌딩|근생/g, '숙박시설').trim();
   }
   if (/토지|신축\s*부지|개발\s*부지/.test(use)) {
-    return raw.replace(/근린생활시설|근생빌딩|근생/g, '개발부지').trim();
+    const hasDevNounAlready = /(?:신축\s*부지|개발\s*부지)/.test(raw);
+    return raw
+      .replace(/근린생활시설|근생빌딩|근생/g, hasDevNounAlready ? '' : '개발부지')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
   }
   return raw;
 }

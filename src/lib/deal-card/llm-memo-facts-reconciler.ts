@@ -166,6 +166,20 @@ export function applyLlmMemoFactsToDealCard(params: {
           rfLabel,
         ),
       );
+    } else {
+      const dupVacIdx =
+        pts.filter((p) => /공실/.test(p)).length >= 2
+          ? pts.findIndex((p, i) => i > 0 && /추가\s*임대|수익\s*개선|공실/.test(p))
+          : -1;
+      const fallbackIdx =
+        dupVacIdx >= 0
+          ? dupVacIdx
+          : pts.findIndex((p) => !/보증금|전세|월세|명도|철거/.test(p));
+      pts[fallbackIdx >= 0 ? fallbackIdx : 2] = repairDealCardLine(
+        llmFacts.currentMonthlyRentManwon === 0
+          ? `현재 월세 무상(${rfLabel})`
+          : rfLabel,
+      );
     }
   }
 

@@ -2972,7 +2972,12 @@ function extractCompactVacancyPhrase(text: string, posture?: string): string | n
       ? `기존 건물 철거 예정·${agreedM[1]} 명도 합의`
       : "기존 건물 철거 예정·명도 확인";
   }
-  const suffix = posture === "owner_occupied" ? "직접 입주 협의" : "신규 임대 여력";
+  const suffix =
+    posture === "owner_occupied"
+      ? "직접 입주 협의"
+      : posture === "value_add"
+        ? "현황 확인 필요"
+        : "신규 임대 여력";
   const rangeVac = src.match(/(\d+\s*[~-]\s*\d+\s*층)\s*(일부|절반|부분|후면|전면)?\s*공실/);
   if (rangeVac) {
     const qual = rangeVac[2] ? " 일부" : "";
@@ -2983,9 +2988,10 @@ function extractCompactVacancyPhrase(text: string, posture?: string): string | n
     const qual = multiFloorVac[2] ? " 일부" : "";
     return `${multiFloorVac[1].replace(/\s+/g, "")}${qual} 공실`;
   }
-  // Claude T1-04: Only emit "일부 공실" on explicit partial qualifiers (NEVER on bare "\d+평" floor area!)
+  // ChatGPT T1-02 (R5): Only emit "N층 일부 공실" when the partial qualifier directly precedes 공실
+  // (e.g. "4층 일부 공실", "2층 절반 공실"), NEVER when "4층 공실로 부분 공실" describes building-level partial vacancy.
   const partialFloorVac = src.match(
-    /(지하\s*\d?\s*층|\d+\s*층)\s*(?:일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호)(?:[^\n,.]{0,12})?\s*공실/,
+    /(지하\s*\d?\s*층|\d+\s*층)\s*(?:일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호)\s*(?:공실|비어)/,
   );
   if (partialFloorVac) {
     const fl = partialFloorVac[1].replace(/\s+/g, "");
@@ -2996,13 +3002,14 @@ function extractCompactVacancyPhrase(text: string, posture?: string): string | n
   );
   if (floorVac) {
     const fl = floorVac[1].replace(/\s+/g, "");
-    const rawSpan = floorVac[0];
-    const isPartial = /(?:일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호)/.test(rawSpan);
-    const partialTok = isPartial ? " 일부" : "";
-    return hasStopOp ? `${fl}${partialTok} 공실·영업 중단` : `${fl}${partialTok} 공실, ${suffix}`;
+    return hasStopOp ? `${fl} 공실·영업 중단` : `${fl} 공실, ${suffix}`;
   }
   if (/부분\s*공실|일부\s*(?:층\s*)?공실|절반\s*공실/.test(src)) {
-    return posture === "owner_occupied" ? "일부 공실·직접 입주 협의" : "일부 공실·임대 여력";
+    return posture === "owner_occupied"
+      ? "일부 공실·직접 입주 협의"
+      : posture === "value_add"
+        ? "일부 공실·명도 확인"
+        : "일부 공실·임대 여력";
   }
   if (/공실/.test(src)) {
     return hasStopOp ? "일부 공실·영업 중단" : `공실 포함, ${suffix}`;
@@ -3077,7 +3084,10 @@ export function ensureMemoLeaseConstraintsInPoints(
         hasRentFreeInMemo &&
         ((/매년/.test(rfPhrase) && !/매년/.test(existingLine)) ||
           (/첫해/.test(rfPhrase) && !/첫해/.test(existingLine)));
-      if (staleDepositBand || missingPartialScope || missingRecurrence) {
+      const missingRentFreeEntirely =
+        hasRentFreeInMemo &&
+        !nextPts.some((p) => /렌트\s*프리|무상\s*임대/.test(p));
+      if (staleDepositBand || missingPartialScope || missingRecurrence || missingRentFreeEntirely) {
         nextPts[existingJeonseIdx] = constraintLine;
       }
     } else {
@@ -3091,10 +3101,21 @@ export function ensureMemoLeaseConstraintsInPoints(
             ? nextPts[existingRfIdx]
             : constraintLine;
         } else {
-          nextPts[2] = constraintLine;
+          const dupVacIdx =
+            nextPts.filter((p) => /공실/.test(p)).length >= 2
+              ? nextPts.findIndex((p, i) => i > 0 && /추가\s*임대|수익\s*개선|공실/.test(p))
+              : -1;
+          nextPts[dupVacIdx >= 0 ? dupVacIdx : pickReplaceIndex()] = constraintLine;
         }
       }
     }
+  } else if (/렌트\s*프리|무상\s*임대/.test(text) && !nextPts.some((p) => /렌트\s*프리|무상\s*임대/.test(p))) {
+    const rfPhrase = extractCompactRentFreePhrase(text);
+    const dupIdx =
+      nextPts.filter((p) => /공실/.test(p)).length >= 2
+        ? nextPts.findIndex((p, i) => i > 0 && /추가\s*임대|수익\s*개선|공실/.test(p))
+        : pickReplaceIndex();
+    nextPts[dupIdx >= 0 ? dupIdx : pickReplaceIndex()] = rfPhrase;
   }
 
   // 2) Unsettled handover / eviction / demolition / litigation constraints (ChatGPT T1-02/03 & Claude T1-03/05/07)
@@ -3171,9 +3192,17 @@ export function ensureMemoLeaseConstraintsInPoints(
     } else if (
       !/일부\s*공실/.test(vacancyPhrase) &&
       /일부\s*공실/.test(nextPts[existingVacIdx]) &&
-      !/일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호/.test(text)
+      !/(?:지하\s*\d?\s*층|\d+\s*층)\s*(?:일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호)\s*공실/.test(text)
     ) {
-      nextPts[existingVacIdx] = vacancyPhrase;
+      nextPts[existingVacIdx] = nextPts[existingVacIdx].replace(/일부\s*공실/g, "공실");
+    }
+  }
+
+  if (opts?.posture === "value_add") {
+    for (let i = 0; i < nextPts.length; i++) {
+      if (/신규\s*임대\s*여력/.test(nextPts[i])) {
+        nextPts[i] = nextPts[i].replace(/신규\s*임대\s*여력/g, "현황 확인 필요");
+      }
     }
   }
 

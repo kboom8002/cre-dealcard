@@ -28,10 +28,10 @@ const GENERIC_ROAD_NOUN_RE =
   /^(?:도로|전면도로|인접도로|진입도로|접면도로|이면도로|광대로|중로|소로|세로|접도로|왕복도로|주도로|차도로|보도로)$/;
 
 const PROTECTED_TENANT_NOUN_SUFFIX_RE =
-  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|상가|식당가|빌라)$/;
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라)$/;
 
 const PROTECTED_MEDICAL_STEM_RE =
-  /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아)$/;
+  /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아|제)$/;
 
   const GENERIC_TENANT_CTX_RE =
     /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|절반|나머지|일부분|반층|전부|모두|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|건물주|매도인|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|임차인|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|좌측|우측|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|중소형|꼬마|독립)$/;
@@ -77,9 +77,12 @@ export function extractMemoTenantNames(source: string): string[] {
     const corpStripped = raw.trim().replace(/^(?:㈜|\(주\)|주식회사\s*)+/, "");
     const stripped = stripTrailingKoreanParticle(corpStripped.replace(/[.,;:()[\]·/]+$/g, ""));
     const compactStripped = stripped.replace(/\s+/g, "");
+    const compactBase = compactStripped.replace(/(?:으)?로$/, "");
     if (
       stripped.length < 2 ||
       GENERIC_TENANT_CTX_RE.test(compactStripped) ||
+      GENERIC_TENANT_CTX_RE.test(compactBase) ||
+      /^(?:공실|명도|전세|월세|임대|매각|매매|철거|신축)(?:으)?로$/.test(compactStripped) ||
       GENERIC_TENANT_DESC_SUFFIX_RE.test(compactStripped) ||
       ADMIN_REGION_OR_STATION_RE.test(compactStripped) ||
       /(?:사옥|빌딩|타워|스퀘어|프라자|여관|모텔|호텔)$/.test(compactStripped) ||
@@ -339,6 +342,20 @@ export function extractMemoRedactionChips(
       !ADMIN_REGION_OR_STATION_RE.test(prefix)
     ) {
       pushChip("building", `${prefix} ${facility}`);
+    }
+  }
+  // 5d. Building role prefix followed by proper name (e.g. "브랜드사옥 모노그라운드 매각")
+  const PREFIX_ROLE_BLDG_RE =
+    /(?:^|[\s,(·/:：])(?:브랜드사옥|단독사옥|사옥|건물|빌딩)\s+([가-힣A-Za-z0-9]{2,15})(?=\s*(?:매각|매매|임대|인수|소재|위치|전층|신축|철거|[,/·.\n]|$))/g;
+  while ((m = PREFIX_ROLE_BLDG_RE.exec(source)) !== null) {
+    const bTok = stripTrailingKoreanParticle((m[1] || "").trim());
+    if (
+      bTok.length >= 2 &&
+      !GENERIC_EXISTING_BLDG_RE.test(bTok) &&
+      !GENERIC_TENANT_CTX_RE.test(bTok) &&
+      !ADMIN_REGION_OR_STATION_RE.test(bTok)
+    ) {
+      pushChip("building", bTok);
     }
   }
 
