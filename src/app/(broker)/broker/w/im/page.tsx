@@ -5925,7 +5925,7 @@ function ImWorkspaceInner() {
               showUndoToast({
                 message: `핵심 장점 ${slotIdx + 1}번을 다른 추천 문구로 바꿨어요`,
                 variant: "success",
-                onUndo: () => {
+                undoAction: () => {
                   setAxiosHighlights(axiosHighlights);
                   setReserveHighlights(reserveHighlights);
                   syncCurrentItemPatch({ axiosHighlights }, targetId);
