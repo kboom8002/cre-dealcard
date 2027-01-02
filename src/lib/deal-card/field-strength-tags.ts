@@ -80,8 +80,19 @@ export function getFieldStrengthTagsForPosture(
   const hasEvictPossible =
     /명도\s*(?:가능|완료|합의|수월|예정)/.test(text) &&
     !/명도\s*(?:미합의|협의\s*필요|미완료)|잔여\s*임차|승계/.test(text);
-  const hasMoveIn = /즉시\s*입주|공실|명도\s*(?:완료|협의|예정|가능)/.test(text);
-  const hasSignage = /단독\s*사옥|사옥\s*(?:용|형|전용)|간판/.test(text);
+  const hasDelayedOrUnagreedEvict =
+    /잔금\s*후\s*\d+\s*개월|명도\s*(?:미합의|미협의|안\s*됨|협의\s*필요|미완료)|전\s*층\s*명도\s*(?:미합의|합의\s*전)|전체\s*입주\s*불가/.test(
+      text,
+    );
+  const hasRetainedLowFloorTenant =
+    /1\s*층[^\n,.]{0,24}(?:베이커리|카페|상가|은행|약국|의원|식당|편의점|임차|임대)|임차\s*(?:승계|중)|전세\s*승계/.test(
+      text,
+    );
+  const hasMoveIn =
+    !hasDelayedOrUnagreedEvict &&
+    /즉시\s*입주|공실|명도\s*(?:완료|협의|예정|가능)/.test(text);
+  const hasSignage =
+    !hasRetainedLowFloorTenant && /단독\s*사옥|사옥\s*(?:용|형|전용)|간판/.test(text);
   const has1fRetail = /1\s*층|지상\s*1\s*층|근생|카페|약국|음식점|편의점|상가/.test(text);
   const hasStableRent = /(?:만실|전\s*층\s*임대|월세\s*[\d,.]+|임대\s*수익|보증금\s*[\d,.]+)/.test(text);
 

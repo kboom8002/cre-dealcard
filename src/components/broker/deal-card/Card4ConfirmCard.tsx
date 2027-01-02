@@ -43,6 +43,10 @@ import {
   extractAddressQueryFromMemo,
   extractMemoStructuredFacts,
 } from '@/lib/deal-card/memo-pairing';
+import {
+  scanClientCard4BlindViolations,
+  type RedactionEntitiesInput,
+} from '@/lib/deal-card/memo-redaction-chips';
 import { POSTURE_LABELS, TERMS } from '@/lib/ux/lexicon';
 import {
   formatPriceRange,
@@ -137,6 +141,7 @@ function LineRepairHint({
 export interface Card4ConfirmCardProps {
   card4: Card4Data;
   memoText?: string;
+  extractedPrivateEntities?: RedactionEntitiesInput | null;
   /** 보강용으로 입력한 지번을 중개인 비공개 메모에만 안전하게 병합 (고객 공개 카드에는 절대 비노출) */
   onPrivateAddressSave?: (addressQuery: string) => void;
   /** 단일 진실 공급원(SSOT) 비공개 지번 값 및 변경 콜백 */
@@ -251,6 +256,7 @@ const POSTURE_IDS: DealCardPosture[] = ['income', 'owner_occupied', 'value_add']
 export function Card4ConfirmCard({
   card4,
   memoText,
+  extractedPrivateEntities,
   onPrivateAddressSave,
   exactAddress,
   onExactAddressChange,
@@ -381,13 +387,46 @@ export function Card4ConfirmCard({
     return { reason: check.reason, suggested };
   }, [card4.priceBand]);
 
-  // Validate blind guard rules across points + headline + fields (excluding priceBand which has validateBlindPriceBand)
+  // Validate blind guard rules across points + headline + fields + memo entities/lease amounts/duplicates (Claude T1-07)
   const validation = useMemo(() => {
-    return validateBlindPoints(card4.points, {
+    const base = validateBlindPoints(card4.points, {
       region: card4.region,
       assetType: card4.use,
     });
-  }, [card4.points, card4.region, card4.use]);
+    const extra = scanClientCard4BlindViolations({
+      headline: card4.headline,
+      points: card4.points,
+      region: card4.region,
+      area: card4.area,
+      areaMode: card4.disclosurePolicy?.areaMode ?? null,
+      landAreaPyung: card4.landAreaPyung ?? null,
+      gfaPyung: card4.gfaPyung ?? null,
+      memoText,
+      extraEntities: extractedPrivateEntities ?? null,
+    }).filter((v) => v.pointIndex >= 0 && v.pointIndex <= 2);
+    if (extra.length === 0) return base;
+    const merged = [...base.violations];
+    const seen = new Set(merged.map((v) => `${v.pointIndex}:${v.keyword ?? v.reason}`));
+    for (const v of extra) {
+      const k = `${v.pointIndex}:${v.keyword ?? v.reason}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        merged.push(v);
+      }
+    }
+    return { ...base, isValid: merged.length === 0, violations: merged };
+  }, [
+    card4.points,
+    card4.headline,
+    card4.region,
+    card4.use,
+    card4.area,
+    card4.disclosurePolicy?.areaMode,
+    card4.landAreaPyung,
+    card4.gfaPyung,
+    memoText,
+    extractedPrivateEntities,
+  ]);
 
   const headerFieldViolations = useMemo(() => {
     const check = validateBlindPoints([
@@ -396,8 +435,29 @@ export function Card4ConfirmCard({
       card4.area || '',
       card4.headline || '',
     ]);
-    return check.violations;
-  }, [card4.region, card4.use, card4.area, card4.headline]);
+    const extraHeadline = scanClientCard4BlindViolations({
+      headline: card4.headline,
+      points: [],
+      region: card4.region,
+      area: card4.area,
+      areaMode: card4.disclosurePolicy?.areaMode ?? null,
+      landAreaPyung: card4.landAreaPyung ?? null,
+      gfaPyung: card4.gfaPyung ?? null,
+      memoText,
+      extraEntities: extractedPrivateEntities ?? null,
+    });
+    return [...check.violations, ...extraHeadline];
+  }, [
+    card4.region,
+    card4.use,
+    card4.area,
+    card4.headline,
+    card4.disclosurePolicy?.areaMode,
+    card4.landAreaPyung,
+    card4.gfaPyung,
+    memoText,
+    extractedPrivateEntities,
+  ]);
 
   const hasAskingPriceLeakageInCopy = useMemo(
     () =>
@@ -2090,7 +2150,7 @@ export function Card4ConfirmCard({
                 ? `빠른 장점 추가 · 장점 ${focusedPointIdx + 1}`
                 : emptySlotIdx >= 0
                   ? `빠른 장점 추가 · 빈 칸(장점 ${emptySlotIdx + 1})에 입력`
-                  : `추천 문구로 바꾸기 · 누르면 장점 ${fallbackSlotIdx + 1}이 바뀌어요 (되돌리기 가능)`;
+                  : `추천 문구로 바꾸기 · 누르면 장점 ${fallbackSlotIdx + 1}${fallbackSlotIdx === 1 ? '가' : '이'} 바뀌어요 (되돌리기 가능)`;
             const chipPrefix = isReplacingFilled ? '↻' : '+';
             return (
               <>

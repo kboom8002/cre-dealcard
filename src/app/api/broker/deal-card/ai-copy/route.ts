@@ -551,20 +551,22 @@ export async function POST(req: NextRequest) {
       if (memoSummaryRaw) {
         if (input.posture === 'value_add') {
           const devConstraintChecks: Array<[RegExp, string, DealCardPointAxis]> = [
-            [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미정|일정\s*미정|협의)/, '명도 협의 진행 중', 'tenant'],
-            [/명도\s*매수인\s*(?:책임|부담)|매수인\s*명도\s*(?:책임|부담)/, '명도 매수인 부담·조건 확인', 'tenant'],
+            [/명도\s*매수[인자]\s*(?:책임|부담)|매수[인자]\s*명도\s*(?:책임|부담)|매수[인자](?:이|가)\s*(?:해야|부담|책임)/, '명도 미협의·매수인 부담', 'tenant'],
+            [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미협의|협의\s*안\s*됨|미정|일정\s*미정|협의)/, '명도 협의 필요', 'tenant'],
+            [/건축허가\s*(?:안\s*받|미취득|미승인|전|없)/, '건축허가 미취득·인허가 확인', 'value'],
+            [/토지거래허가(?:구역)?\s*(?:확인|대상|필요)/, '토지거래허가 대상 여부 확인', 'value'],
             [/제소전화해\s*미체결/, '제소전화해 미체결·확인 필요', 'tenant'],
             [/인허가\s*(?:미확정|미정|확인\s*필요)/, '신축 인허가 조건 확인', 'value'],
             [/철거비\s*매수자\s*부담/, '철거비 매수자 부담', 'value'],
-            [/(?:(\d+\s*층|지하)\s*공실)/, '공실 포함·명도 확인', 'tenant'],
+            [/(?:(\d+\s*층|지하)\s*(?:은|는|이|가)?\s*공실)/, '공실 포함·현황 확인 필요', 'tenant'],
             [/전세\s*(?:승계|\d)/, '전세 계약 승계 확인', 'tenant'],
             [/도로\s*(\d{1,2})\s*m/i, '전면 도로 폭 확인', 'location'],
           ];
           for (const [re, label, axis] of devConstraintChecks) {
             const cm = memoSummaryRaw.match(re);
             if (!cm) continue;
-            if (label === '공실 포함·명도 확인' && cm[1]) {
-              factDerivedRaw.push({ text: `${cm[1].trim()} 공실·명도 확인`, axis });
+            if (label === '공실 포함·현황 확인 필요' && cm[1]) {
+              factDerivedRaw.push({ text: `${cm[1].trim()} 공실·현황 확인 필요`, axis });
             } else if (label === '전면 도로 폭 확인' && cm[1]) {
               factDerivedRaw.push({ text: `전면 도로 ${cm[1]}m 접면`, axis });
             } else {
@@ -579,9 +581,9 @@ export async function POST(req: NextRequest) {
           if (succMatch) {
             factDerivedRaw.push({ text: `${succMatch[1].replace(/\s+/g, '')} ${succMatch[2]}년까지 임차 승계`, axis: 'tenant' });
           }
-          const immVacant = memoSummaryRaw.match(/(\d+\s*층)\s*공실\s*(?:즉시\s*입주)?/);
+          const immVacant = memoSummaryRaw.match(/(\d+\s*층)\s*(?:은|는|이|가)?\s*공실\s*(?:즉시\s*입주)?/);
           if (immVacant) {
-            factDerivedRaw.push({ text: `${immVacant[1].trim()} 공실·입주 협의`, axis: 'tenant' });
+            factDerivedRaw.push({ text: `${immVacant[1].trim()} 공실·직접 입주 협의`, axis: 'tenant' });
           }
           const partEvict = memoSummaryRaw.match(/(\d+\s*[~-]\s*\d+\s*층)\s*잔금\s*(?:시|때)\s*명도/);
           if (partEvict) {

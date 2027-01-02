@@ -26,6 +26,10 @@ import {
   projectDealCardSurface,
 } from '@/lib/deal-card/surface-projector';
 import type { BlindViolation } from '@/lib/deal-card/blind-guard';
+import {
+  scanClientCard4BlindViolations,
+  type RedactionEntitiesInput,
+} from '@/lib/deal-card/memo-redaction-chips';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import type { Card4ImReconciliationResult } from '@/lib/deal-card/memo-pairing';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
@@ -89,6 +93,8 @@ export interface PreSendConfirmationSheetProps {
   hasLinkedIm?: boolean;
   /** Redacted private memo tokens surfaced inside Airlock Block 3 (AD-05). */
   redactedMemoTokens?: readonly string[];
+  memoText?: string;
+  extractedPrivateEntities?: RedactionEntitiesInput | null;
 }
 
 const SYNTHETIC_PRIVATE_MARKER_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
@@ -166,6 +172,8 @@ export function PreSendConfirmationSheet({
   isCreatingLinkedIm = false,
   hasLinkedIm = false,
   redactedMemoTokens = [],
+  memoText = '',
+  extractedPrivateEntities = null,
 }: PreSendConfirmationSheetProps) {
   const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
   const [inlineStatDone, setInlineStatDone] = useState(false);
@@ -286,7 +294,30 @@ export function PreSendConfirmationSheet({
           (bv.keyword.includes(sv.keyword) || sv.keyword.includes(bv.keyword)),
       ),
   );
-  const sensitiveWarnings = [...blindResult.violations, ...syntheticViolations];
+  const extraClientViolations = scanClientCard4BlindViolations({
+    headline: card4.headline,
+    points: card4.points,
+    region: card4.region,
+    area: card4.area,
+    areaMode: card4.disclosurePolicy?.areaMode ?? null,
+    landAreaPyung: card4.landAreaPyung ?? null,
+    gfaPyung: card4.gfaPyung ?? null,
+    memoText,
+    extraEntities: extractedPrivateEntities,
+  }).filter(
+    (ev) =>
+      ![...blindResult.violations, ...syntheticViolations].some(
+        (bv) =>
+          bv.pointIndex === ev.pointIndex &&
+          ((bv.keyword && ev.keyword && (bv.keyword.includes(ev.keyword) || ev.keyword.includes(bv.keyword))) ||
+            bv.reason === ev.reason),
+      ),
+  );
+  const sensitiveWarnings = [
+    ...blindResult.violations,
+    ...syntheticViolations,
+    ...extraClientViolations,
+  ];
 
   // Open/close transition lifecycle ONLY: reset scrollTop=0 & focus top heading on false -> true;
   // restore opener focus ONLY on true -> false (never on mid-open re-renders or copy state updates).
@@ -841,9 +872,13 @@ export function PreSendConfirmationSheet({
             </p>
             <p
               data-testid="presend-blind-scope-summary"
-              className="max-sm:sr-only text-sm font-medium text-slate-300 mt-1 break-keep"
+              className={`max-sm:sr-only text-sm font-medium mt-1 break-keep ${
+                hasBlindViolation ? 'text-amber-300 font-bold' : 'text-slate-300'
+              }`}
             >
-              상세 번지·건물명·소유주 연락처·임차 상호·비공개 메모 비노출
+              {hasBlindViolation
+                ? '⚠ 공개 문구에 비공개 항목 또는 중복 문구가 감지되어 수정이 필요합니다'
+                : '상세 번지·건물명·소유주 연락처·임차 상호·비공개 메모 비노출'}
             </p>
           </div>
           <button

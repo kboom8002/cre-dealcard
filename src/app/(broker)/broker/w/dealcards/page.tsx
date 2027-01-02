@@ -2268,11 +2268,27 @@ function DealCardsWorkspaceInner() {
       );
       const effectiveTargetId = existingItem?.id || targetId;
       userEditedIdsRef.current.add(effectiveTargetId);
+      if (effectiveTargetId === resolvedActiveIdRef.current) {
+        setPublishError(null);
+      }
       if (existingItem?.status === "sent") {
+        const hasDiff = existingItem.publishedCard4
+          ? hasCustomerVisibleCard4Diff(
+              existingItem.publishedCard4,
+              updated,
+              existingItem.publishedHeadline,
+            )
+          : true;
         setDirtySentIds((prev) => {
-          if (prev.has(effectiveTargetId)) return prev;
+          if (hasDiff) {
+            if (prev.has(effectiveTargetId)) return prev;
+            const next = new Set(prev);
+            next.add(effectiveTargetId);
+            return next;
+          }
+          if (!prev.has(effectiveTargetId)) return prev;
           const next = new Set(prev);
-          next.add(effectiveTargetId);
+          next.delete(effectiveTargetId);
           return next;
         });
       }
@@ -4671,20 +4687,26 @@ function DealCardsWorkspaceInner() {
     (isAwaitingMemoGeneration || !resolvedActiveId) && !hasAnyPreviewContent
   );
 
+  const hasPublishedBaseline = Boolean(activeItem?.publishedCard4);
+  const hasCustomerVisibleDiff = hasCustomerVisibleCard4Diff(
+    activeItem?.publishedCard4,
+    effectiveCard4,
+    activeItem?.publishedHeadline,
+  );
   const hasSnapshotDiffFromPublished = Boolean(
     activeItem?.status === "sent" &&
-      ((activeItem as HydratedDealCardItem | null)?.hasUnpublishedEdits ||
-        hasCustomerVisibleCard4Diff(
-          activeItem?.publishedCard4,
-          effectiveCard4,
-          activeItem?.publishedHeadline,
-        ))
+      (hasPublishedBaseline
+        ? hasCustomerVisibleDiff
+        : (activeItem as HydratedDealCardItem | null)?.hasUnpublishedEdits ||
+          hasCustomerVisibleDiff)
   );
 
   const isSentDirty = Boolean(
     resolvedActiveId &&
       activeItem?.status === "sent" &&
-      (dirtySentIds.has(resolvedActiveId) || hasSnapshotDiffFromPublished)
+      (hasPublishedBaseline
+        ? hasCustomerVisibleDiff
+        : dirtySentIds.has(resolvedActiveId) || hasSnapshotDiffFromPublished)
   );
 
   const dealCardPreviewLifecycle: PreviewLifecycleState = isDealCardPreGeneration
@@ -5605,12 +5627,9 @@ function DealCardsWorkspaceInner() {
       headline: hydratedActive?.publishedHeadline ?? pubCard?.headline ?? null,
       area: pubArea || null,
       priceBand: pubCard?.priceBand ?? null,
-      hasUnpublishedEdits: Boolean(
-        hydratedActive?.hasUnpublishedEdits ||
-          (resolvedActiveId && dirtySentIds.has(resolvedActiveId))
-      ),
+      hasUnpublishedEdits: isSentDirty,
     };
-  }, [activeItem, resolvedActiveId, dirtySentIds]);
+  }, [activeItem, isSentDirty]);
 
   const activePreSendExpectedRevision = useMemo(() => {
     const pubProj = projectPublicDealCardDisplay(effectiveCard4);
@@ -5732,6 +5751,8 @@ function DealCardsWorkspaceInner() {
         )
           .filter((c) => c.active)
           .map((c) => c.token)}
+        memoText={activeMemoText}
+        extractedPrivateEntities={activeItem?.extractedPrivateEntities ?? null}
         managementName={activeItem?.managementName}
         internalCode={activeItem?.internalCode}
         resolveEffectiveDealId={() => resolvedActiveIdRef.current || ""}

@@ -651,6 +651,7 @@ export function DealCardEditorColumn({
           key={editorTargetId || "memo-only"}
           card4={effectiveCard4}
           memoText={activeMemoText}
+          extractedPrivateEntities={activeItem?.extractedPrivateEntities ?? null}
           exactAddress={exactAddress}
           onExactAddressChange={
             onPrivateMetaChange
