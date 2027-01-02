@@ -748,6 +748,18 @@ export function KakaoBubblePreview({
                   </React.Fragment>
                 );
               })}
+
+              {/* Claude T1-10 (R9): Match /dc/[id] & PreSendConfirmationSheet — dealNote sits directly under point 3 */}
+              <p
+                data-testid="preview-private-proposal-notice"
+                className={`text-sm leading-snug break-keep pt-0.5 ${
+                  card4.dealNote?.trim()
+                    ? 'text-amber-950 font-semibold text-left px-1'
+                    : 'text-slate-600 text-center'
+                }`}
+              >
+                {card4.dealNote?.trim() || '상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.'}
+              </p>
             </div>
 
             {/* 담당 중개사 안내 카드 */}
@@ -849,12 +861,6 @@ export function KakaoBubblePreview({
                 {caNotice}
               </p>
             )}
-            <p
-              data-testid="preview-private-proposal-notice"
-              className="text-sm leading-snug text-slate-600 text-center break-keep"
-            >
-              {card4.dealNote?.trim() || '상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.'}
-            </p>
             {previewHint && (
               <p
                 role="status"

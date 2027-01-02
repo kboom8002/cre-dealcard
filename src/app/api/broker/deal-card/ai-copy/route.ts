@@ -672,6 +672,36 @@ export async function POST(req: NextRequest) {
           memoSummaryRaw,
         );
 
+      // Extract concrete memo physical/location strengths (층고, 승강기, 주차, 도로 폭, 용도지역, 코너)
+      // ahead of generic fillers (Claude T1-03 & T1-05 R9)
+      if (memoSummaryRaw) {
+        const rawStrengthSrc = rawAuditMemo || memoSummaryRaw;
+        const ceilingM = rawStrengthSrc.match(/층고\s*(\d(?:\.\d)?)\s*m/i);
+        if (ceilingM) {
+          factDerivedRaw.push({
+            text: `층고 ${ceilingM[1]}m, 개방형 업무공간 활용`,
+            axis: 'building',
+          });
+        }
+        const roadWideM = rawStrengthSrc.match(/(?:전면\s*)?(\d{1,2})\s*m\s*(?:대로|도로|접면)|도로\s*(\d{1,2})\s*m/i);
+        if (roadWideM) {
+          const w = parseInt(roadWideM[1] || roadWideM[2] || '0', 10);
+          if (w >= 20) {
+            factDerivedRaw.push({ text: `${w}m 대로 접면, 전면 가시성 우수`, axis: 'scarcity' });
+          } else if (w >= 8) {
+            factDerivedRaw.push({ text: `${w}m 도로 접면, 차량 진출입 양호`, axis: 'scarcity' });
+          }
+        }
+        const zoneM = rawStrengthSrc.match(/(?:제)?([123]종\s*(?:일반|전용)?주거|준주거|일반상업|근린상업|준공업)\s*지역?/);
+        if (zoneM && input.posture === 'value_add') {
+          const zLabel = zoneM[1].replace(/\s+/g, '');
+          factDerivedRaw.push({
+            text: `${/^[123]종/.test(zLabel) ? `제${zLabel}` : zLabel}지역 개발 여력`,
+            axis: 'value',
+          });
+        }
+      }
+
       // Extract explicit posture-specific constraints from memo BEFORE neutral fallback fillers
       if (memoSummaryRaw) {
         if (input.posture === 'value_add') {
@@ -859,9 +889,9 @@ export async function POST(req: NextRequest) {
         );
         if (extraLegalNotice) {
           const secondaryLineMap: Record<string, string> = {
-            extra_tier3_permit_pending: '건축허가 취득 전·인허가 확인',
+            extra_tier3_permit_pending: '신축 인허가 미확정·조건 확인',
             extra_tier3_illegal_building: '대장상 위반건축물 현황 확인',
-            extra_tier3_eviction_unagreed: '전층 명도 협의 전·일정 확인',
+            extra_tier3_eviction_unagreed: '전층 명도 합의 전·일정 확인',
             extra_tier3_eviction_lawsuit: '일부 층 명도 소송 진행 확인',
           };
           const secondaryCopy = secondaryLineMap[extraLegalNotice.code];
@@ -873,6 +903,36 @@ export async function POST(req: NextRequest) {
             (extraLegalNotice.code === 'extra_tier3_eviction_lawsuit' && /소송/.test(joinedPts));
           if (secondaryCopy && !alreadyCovered) {
             nextPts[2] = secondaryCopy;
+          }
+          // Hybrid-Replace Slot Lock (ChatGPT T1-07 & Claude T1-03 R9):
+          // Keep 2nd Tier-3 legal notice strictly at index 2 (3번 포인트) so indices 0 & 1 remain positive strengths!
+          const isTier3SlotLine = (s: string) =>
+            /인허가\s*(?:미확정|미정|확인)|건축\s*허가\s*(?:미취득|취득\s*전)|건축심의|위반건축물|명도\s*소송|전층\s*명도\s*(?:합의\s*전|협의\s*전|미합의)/.test(s);
+          const tier3Idx = nextPts.findIndex((p) => isTier3SlotLine(p));
+          if (tier3Idx === 0 || tier3Idx === 1) {
+            const tier3Line = nextPts[tier3Idx];
+            const swapLine = nextPts[2];
+            nextPts[tier3Idx] = swapLine;
+            nextPts[2] = tier3Line;
+          }
+          // Ensure slots 0 & 1 don't hold duplicate eviction/lawsuit text already in dealNote
+          if (
+            factBook.dealNote?.code === 'eviction_unagreed' ||
+            factBook.dealNote?.code === 'eviction_lawsuit'
+          ) {
+            const positivePool = [...candidatePool, ...factDerivedRaw]
+              .map((c) => finalizeLine(c.text, false))
+              .filter(
+                (t) =>
+                  Boolean(t) &&
+                  !/명도|소송|인허가|건축허가|확인\s*가능|현장\s*확인|여건\s*확인/.test(t) &&
+                  !nextPts.includes(t),
+              );
+            for (const slotIdx of [0, 1] as const) {
+              if (/명도|소송/.test(nextPts[slotIdx]) && positivePool.length > 0) {
+                nextPts[slotIdx] = positivePool.shift()!;
+              }
+            }
           }
         }
         result.points = nextPts;
@@ -938,29 +998,48 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Claude T1-09 (R9): Drop hollow '~확인 가능' / '~현장 확인' reserve candidates when concrete memo/LLM candidates exist
+      const hollowReserveRe = /(?:현장\s*확인|조건\s*확인\s*가능|여건\s*확인\s*가능|구성\s*확인\s*가능|조건\s*확인)$/;
+      const richReserves = finalReserveCandidates.filter((c) => !hollowReserveRe.test(c.text.trim()));
+      const prunedReserves = richReserves.length >= 2 ? richReserves : finalReserveCandidates;
+
+      // Sync final result.points into recommended candidates so editor candidates always include reconciled rent/deposit/dev specs
+      const syncedRecommended: DealCardPointCandidate[] = (result.points ?? []).map((pt, idx) => ({
+        text: pt,
+        axis:
+          recommendedList.find((c) => c.text === pt)?.axis ??
+          inferAxisFromText(pt, idx),
+        recommended: true,
+      }));
+      const recKeys = new Set(syncedRecommended.map((c) => c.text.replace(/\s+/g, '')));
+      const dedupedReserves = prunedReserves.filter((c) => !recKeys.has(c.text.replace(/\s+/g, '')));
+
       result.pointCandidates = [
-        ...recommendedList.map((c): DealCardPointCandidate => ({
-          text: c.text,
-          axis: c.axis,
-          recommended: true,
-        })),
-        ...finalReserveCandidates.slice(0, Math.max(0, 8 - recommendedList.length)),
+        ...syncedRecommended,
+        ...dedupedReserves.slice(0, Math.max(0, 8 - syncedRecommended.length)),
       ];
     }
 
     if (input.mode === 'headline' || input.mode === 'both') {
       const finalized = rerankedHeadlineChoice || finalizeLine(llmOut?.headline, true);
+      // Claude T1-09 (R9): Do not lead an income headline with weakness ("일부 공실") when station/corner/use is available
+      const isWeakIncomeHeadline =
+        effectivePosture === 'income' &&
+        Boolean(finalized) &&
+        /일부\s*공실|공실\s*(?:근생|빌딩)/.test(finalized);
       const isRepeated =
         input.mode === 'headline' &&
         Boolean(finalized) &&
         avoidList.some((a) => a.replace(/\s+/g, '') === finalized.replace(/\s+/g, ''));
       const rawSelectedHeadline =
-        finalized && !isRepeated
+        finalized && !isRepeated && !isWeakIncomeHeadline
           ? finalized
           : pickFreshDealCardHeadline(
               {
                 posture: input.posture,
-                points: result.points ?? currentRepaired,
+                points: (result.points ?? currentRepaired).filter((p) =>
+                  effectivePosture === 'income' ? !/공실/.test(p) : true,
+                ),
                 headline: input.currentHeadline,
                 region: effectiveRegion,
                 use: effectiveUse,
@@ -970,7 +1049,76 @@ export async function POST(req: NextRequest) {
       result.headline = bandExactAreaTokensInPublicPoint(
         reconcileDealCardHeadlineWithUse(rawSelectedHeadline, effectiveUse),
         input.posture === 'value_add' ? '토지' : '연면적',
-      );
+      ).replace(/([가-힣0-9]{2,8}역)\s+(\d{1,2}\s*분)/g, '$1 도보 $2');
+    }
+
+    // Pillar 2: Lightweight Post-Generation LLM Fact-Consistency Critic & 1-Shot Repair Pass
+    // Only triggers on live LLM 'both' runs (0 overhead in Vitest or fallback); ensures natural copy with zero contradictions/omissions.
+    if (
+      source === 'llm' &&
+      input.mode === 'both' &&
+      result.points &&
+      result.headline &&
+      rawAuditMemo.length >= 20 &&
+      process.env.NODE_ENV !== 'test' &&
+      process.env.VITEST !== 'true'
+    ) {
+      try {
+        const criticRes = await callLLM(
+          {
+            systemPrompt: [
+              '당신은 한국 상업용 부동산 블라인드 딜카드 최종 검수관입니다.',
+              '원문 메모와 생성된 (제목, 장점 3줄, 참고 줄)을 대조해 결함이 있으면 최소 교정 JSON을 반환하세요.',
+              '반드시 순수 JSON만 반환: {"ok":true} 또는 {"ok":false,"headline":"...","points":["...","...","..."]}',
+              '검수 규칙(위반 시에만 ok:false):',
+              '1) 원문에 없는 매도인 명도·2개 역 미근거 더블역세권·명도 가능 반전·비문("대지 단독 사옥 규모") 제거',
+              '2) 임대수익형 제목에 "일부 공실" 약점 선행 금지(역·코너·용도 우선)',
+              '3) 렌트프리 종료 연월(예: 2028년 2월까지) 누락 및 2줄 이상 렌트프리 중복 제거',
+              '4) 지번·건물명·상호·소유주·정밀 금액(월 210만 등) 노출 절대 금지(반드시 구간 유지)',
+              '5) 2차 법적 조건(인허가 미확정 등)이 있으면 반드시 3번(마지막) 장점에 두고 1·2번은 긍정 강점 유지',
+            ].join('\n'),
+            userPrompt: JSON.stringify({
+              posture: effectivePosture,
+              memo: rawAuditMemo.slice(0, 1800),
+              headline: result.headline,
+              points: result.points,
+              dealNote: result.dealNote ?? null,
+            }),
+            model: getModel('sol'),
+            reasoningEffort: 'low',
+            temperature: 0,
+            maxTokens: 450,
+            responseFormat: 'json_object',
+          },
+          { allowMock: false, timeoutMs: 6_000 },
+        );
+        if (!(criticRes as { isMock?: boolean }).isMock && typeof criticRes.content === 'string') {
+          const mJson = criticRes.content.match(/\{[\s\S]*\}/);
+          if (mJson) {
+            const parsedCritic = JSON.parse(mJson[0]) as {
+              ok?: boolean;
+              headline?: unknown;
+              points?: unknown;
+            };
+            if (parsedCritic.ok === false) {
+              if (typeof parsedCritic.headline === 'string' && parsedCritic.headline.trim()) {
+                const fh = finalizeLine(parsedCritic.headline, true);
+                if (fh) result.headline = fh;
+              }
+              if (Array.isArray(parsedCritic.points) && parsedCritic.points.length === 3) {
+                const repairedPts = parsedCritic.points.map((p) =>
+                  finalizeLine(typeof p === 'string' ? p : '', false),
+                );
+                if (repairedPts.every((p) => p.length >= 6)) {
+                  result.points = [repairedPts[0], repairedPts[1], repairedPts[2]];
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        // Non-blocking critic fallback — deterministic gates below still protect output
+      }
     }
 
     // Claude T1-04 & T1-05: Self-publish-gate pass so unedited AI drafts & reserve chips

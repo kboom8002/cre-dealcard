@@ -29,6 +29,7 @@ import {
   sumMemoDepositAndJeonseManwon,
   sumMemoMonthlyRentManwon,
 } from '@/lib/deal-card/memo-pairing';
+import { hasSellerResponsibleHandoverInMemo } from '@/lib/deal-card/llm-memo-facts-reconciler';
 import type { DealCardPointAxis } from '@/lib/deal-card/ai-copy-schema';
 
 export interface FinalizeDealCardCopyLineOptions {
@@ -111,12 +112,43 @@ export function finalizeDealCardCopyLine(
       rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned])[0] || ''),
     ),
   ).text;
-  // Claude T1-07 / T1-11 (R8): Reject orphan unit fragments ("원대 임대료") and banned foreign jargon ("앵커")
+  // Claude T1-07 / T1-11 (R8) & Claude T1-02 / T1-04 / T1-05 / T1-09 (R9):
+  // Reject orphan unit fragments, banned '앵커', awkward template '대지 단독 사옥 규모',
+  // ungrounded '매도인 명도 조건', and ungrounded '더블역세권'/'트리플역세권'.
   if (
     /(?:^|[\s·,(])(?:원대|만원대|천만원대|억대|억원대|평대)(?=[\s·,)]|$)/.test(line) ||
-    /앵커/.test(line)
+    /앵커/.test(line) ||
+    /^대지\s*단독\s*사옥\s*규모$/.test(line.trim())
   ) {
     return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
+  if (
+    /매도[인자]\s*(?:책임\s*)?명도/.test(line) &&
+    !hasSellerResponsibleHandoverInMemo(opts.factContext)
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
+  if (/더블\s*역세권|트리플\s*역세권/.test(line)) {
+    const distinctStations = new Set(
+      Array.from(opts.factContext.matchAll(/([가-힣0-9]{2,8}역)(?![세권])/g))
+        .map((m) => m[1])
+        .filter((st) => !/^(?:지역|권역|구역|역)$/.test(st)),
+    );
+    const hasExplicitMultiTransit =
+      /더블\s*역세권|트리플\s*역세권|환승역|2개\s*역|3개\s*역|\d+\s*[·,/]\s*\d+\s*호선|신분당선[^\n,.]{0,12}\d+호선|\d+호선[^\n,.]{0,12}신분당선/.test(
+        opts.factContext,
+      );
+    if (distinctStations.size < 2 && !hasExplicitMultiTransit) {
+      if (opts.isHeadline) {
+        line = line.replace(/(?:포함\s*)?(?:더블|트리플)\s*역세권/g, '인근').replace(/\s{2,}/g, ' ').trim();
+      } else {
+        return { line: '', strippedNumbers: stripped, wasRepaired: true };
+      }
+    }
+  }
+  if (opts.isHeadline) {
+    // Claude T1-09 (R9): Preserve "도보" in station time headlines ("성수역 6분" -> "성수역 도보 6분")
+    line = line.replace(/([가-힣0-9]{2,8}역)\s+(\d{1,2}\s*분)/g, '$1 도보 $2');
   }
   const isGuOrZoneLevel =
     /^(?:도심권|강남권|여의도권|(?:중|서|동|남|북)구|[가-힣]{2,5}구)$/.test(

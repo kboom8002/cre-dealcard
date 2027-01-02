@@ -381,9 +381,14 @@ export function resolveTier3DealNoteAndNotices(params: {
     !isSellerHandover &&
     (params.posture === 'owner_occupied' || params.posture === 'value_add')
   ) {
+    const hasWholeScope = /전\s*층|전체/.test(text);
+    const isUnagreedState = /미합의|합의(?:가|는|도)?\s*(?:아직\s*)?(?:안|전|미완료)/.test(text);
+    const scopePrefix = hasWholeScope ? '전층 ' : '';
+    const stateLabel = isUnagreedState ? '합의 전' : '협의 전';
+    const tailLabel = params.posture === 'value_add' ? '착공 일정 확인' : '입주 일정 확인';
     notes.push({
       code: 'eviction_unagreed',
-      text: '참고: 명도 협의 전, 입주 일정 확인',
+      text: `참고: ${scopePrefix}명도 ${stateLabel}, ${tailLabel}`,
       claimIds: ['claim_eviction_unagreed'],
     });
   }
@@ -524,9 +529,33 @@ export function validateFourTruthMarkers(
     violations.push('PERMIT_OVERCLAIM: 건축허가·인허가 미확정 매물에 신축 용이/확정 표기 금지');
   }
 
-  // 4) 주체(Actor) 위반: 명도 주체 모호화
+  // 4) 주체(Actor) 위반: 명도 주체 모호화 및 근거 없는 매도인 명도 조건 창작 차단 (Claude T1-02 R9)
   if (hasPartialSellerHandover && /명도\s*원만/.test(s)) {
     violations.push('ACTOR_AMBIGUITY: 매도인 명도 조건을 모호한 명도 원만으로 치환 금지');
+  }
+  if (
+    memoText &&
+    !hasSellerResponsibleHandoverInMemo(memoText) &&
+    /매도[인자]\s*(?:책임\s*)?명도/.test(s)
+  ) {
+    violations.push('UNGROUNDED_SELLER_HANDOVER: 원문에 매도인 명도 근거 없이 매도인 명도 조건 표기 금지');
+  }
+  if (memoText && /더블\s*역세권|트리플\s*역세권/.test(s)) {
+    const distinctStations = new Set(
+      Array.from(memoText.matchAll(/([가-힣0-9]{2,8}역)(?![세권])/g))
+        .map((m) => m[1])
+        .filter((st) => !/^(?:지역|권역|구역|역)$/.test(st)),
+    );
+    const hasExplicitMultiTransit =
+      /더블\s*역세권|트리플\s*역세권|환승역|2개\s*역|3개\s*역|\d+\s*[·,/]\s*\d+\s*호선|신분당선[^\n,.]{0,12}\d+호선|\d+호선[^\n,.]{0,12}신분당선/.test(
+        memoText,
+      );
+    if (distinctStations.size < 2 && !hasExplicitMultiTransit) {
+      violations.push('UNGROUNDED_DOUBLE_STATION: 2개 역/노선 근거 없이 더블·트리플역세권 단정 금지');
+    }
+  }
+  if (/^대지\s*단독\s*사옥\s*규모$/.test(s)) {
+    violations.push('AWKWARD_TEMPLATE: 비문 템플릿("대지 단독 사옥 규모") 금지');
   }
 
   return { ok: violations.length === 0, violations };

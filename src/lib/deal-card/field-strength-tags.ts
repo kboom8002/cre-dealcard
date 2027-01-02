@@ -77,13 +77,14 @@ export function getFieldStrengthTagsForPosture(
     /(?:주차|자주식|기계식)\s*(?:[:：]?\s*)?(?:[1-9]\d*\s*대|가능|확보|있음)/i.test(text);
   const hasRoadWide = /(?:대로변|전면\s*도로|도로\s*(?:폭\s*)?\d+\s*m|\d+\s*m\s*도로)/i.test(text);
   const hasFarRoom = /용적률\s*(?:여유|잔여|미달|상향|완화|\d+\s*%)/.test(text);
-  const hasEvictPossible =
-    /명도\s*(?:가능|완료|합의|수월|예정)/.test(text) &&
-    !/명도\s*(?:미합의|협의\s*필요|미완료)|잔여\s*임차|승계/.test(text);
   const hasDelayedOrUnagreedEvict =
-    /잔금\s*후\s*\d+\s*개월|명도[^\n,.]{0,16}(?:미합의|미협의|미확정|미정|안\s*됨|협의\s*(?:중|필요)|미완료|소송|버티)|전\s*층\s*명도\s*(?:미합의|합의\s*전|미확정)|전체\s*입주\s*불가/.test(
+    /잔금\s*후\s*\d+\s*개월|명도[^\n,.]{0,24}(?:미합의|합의(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*(?:됨|됐|되었|된|끝)|전|미완료|불가)|미협의|협의(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*(?:됨|됐|되었|된|끝)|전|미완료)|미확정|미정|협의\s*(?:중|필요)|미완료|소송|버티)|전\s*층\s*명도\s*(?:미합의|합의\s*전|미확정)|전체\s*입주\s*불가/.test(
       text,
     );
+  const hasEvictPossible =
+    !hasDelayedOrUnagreedEvict &&
+    /명도\s*(?:가능|완료|합의|수월|예정)/.test(text) &&
+    !/명도\s*(?:미합의|협의\s*필요|미완료)|잔여\s*임차|승계/.test(text);
   const hasRetainedLowFloorTenant =
     /1\s*층[^\n,.]{0,24}(?:베이커리|카페|상가|은행|약국|의원|식당|편의점|임차|임대)|임차\s*(?:승계|중)|전세\s*승계/.test(
       text,

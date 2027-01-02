@@ -3057,17 +3057,27 @@ function extractCompactRentFreePhrase(text: string): string {
     (floorMentions.size >= 2 ||
       /계약\s*[2-9]\s*건|일부\s*(?:층|임차인|계약)|[1-9]\s*층만/.test(src));
   const prefix = isPartialScope ? "일부 " : "";
+  const endDateRf = src.match(
+    /(?:(지하(?:\s*\d+)?층?|\d+\s*층)[^\n,.]{0,18})?(?:렌트\s*프리|무상\s*임대)[^\n,.]{0,20}?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)|(?:(지하(?:\s*\d+)?층?|\d+\s*층)[^\n,.]{0,18})?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)[^\n,.]{0,14}(?:렌트\s*프리|무상\s*임대)/,
+  );
+  const extractedEndDate = endDateRf
+    ? (endDateRf[2] || endDateRf[4] || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^(2[4-9]|3[0-9])\s*년/, "20$1년")
+    : "";
+  const endDateSuffix = extractedEndDate ? `(${extractedEndDate})` : "";
   const yearlyBefore = src.match(/(매년|입주\s*첫해|첫해|연)\s*(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
-  if (yearlyBefore) return `${prefix}${yearlyBefore[1].replace(/\s+/g, " ")} 렌트프리 ${yearlyBefore[2]}개월`;
+  if (yearlyBefore) return `${prefix}${yearlyBefore[1].replace(/\s+/g, " ")} 렌트프리 ${yearlyBefore[2]}개월${endDateSuffix}`;
   const yearlyAfter = src.match(/(?:렌트\s*프리|무상\s*임대)\s*(매년|입주\s*첫해|첫해|연)\s*(\d+(?:\.\d+)?)\s*개월/);
-  if (yearlyAfter) return `${prefix}${yearlyAfter[1].replace(/\s+/g, " ")} 렌트프리 ${yearlyAfter[2]}개월`;
+  if (yearlyAfter) return `${prefix}${yearlyAfter[1].replace(/\s+/g, " ")} 렌트프리 ${yearlyAfter[2]}개월${endDateSuffix}`;
   const yearly = src.match(/(매년|입주\s*첫해|첫해|연)\s*(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/);
-  if (yearly) return `${prefix}${yearly[1].replace(/\s+/g, " ")} ${yearly[2]}개월 렌트프리`;
+  if (yearly) return `${prefix}${yearly[1].replace(/\s+/g, " ")} ${yearly[2]}개월 렌트프리${endDateSuffix}`;
   const floorRf = src.match(/(지하(?:\s*\d+)?층?|\d+\s*층)\s*(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
   if (floorRf) {
     const recM = src.match(/(매년|입주\s*첫해|첫해)/);
     const recTok = recM ? `${recM[1].replace(/\s+/g, " ")} ` : "";
-    return `${floorRf[1].replace(/\s+/g, "")} ${recTok}렌트프리 ${floorRf[2]}개월`;
+    return `${floorRf[1].replace(/\s+/g, "")} ${recTok}렌트프리 ${floorRf[2]}개월${endDateSuffix}`;
   }
   const bareRf = src.match(/(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
   if (bareRf) {
@@ -3075,7 +3085,7 @@ function extractCompactRentFreePhrase(text: string): string {
     const nearEnd = Math.min(src.length, (bareRf.index ?? 0) + bareRf[0].length + 24);
     const recM = src.slice(nearStart, nearEnd).match(/(매년|입주\s*첫해|첫해)/);
     const recTok = recM ? `${recM[1].replace(/\s+/g, " ")} ` : "";
-    return `${prefix}${recTok}렌트프리 ${bareRf[1]}개월`;
+    return `${prefix}${recTok}렌트프리 ${bareRf[1]}개월${endDateSuffix}`;
   }
   const bareRfBefore = src.match(/(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/);
   if (bareRfBefore) {
@@ -3083,16 +3093,11 @@ function extractCompactRentFreePhrase(text: string): string {
     const nearEnd = Math.min(src.length, (bareRfBefore.index ?? 0) + bareRfBefore[0].length + 24);
     const recM = src.slice(nearStart, nearEnd).match(/(매년|입주\s*첫해|첫해)/);
     const recTok = recM ? `${recM[1].replace(/\s+/g, " ")} ` : "";
-    return `${prefix}${recTok}렌트프리 ${bareRfBefore[1]}개월`;
+    return `${prefix}${recTok}렌트프리 ${bareRfBefore[1]}개월${endDateSuffix}`;
   }
-  const endDateRf = src.match(
-    /(?:(지하(?:\s*\d+)?층?|\d+\s*층)[^\n,.]{0,18})?(?:렌트\s*프리|무상\s*임대)[^\n,.]{0,16}?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)|(?:(지하(?:\s*\d+)?층?|\d+\s*층)[^\n,.]{0,18})?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)[^\n,.]{0,12}(?:렌트\s*프리|무상\s*임대)/,
-  );
   if (endDateRf) {
     const fl = (endDateRf[1] || endDateRf[3] || "").replace(/\s+/g, "");
-    const rawDt = (endDateRf[2] || endDateRf[4] || "").replace(/\s+/g, " ").trim();
-    const normDt = rawDt.replace(/^(2[4-9]|3[0-9])\s*년/, "20$1년");
-    return fl ? `${fl} 렌트프리(${normDt})` : `${prefix}렌트프리(${normDt})`;
+    return fl ? `${fl} 렌트프리(${extractedEndDate})` : `${prefix}렌트프리(${extractedEndDate})`;
   }
   return "일부 층 렌트프리 조건 확인";
 }
@@ -3336,10 +3341,15 @@ export function ensureMemoLeaseConstraintsInPoints(
         /\d+(?:\.\d+)?개월/.test(rfPhrase) &&
         /렌트\s*프리|무상\s*임대/.test(existingLine) &&
         !/\d+(?:\.\d+)?개월/.test(existingLine);
+      const missingEndDate =
+        hasRentFreeInMemo &&
+        /(?:20)?\d{2}년\s*\d{1,2}월/.test(rfPhrase) &&
+        /렌트\s*프리|무상\s*임대/.test(existingLine) &&
+        !/(?:20)?\d{2}년\s*\d{1,2}월/.test(existingLine);
       const missingRentFreeEntirely =
         hasRentFreeInMemo &&
         !nextPts.some((p) => /렌트\s*프리|무상\s*임대/.test(p));
-      if (staleDepositBand || wrongSeparateLabel || missingPartialScope || missingRecurrence || missingDuration || missingRentFreeEntirely) {
+      if (staleDepositBand || wrongSeparateLabel || missingPartialScope || missingRecurrence || missingDuration || missingEndDate || missingRentFreeEntirely) {
         nextPts[existingJeonseIdx] = constraintLine;
       }
     } else {
@@ -3377,17 +3387,23 @@ export function ensureMemoLeaseConstraintsInPoints(
     nextPts[dupIdx >= 0 ? dupIdx : pickReplaceIndex()] = rfPhrase;
   }
 
-  // ChatGPT T1-06 (R7): Preserve rent-free month duration when an existing slot only says "일부 렌트프리"
+  // ChatGPT T1-06 (R7) & T1-04 (R9): Preserve rent-free duration AND end-date when an existing slot only says "일부 렌트프리" or "4층 렌트프리"
   if (/렌트\s*프리|무상\s*임대/.test(text)) {
     const rfPhraseFull = extractCompactRentFreePhrase(text);
     const durM = rfPhraseFull.match(/(\d+(?:\.\d+)?개월)/);
-    if (durM) {
-      for (let i = 0; i < nextPts.length; i++) {
-        if (/렌트\s*프리|무상\s*임대/.test(nextPts[i]) && !/\d+(?:\.\d+)?개월/.test(nextPts[i])) {
-          nextPts[i] = nextPts[i]
-            .replace(/임대료\s*([\d,천억]+만원대)\s*임대수익/g, "임대료 $1")
-            .replace(/일부\s*(?:렌트\s*프리|무상\s*임대)/g, `일부 렌트프리 ${durM[1]}`);
-        }
+    const endDateM = rfPhraseFull.match(/(\((?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지\))/);
+    for (let i = 0; i < nextPts.length; i++) {
+      if (!/렌트\s*프리|무상\s*임대/.test(nextPts[i])) continue;
+      if (durM && !/\d+(?:\.\d+)?개월/.test(nextPts[i])) {
+        nextPts[i] = nextPts[i]
+          .replace(/임대료\s*([\d,천억]+만원대)\s*임대수익/g, "임대료 $1")
+          .replace(/일부\s*(?:렌트\s*프리|무상\s*임대)/g, `일부 렌트프리 ${durM[1]}`);
+      }
+      if (endDateM && !/(?:20)?\d{2}년\s*\d{1,2}월/.test(nextPts[i])) {
+        nextPts[i] = nextPts[i].replace(
+          /((?:일부\s*)?(?:\d+층\s*)?(?:매년\s*|첫해\s*)?렌트프리(?:\s*\d+(?:\.\d+)?개월)?)/,
+          `$1${endDateM[1]}`,
+        );
       }
     }
   }
@@ -3483,20 +3499,33 @@ export function ensureMemoLeaseConstraintsInPoints(
   const isPostRentFreeContractRent =
     /(?:무상\s*(?:기간|임대)|렌트\s*프리)\s*(?:종료|끝난)\s*후\s*계약|계약\s*기준\s*월세/.test(text);
 
-  // 2c) Income posture: prioritize banded monthly rent & verify band matches actual rent (ChatGPT T1-01/04 & Claude T1-05)
+  // 2c) Income posture: prioritize banded monthly rent & verify band matches actual rent (ChatGPT T1-01/04 & Claude T1-01/05)
   if (opts?.posture === "income") {
     const rentSum = sumMemoMonthlyRentManwon(text);
     if (rentSum.totalMonthlyRentManwon > 0) {
       const rentBand = formatBandedMonthlyRent(rentSum.totalMonthlyRentManwon);
       const hasContractRf = /렌트\s*프리|무상\s*임대/.test(text) && !isProposedRfOnly;
+      const hasSeparateMgmtFee = /관리비[^\n,.]{0,18}별도/.test(text);
       const existingRentIdx = nextPts.findIndex((p) => hasMonthlyRentBand(p));
       if (existingRentIdx < 0) {
-        const rfDurM = hasContractRf ? extractCompactRentFreePhrase(text).match(/(\d+(?:\.\d+)?개월)/) : null;
+        const rfPhraseForRent = hasContractRf ? extractCompactRentFreePhrase(text) : "";
+        const rfDurM = rfPhraseForRent.match(/(\d+(?:\.\d+)?개월)/);
+        const rfEndM = rfPhraseForRent.match(/(\((?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지\))/);
+        const rfCompactTail = hasContractRf
+          ? rfDurM && rfEndM
+            ? `·렌트프리 ${rfDurM[1]}${rfEndM[1]}`
+            : rfEndM
+              ? `·렌트프리${rfEndM[1]}`
+              : rfDurM
+                ? `·렌트프리 ${rfDurM[1]}`
+                : ", 일부 렌트프리"
+          : "";
+        const mgmtTail = !hasContractRf && hasSeparateMgmtFee ? "(관리비 별도)" : "";
         const rentLine = isPostRentFreeContractRent
           ? `렌트프리 후 계약 월세 ${rentBand}`
           : hasContractRf
-            ? `계약 월세 합계 ${rentBand}${rfDurM ? `·렌트프리 ${rfDurM[1]}` : ", 일부 렌트프리"}`
-            : `계약 월세 합계 ${rentBand}`;
+            ? `계약 월세 합계 ${rentBand}${rfCompactTail}`
+            : `계약 월세 합계 ${rentBand}${mgmtTail}`;
         nextPts[pickReplaceIndex()] = rentLine;
       } else {
         // Reconcile stale/polluted monthly rent band (e.g. 1,900만원대 vs canonical 1,800만원대)
@@ -3629,7 +3658,10 @@ export function ensureMemoLeaseConstraintsInPoints(
         : "신축 인허가 미확정·조건 확인";
       devPermitBackfill.push(permitLine);
       if (!nextPts.some((p) => /인허가\s*(?:미확정|미정|확인)|건축심의/.test(p))) {
-        nextPts[pickReplaceIndex()] = permitLine;
+        // Hybrid-Replace slot lock (ChatGPT T1-07 & Claude T1-03 R9):
+        // When 1st Tier-3 is in dealNote (skipEvictionConstraint), place 2nd Tier-3 strictly in slot 2 so slots 0 & 1 remain positive strengths!
+        const targetIdx = opts?.skipEvictionConstraint ? 2 : pickReplaceIndex();
+        nextPts[targetIdx] = permitLine;
       }
     }
     if (hasNoBuildPermit && hasLandPermitCheck) {
@@ -3654,6 +3686,28 @@ export function ensureMemoLeaseConstraintsInPoints(
     for (let i = 0; i < nextPts.length; i++) {
       if (/신규\s*임대\s*여력/.test(nextPts[i])) {
         nextPts[i] = nextPts[i].replace(/신규\s*임대\s*여력/g, "현황 확인 필요");
+      }
+    }
+  }
+
+  // ChatGPT T1-06 (R9): Deduplicate repeated rent-free mentions across points
+  // (keep rent-free once on the monthly-rent line if present, stripping redundant '·일부 렌트프리' from deposit/jeonse line).
+  const rfSlotIndices = nextPts
+    .map((p, idx) => (/렌트\s*프리|무상\s*임대/.test(p) ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (rfSlotIndices.length >= 2) {
+    const keepIdx =
+      rfSlotIndices.find((idx) => hasMonthlyRentBand(nextPts[idx])) ??
+      rfSlotIndices.find((idx) => /(?:20)?\d{2}년\s*\d{1,2}월|\d+개월/.test(nextPts[idx])) ??
+      rfSlotIndices[rfSlotIndices.length - 1];
+    for (const idx of rfSlotIndices) {
+      if (idx === keepIdx) continue;
+      nextPts[idx] = nextPts[idx]
+        .replace(/[·,]\s*(?:일부\s*)?(?:\d+층\s*)?(?:매년\s*|첫해\s*)?(?:렌트\s*프리|무상\s*임대)(?:\s*\d+(?:\.\d+)?개월)?(?:\([^)]*\))?/g, "")
+        .replace(/,\s*$/, "")
+        .trim();
+      if (/^보증금\s*\d+억대·전세\s*포함$/.test(nextPts[idx])) {
+        nextPts[idx] = nextPts[idx].replace(/·전세\s*포함$/, ", 전세·월세 혼재");
       }
     }
   }
