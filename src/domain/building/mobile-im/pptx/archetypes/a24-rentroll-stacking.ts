@@ -353,7 +353,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       checklist: [
         '층별 임대차 계약서 원본 확인 (임대료, 관리비, 계약기간, 만기일 및 갱신 조건)',
         '보증금·월세 입금 내역 대조 (통장 거래내역, 세금계산서 및 연체 여부 확인)',
-        '무상임대(렌트프리)·인테리어 지원 등 특약을 반영한 실질 월세 확인',
+        '렌트프리·인테리어 지원 등 특약을 반영한 실질 월세 확인',
         '상가임대차보호법상 계약갱신요구권 행사 가능 여부 및 명도·재계약 조건 점검',
       ],
       icon: 'document',

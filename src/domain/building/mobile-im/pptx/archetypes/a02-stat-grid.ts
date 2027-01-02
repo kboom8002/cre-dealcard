@@ -607,7 +607,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       } else if (bareSqmMatch && !finalCardSub.includes('평')) {
         const sqmNum = Number(bareSqmMatch[1].replace(/,/g, ''));
         if (Number.isFinite(sqmNum) && sqmNum > 0) {
-          const pyDisp = formatPyeong(sqmNum, 1);
+          const pyDisp = formatPyeong(sqmNum, 2);
           finalCardVal = fmtExactSqm(exactSqmRef > 0 ? exactSqmRef : sqmNum);
           finalCardSub = finalCardSub ? `${pyDisp}평 · ${finalCardSub}` : `${pyDisp}평`;
         }

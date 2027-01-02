@@ -307,22 +307,31 @@ export function buildBasicLandSlideData(params: {
     ).trim();
   }
 
-  // 3) 면적
+  // 3) 면적 (ChatGPT T2-03/04 R10: Do not overwrite explicitly adopted broker land area with conflicting multi-parcel ledger sum)
   let effectiveAreaSqm = displayAreas.landSqm ?? brokerLandSqm ?? 0;
-  if (parcelSummary.isMulti && parcelSummary.totalAreaM2 && parcelSummary.totalAreaM2 > 0) {
+  const hasParcelSumConflictWithBroker =
+    Boolean(brokerLandSqm && brokerLandSqm > 0) &&
+    Boolean(parcelSummary.isMulti && parcelSummary.totalAreaM2 && parcelSummary.totalAreaM2 > 0) &&
+    Math.abs((parcelSummary.totalAreaM2 ?? 0) - (brokerLandSqm ?? 0)) / Math.max(1, brokerLandSqm ?? 1) >= 0.15;
+  if (hasParcelSumConflictWithBroker && brokerLandSqm) {
+    effectiveAreaSqm = brokerLandSqm;
+  } else if (parcelSummary.isMulti && parcelSummary.totalAreaM2 && parcelSummary.totalAreaM2 > 0) {
     effectiveAreaSqm = parcelSummary.totalAreaM2;
   }
   let areaText = '';
   if (effectiveAreaSqm > 0) {
     const multiSuffix =
       effectiveParcelCount > 1
-        ? ` · ${effectiveParcelCount}필지 합계`
+        ? hasParcelSumConflictWithBroker
+          ? ` · ${effectiveParcelCount}필지 합계(중개사 제공)`
+          : ` · ${effectiveParcelCount}필지 합계`
         : '';
     const fmtAreaSqmExact = (n: number): string =>
       Number.isInteger(n)
         ? n.toLocaleString('ko-KR')
         : n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    areaText = `${fmtAreaSqmExact(effectiveAreaSqm)}㎡ (${formatPyeong(effectiveAreaSqm, 1)}평)${multiSuffix}`;
+    // Claude T2-10 (R10): Canonical 2-decimal pyeong parity across all 5 surfaces (e.g. 84.23평)
+    areaText = `${fmtAreaSqmExact(effectiveAreaSqm)}㎡ (${formatPyeong(effectiveAreaSqm, 2)}평)${multiSuffix}`;
   }
 
   // 4) 개별공시지가(㎡당)
@@ -1077,11 +1086,12 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       `${triagedOther.primaryText} ${compactSecondary} ${String(confirm?.otherLaws || '')}`,
     );
     if (hasPermitZoneNote) {
+      // ChatGPT T2-13 (R10): Keep permit notice concise & slightly smaller so LibreOffice Korean fallback never wraps into source line
       runs.push({
-        text: `\n※ 비주택(근린생활시설 등) 매매의 허가 대상 여부는 관할 구청 확인 필요`,
+        text: `\n※ 비주택(근생 등) 토지거래허가 대상 여부는 관할 구청 확인 필요`,
         options: {
           fontFace: KR,
-          fontSize: isComfort ? 10.2 : L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR,
+          fontSize: isComfort ? 9.6 : 9.4,
           bold: false,
           color: C.mute,
         },
@@ -1090,7 +1100,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     const simPlain = [
       triagedOther.primaryText,
       compactSecondary,
-      hasPermitZoneNote ? '※ 비주택(근린생활시설 등) 매매의 허가 대상 여부는 관할 구청 확인 필요' : '',
+      hasPermitZoneNote ? '※ 비주택(근생 등) 토지거래허가 대상 여부는 관할 구청 확인 필요' : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -1099,8 +1109,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       cellContent: runs,
       plainTextForSim: simPlain,
       plainLen: simPlain.length,
-      weight: compactSecondary ? 1.45 : 1.10,
-      fontSize: isComfort ? 11.0 : isSingleColumnNoMap ? 10.6 : 10.2,
+      weight: hasPermitZoneNote ? (compactSecondary ? 1.75 : 1.45) : (compactSecondary ? 1.45 : 1.10),
+      fontSize: isComfort ? 10.6 : isSingleColumnNoMap ? 10.2 : 9.8,
     });
   } else {
     const emptyOtherRaw = brokerRegText

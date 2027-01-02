@@ -668,10 +668,30 @@ export function buildBasicLocationRightData(
   );
 
   let transitVal = '';
-  const memoWalkNote = String(ssot?.station_walk_note || '').trim();
-  const memoWalkMatch = memoWalkNote.match(/^([가-힣0-9]+역)\s*도보\s*(\d{1,2})\s*분$/);
-  const memoStName = String(ssot?.station_name || memoWalkMatch?.[1] || '').trim();
-  const memoStMin = Number(ssot?.station_walk_min || memoWalkMatch?.[2] || 0);
+  const memoWalkNote = String(
+    ssot?.station_walk_note ||
+      brokerExtras?.location_note ||
+      (building as any)?.transportNote ||
+      '',
+  ).trim();
+  // Claude T2-08 (R10): Support both "역삼역 도보 5분" AND "역삼역 320m, 도보 약 6분 (중개사 제공)"
+  const memoWalkMatch = memoWalkNote.match(
+    /([가-힣0-9]+역)(?:\s*([\d,]+)\s*m)?[^.\n]{0,12}?도보\s*(?:약\s*)?(\d{1,2})\s*분/,
+  );
+  const memoDistOnlyMatch = !memoWalkMatch
+    ? memoWalkNote.match(/([가-힣0-9]+역)\s*(?:약\s*)?(\d{2,4})\s*m/i)
+    : null;
+  const memoStName = String(
+    ssot?.station_name || memoWalkMatch?.[1] || memoDistOnlyMatch?.[1] || '',
+  ).trim();
+  const memoStDistM = Number(
+    memoWalkMatch?.[2]?.replace(/,/g, '') || memoDistOnlyMatch?.[2] || 0,
+  );
+  const memoStMin = Number(
+    ssot?.station_walk_min ||
+      memoWalkMatch?.[3] ||
+      (memoStDistM > 0 ? Math.max(1, Math.ceil((memoStDistM * 1.3) / 80)) : 0),
+  );
   if (mergedStations.length > 0) {
     const primary = mergedStations[0];
     const isSameMemoStation =
@@ -693,17 +713,36 @@ export function buildBasicLocationRightData(
     }
     transitVal = parts.join(' · ');
   } else if (memoStName && memoStMin > 0) {
-    transitVal = `${memoStName} 도보 ${memoStMin}분`;
+    transitVal =
+      memoStDistM > 0
+        ? `${memoStName} ${memoStDistM.toLocaleString('ko-KR')}m, 도보 약 ${memoStMin}분 (중개사 제공)`
+        : `${memoStName} 도보 약 ${memoStMin}분 (중개사 제공)`;
   }
 
-  // 3) 도로·접근성
-  const roadSideRaw =
+  // 3) 도로·접근성 (ChatGPT T2-05 R10: Preserve explicit broker memo road widths/class like '12m·6m 도로(중로각지)' ahead of conflicting ledger '광대세각')
+  const memoRoadNote = String(
+    (brokerExtras as any)?.road_contact_note ||
+      (ssot as any)?.memo_road_contact_note ||
+      (building as any)?.memoRoadContactNote ||
+      '',
+  ).trim();
+  const rawLedgerRoadSide =
     landUsePlan?.roadAccess ||
     landUsePlan?.roadSide ||
     ssot?.road_condition ||
     ssot?.road_side ||
     building?.road_condition ||
     null;
+  const hasMemoVsLedgerRoadConflict =
+    Boolean(memoRoadNote) &&
+    Boolean(rawLedgerRoadSide) &&
+    /중로|소로|\d+m/.test(memoRoadNote) &&
+    /^광대/.test(String(rawLedgerRoadSide).trim());
+  const roadSideRaw = hasMemoVsLedgerRoadConflict
+    ? `${memoRoadNote} (중개사 제공 · 공부상 ${String(rawLedgerRoadSide).trim()} 대조 필요)`
+    : memoRoadNote && !rawLedgerRoadSide
+      ? memoRoadNote
+      : rawLedgerRoadSide;
   const {
     rowText: roadAccessVal,
     roadSummaryShort,

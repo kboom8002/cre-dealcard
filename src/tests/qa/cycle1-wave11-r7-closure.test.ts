@@ -312,7 +312,7 @@ describe('Cycle 1 Wave 11 (R7 Full Closure — T1/T2 P0 & P1 Permanent Regressio
         ],
         leaseConditionCards: [
           {
-            title: '무상임대(렌트프리) 조건 확인',
+            title: '렌트프리 조건 확인',
             body: '1층 1회 2개월(2027년 3월 31일까지) 렌트프리 (첫해 일회성 800만 원 차감 반영)',
           },
         ],
@@ -320,7 +320,7 @@ describe('Cycle 1 Wave 11 (R7 Full Closure — T1/T2 P0 & P1 Permanent Regressio
       'TEST-01',
     );
     expect(pdfHtml).toContain('5개 호실(임대 3·공실 1·자가 1)');
-    expect(pdfHtml).toContain('무상임대(렌트프리) 조건 확인');
+    expect(pdfHtml).toContain('렌트프리 조건 확인');
     expect(pdfHtml).toContain('첫해 일회성 800만 원 차감 반영');
   });
 });
