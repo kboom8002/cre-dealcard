@@ -201,20 +201,25 @@ export function projectImDisplaySnapshot(
     (Array.isArray(body.pnus) && body.pnus.length > 1) ||
     (Array.isArray(ssot.pnus) && ssot.pnus.length > 1);
 
-  // IM14.3 P0 Fix: Multi-parcel land area uses summed verified parcel areas (or explicit ssot total), NEVER Math.max!
+  // IM14.3 P0 Fix + ChatGPT T2-03/04 (R10):
+  // Multi-parcel land area uses summed verified parcel areas ONLY when it does not conflict
+  // with an explicitly adopted broker/SSoT land area (e.g. broker chose "메모 값 유지" 141.23㎡ vs ledger 730.80㎡).
+  const explicitSsotLandSqm =
+    num(ssot.land_area_sqm ?? ssot.land_area_m2 ?? body.land_area_sqm ?? body.landAreaSqm) ||
+    num(factsLand.landAreaSqm);
+  const hasMultiParcelAreaConflict =
+    explicitSsotLandSqm > 0 &&
+    summedParcelAreaSqm > 0 &&
+    Math.abs(summedParcelAreaSqm - explicitSsotLandSqm) / Math.max(1, explicitSsotLandSqm) >= 0.15;
   const rawLandSqm = isMultiParcel
-    ? summedParcelAreaSqm ||
-      num(ssot.land_area_sqm ?? ssot.land_area_m2) ||
-      num(factsLand.landAreaSqm) ||
+    ? (hasMultiParcelAreaConflict ? explicitSsotLandSqm : summedParcelAreaSqm || explicitSsotLandSqm) ||
       num(hero.landAreaM2 ?? hero.landArea) ||
       num(br.platArea)
     : num(
-        br.platArea ||
-          ssot.land_area_sqm ||
-          ssot.land_area_m2 ||
+        explicitSsotLandSqm ||
+          br.platArea ||
           hero.landAreaM2 ||
-          hero.landArea ||
-          factsLand.landAreaSqm,
+          hero.landArea,
       );
   const landSqm = rawLandSqm > 0 ? Math.round(rawLandSqm * 100) / 100 : 0;
   const landPyExact2 = landSqm > 0 ? Math.round(sqmToPyeong(landSqm) * 100) / 100 : 0;

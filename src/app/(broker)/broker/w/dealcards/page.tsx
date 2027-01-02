@@ -553,6 +553,8 @@ function DealCardsWorkspaceInner() {
       !summaryLoadError &&
       !missingTargetDismissed &&
       !selectedMemoOnly &&
+      !isNewParam &&
+      !isFreshParam &&
       !(userInteractedRef.current && selectedExistsInItems) &&
       ((buildingIdParam && !hasBuildingTargetMatch) || (memoIdParam && !hasMemoTargetMatch))
   );

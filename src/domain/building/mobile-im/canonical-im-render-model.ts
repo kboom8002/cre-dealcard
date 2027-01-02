@@ -318,10 +318,12 @@ export function resolveCanonicalImMgmtFeeManwon(docLike: Record<string, any> | n
   }
   const memoText = String(docLike.memo ?? docLike.body?.memo ?? docLike.memoText ?? '').trim();
   if (memoText) {
-    const mgmtM = memoText.match(/관리비\s*(?:월\s*)?([\d,.]+)\s*만\s*원?/);
+    const mgmtM = memoText.match(
+      /(?:건물\s*전체\s*)?(?:월\s*)?관리비(?:\s*(?:수입|합계|전체))?\s*[:：]?\s*(?:월\s*)?(?:약\s*)?([\d,.]+)\s*(?:만\s*원?|(?=\s*(?:별도|포함|수준|선|내외|[,/·(\n]|$)))/,
+    );
     if (mgmtM) {
       const parsed = Number(mgmtM[1].replace(/,/g, ''));
-      if (Number.isFinite(parsed) && parsed > 0) return Math.round(parsed * 10) / 10;
+      if (Number.isFinite(parsed) && parsed > 0 && parsed < 10_000) return Math.round(parsed * 10) / 10;
     }
   }
   return 0;
@@ -340,22 +342,54 @@ export function hasUnresolvedLedgerMismatch(docLike: Record<string, any> | null 
     body.areaMismatchWarning === true ||
     body.brokerOverrideAreaMismatch === true ||
     body.publicLedgerStatus === 'mismatch' ||
+    body.publicLedgerStatus === 'mismatch_unresolved' ||
+    docLike.publicLedgerStatus === 'mismatch' ||
+    docLike.publicLedgerStatus === 'mismatch_unresolved' ||
     ssot.ledger_mismatch_unresolved === true ||
-    ssot.area_source === 'broker_memo_unverified'
+    ssot.area_source === 'broker_memo_unverified' ||
+    Boolean(body.ledgerConflictCandidate || docLike.ledgerConflictCandidate)
   ) {
     return true;
   }
+  const parcelsArr = Array.isArray(body.parcels)
+    ? body.parcels
+    : Array.isArray(ssot.parcels)
+      ? ssot.parcels
+      : Array.isArray(docLike.parcels)
+        ? docLike.parcels
+        : [];
+  const parcelSumSqm =
+    parcelsArr.length >= 2
+      ? parcelsArr.reduce((acc: number, p: any) => acc + (Number(p?.areaM2 ?? p?.areaSqm ?? p?.area_sqm ?? 0) || 0), 0)
+      : 0;
   const ledgerLandSqm = Number(
     body.enrichment?.landUsePlan?.landAreaSqm ??
+      body.enrichment?.landUsePlan?.landArea ??
       body.enrichment?.buildingRegister?.platArea ??
+      parcelSumSqm ??
       0,
   );
-  const enteredLandSqm = Number(ssot.land_area_sqm ?? body.land_area_sqm ?? 0);
+  const enteredLandSqm = Number(
+    ssot.land_area_sqm ??
+      ssot.landAreaSqm ??
+      body.land_area_sqm ??
+      body.landAreaSqm ??
+      docLike.basicImDocument?.facts?.land?.landAreaSqm ??
+      0,
+  );
   if (
     ledgerLandSqm > 10 &&
     enteredLandSqm > 10 &&
-    Math.abs(enteredLandSqm - ledgerLandSqm) / ledgerLandSqm > 0.15 &&
-    ssot.ledger_applied !== true
+    Math.abs(enteredLandSqm - ledgerLandSqm) / Math.max(1, enteredLandSqm) > 0.15 &&
+    ssot.ledger_applied !== true &&
+    body.ledgerApplied !== true
+  ) {
+    return true;
+  }
+  if (
+    parcelSumSqm > 10 &&
+    enteredLandSqm > 10 &&
+    Math.abs(enteredLandSqm - parcelSumSqm) / Math.max(1, enteredLandSqm) > 0.15
   ) {
     return true;
   }

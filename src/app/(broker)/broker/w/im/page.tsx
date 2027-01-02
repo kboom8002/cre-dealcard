@@ -3219,8 +3219,15 @@ function ImWorkspaceInner() {
     ) {
       return;
     }
+    const canReuseCleanExistingTarget = Boolean(
+      UUID_REGEX.test(existingBid) &&
+        currentItem.documentId &&
+        !currentItem.isDirty &&
+        !currentItem.hasUnpublishedEdits
+    );
     const target =
-      isPublishedDirty && exportEditionScope === "published" && UUID_REGEX.test(existingBid)
+      canReuseCleanExistingTarget ||
+      (isPublishedDirty && exportEditionScope === "published" && UUID_REGEX.test(existingBid))
         ? { buildingId: existingBid, documentId: currentItem.documentId }
         : await ensureProvisionedImTarget("슬라이드 편집", {
             forceDraft: isPublishedDirty,

@@ -418,17 +418,43 @@ export function scanFieldStaleItems(
       immediateParenSuffix,
     } = extractYieldContextWindow(text, idx, endIdx);
     const immediateRfContext = `${immediateSubClausePrefix} ${immediateParenSuffix}`;
+    const afterLastParenPrefix = immediateSubClausePrefix.replace(/^[^)]*\)/, "");
     const isSteadyStateYieldContext =
+      !/첫\s*해/.test(afterLastParenPrefix) &&
       /2년\s*차\s*(?:부터|이후)|정상\s*수납\s*(?:시|기준|이후)|1회성\s*(?:무상|렌트\s*프리)\s*종료\s*후/.test(
-        `${shortPrefix} ${immediateSubClausePrefix}`,
+        afterLastParenPrefix,
       );
-    if (
-      isSteadyStateYieldContext &&
-      facts.steadyStateYieldPct &&
-      facts.steadyStateYieldPct > 0 &&
-      Math.abs(facts.steadyStateYieldPct - val) <= 0.04
-    ) {
-      continue;
+    if (isSteadyStateYieldContext) {
+      const steadyYield = Number(facts.steadyStateYieldPct ?? 0);
+      if (steadyYield > 0) {
+        if (Math.abs(steadyYield - val) <= 0.04) {
+          continue;
+        }
+        const expectedDisplay = `${steadyYield.toFixed(2)}%`;
+        items.push({
+          id: `${field}:pct:${idx}:${token}`,
+          field,
+          kind: "rent_free_yield",
+          token,
+          targetLabel: "2년차 이후 수익률",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: idx,
+          end: endIdx,
+        });
+        continue;
+      }
+      // ChatGPT T2-01/02 (R10): Never corrupt a Year 2+ steady-state yield token back into nominal contract yield
+      // when mixed rent-free is active (e.g. 2.93% must never be overwritten with 3.00%).
+      if (
+        (facts.rentFreeAnnualDeductionManwon ?? 0) > 0 &&
+        Number.isFinite(facts.calculatedYield) &&
+        facts.calculatedYield > 0 &&
+        val < facts.calculatedYield &&
+        val >= (facts.rentFreeAdjustedYieldPct ?? 0) - 0.05
+      ) {
+        continue;
+      }
     }
     const hasNegatedRf = RENT_FREE_NEGATION_RE.test(immediateRfContext);
     const isImmediateRentFreeYield =

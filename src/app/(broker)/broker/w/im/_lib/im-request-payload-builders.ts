@@ -172,6 +172,22 @@ export function buildImQuickGenerateRequestPayload(
           ).estimatedMonthlyMgmtFeeManwon,
         }
       : {}),
+    ...((originItem as { transportNote?: string } | undefined)?.transportNote
+      ? { transportNote: (originItem as { transportNote?: string }).transportNote }
+      : {}),
+    ...((originItem as { memoRoadContactNote?: string } | undefined)?.memoRoadContactNote
+      ? { memoRoadContactNote: (originItem as { memoRoadContactNote?: string }).memoRoadContactNote }
+      : {}),
+    ...((originItem as { publicLedgerStatus?: string } | undefined)?.publicLedgerStatus
+      ? { publicLedgerStatus: (originItem as { publicLedgerStatus?: string }).publicLedgerStatus }
+      : {}),
+    ...((originItem as { ledgerConflictCandidate?: unknown } | undefined)?.ledgerConflictCandidate
+      ? {
+          ledgerConflictCandidate: (
+            originItem as { ledgerConflictCandidate?: unknown }
+          ).ledgerConflictCandidate,
+        }
+      : {}),
     // 헌법 §1 (v1.2): IM은 항상 지번 전체·상세 공개 단일 모드(소유주 직통 연락처만 비공개)
     disclosurePolicy: {
       hideAddressDetail: false,

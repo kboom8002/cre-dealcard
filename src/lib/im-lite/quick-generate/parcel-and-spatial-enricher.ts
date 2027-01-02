@@ -242,12 +242,30 @@ export async function enrichParcelsAndSpatialContext(params: {
   const resolvedAllPnus = Array.from(new Set([...parcelSummary.pnus, ...candidateAllPnus])).filter(
     (p) => /^\d{19}$/.test(p),
   );
+  // ChatGPT T2-03/04/09 (R10): If broker adopted an explicit landAreaSqm (e.g. "메모 값 유지" 141.23㎡)
+  // that conflicts with multi-parcel public ledger sum (730.80㎡) by >= 15% (and is NOT simply parcel 1 alone),
+  // NEVER show conflicting 730.80㎡ sub-parcel areas under 141.23㎡ and flag unresolved mismatch!
   if (parcelSummary.isMulti && parcelSummary.totalAreaM2 && parcelSummary.totalAreaM2 > 0) {
     const firstParcelArea = Number(normalizedParcels[0]?.areaM2 || 0);
-    if (
-      !(Number(landAreaSqmInput) > 0) ||
-      (firstParcelArea > 0 && Math.abs(Number(landAreaSqmInput) - firstParcelArea) <= 1.0)
-    ) {
+    const explicitInputLand = Number(landAreaSqmInput);
+    const isSingleParcelFirstMatch =
+      firstParcelArea > 0 &&
+      Number.isFinite(explicitInputLand) &&
+      explicitInputLand > 0 &&
+      Math.abs(explicitInputLand - firstParcelArea) <= 1.0;
+    const isMultiParcelAreaConflict =
+      Number.isFinite(explicitInputLand) &&
+      explicitInputLand > 0 &&
+      !isSingleParcelFirstMatch &&
+      Math.abs(parcelSummary.totalAreaM2 - explicitInputLand) / Math.max(1, explicitInputLand) >= 0.15;
+    if (isMultiParcelAreaConflict) {
+      normalizedParcels = normalizedParcels.map((p) => {
+        const { areaM2: _dropArea, ...rest } = p as any;
+        return { ...rest, areaConflictWithBrokerMemo: true };
+      });
+      body.ledgerMismatchWarning = true;
+      body.publicLedgerStatus = 'mismatch_unresolved';
+    } else if (!(explicitInputLand > 0) || isSingleParcelFirstMatch) {
       effectiveLandSqm = parcelSummary.totalAreaM2;
     }
   }

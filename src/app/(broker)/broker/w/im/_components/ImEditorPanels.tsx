@@ -12,6 +12,7 @@ import {
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import { simulateJeonseToMonthlyConversion } from "@/lib/rent-roll/convert-incomplete-to-unconfirmed";
+import { computeRentFreeEffectiveYieldSummary } from "@/lib/rent-roll/summarize-contracts";
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 
 const RentRollUnifiedIntake = dynamic(
@@ -731,15 +732,25 @@ export function ImEditorPanels({
         monthlyRentManwon: getRentRollRowMonthlyRentManwon(r),
         depositManwon: getRentRollRowDepositManwon(r),
       }));
-    const rentFreeAnnualDeductionManwon = computeRentFreeAnnualDeductionFromRentRoll(
+    const rfSummary = computeRentFreeEffectiveYieldSummary(
       rentRoll as unknown as ReadonlyArray<Record<string, unknown>>,
-    );
-    const rentFreeAdjustedYieldPct = computeRentFreeAdjustedYieldPct({
       askingPriceManwon,
       totalDepositManwon,
-      totalRentManwon,
-      rentFreeAnnualDeductionManwon,
-    });
+    );
+    const rentFreeAnnualDeductionManwon =
+      rfSummary.firstYearDeductionManwon > 0
+        ? rfSummary.firstYearDeductionManwon
+        : computeRentFreeAnnualDeductionFromRentRoll(
+            rentRoll as unknown as ReadonlyArray<Record<string, unknown>>,
+          );
+    const rentFreeAdjustedYieldPct =
+      rfSummary.effectiveYieldPct ??
+      computeRentFreeAdjustedYieldPct({
+        askingPriceManwon,
+        totalDepositManwon,
+        totalRentManwon,
+        rentFreeAnnualDeductionManwon,
+      });
     const parsedGfaSqm = Number(String(gfaSqm || "").replace(/,/g, ""));
     const parsedLandSqm = Number(String(landAreaSqm || "").replace(/,/g, ""));
     const baseFacts: Omit<LiveImNumericFacts, "factRevision"> = {
@@ -751,6 +762,11 @@ export function ImEditorPanels({
       ...(Number.isFinite(parsedLandSqm) && parsedLandSqm > 0 ? { landAreaSqm: parsedLandSqm } : {}),
       rentFreeAnnualDeductionManwon,
       rentFreeAdjustedYieldPct,
+      rentFreeIsOneTimeOrFirstYear: rfSummary.isOneTimeOrFirstYear,
+      rentFreeHasMixedRecurrence: rfSummary.hasMixedRecurrence,
+      ...(rfSummary.steadyStateYieldPct != null && rfSummary.steadyStateYieldPct > 0
+        ? { steadyStateYieldPct: rfSummary.steadyStateYieldPct }
+        : {}),
       capRatePct,
       expectedYieldPct: computedExpectedYield,
       expectedRentManwon: computedExpectedRent,
@@ -2888,13 +2904,28 @@ export function ImEditorPanels({
               >
                 핵심 장점 3가지 · 담당 중개사 안내
               </span>
-              {!allAxiosHighlightsEmpty && (
-                <span className="text-sm font-bold px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A]">
-                  {axiosHighlights.some((h) => (h as { source?: string })?.source === "ai_generated")
-                    ? "AI 장점 작성됨"
-                    : "딜카드 장점 반영됨"}
-                </span>
-              )}
+              {!allAxiosHighlightsEmpty && (() => {
+                const filled = axiosHighlights.filter((h) => Boolean(h?.headline?.trim() || h?.brief?.trim()));
+                const dealCardCount = filled.filter(
+                  (h) => (h as { source?: string })?.source === "dealcard_preserved",
+                ).length;
+                const aiCount = filled.filter(
+                  (h) => (h as { source?: string })?.source === "ai_generated",
+                ).length;
+                const label =
+                  dealCardCount > 0 && dealCardCount === filled.length
+                    ? "딜카드 장점 반영됨"
+                    : dealCardCount > 0 && aiCount > 0
+                      ? `딜카드 장점 ${dealCardCount}/${filled.length} 반영`
+                      : aiCount > 0
+                        ? "AI 장점 작성됨"
+                        : "중개사 작성 장점";
+                return (
+                  <span className="text-sm font-bold px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A]">
+                    {label}
+                  </span>
+                );
+              })()}
             </span>
           }
           headerAction={
