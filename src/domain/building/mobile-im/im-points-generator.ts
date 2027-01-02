@@ -29,6 +29,7 @@ import {
 import { normalizeTerminology } from "@/domain/building/mobile-im/terminology-normalizer";
 import {
   detectStaleHighlightNumbers,
+  hasStaleFinancialHighlight,
   type LiveImNumericFacts,
 } from "@/domain/building/mobile-im/highlight-number-parity";
 import {
@@ -334,6 +335,17 @@ export async function generateImPointsWithSsotFallback(
       }
     : input;
   const factSheet = buildAuthoritativeImFactSheet(factInput);
+  const rfContextText = `${String(input.rentRollSummary ?? "")} ${String(input.memoHighlights ?? "")}`;
+  const hasOneTimeRfCue =
+    factSheet.rentFreeAnnualDeductionManwon > 0 &&
+    /(?:렌트\s*프리|무상\s*임대)[^|\n]{0,48}(?:최초|첫해|입주\s*첫해|일회성|1회성|1회\s*\d|\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-./]\d{1,2}[-./]\d{1,2}\s*(?:까지|종료))|(?:최초|첫해|입주\s*첫해|일회성|1회성)[^|\n]{0,24}(?:렌트\s*프리|무상\s*임대)/.test(
+      rfContextText,
+    );
+  const hasAnnualRfCue =
+    factSheet.rentFreeAnnualDeductionManwon > 0 &&
+    /(?:매년|(?:^|[\s(·,/|])연\s*\d+\s*개월)[^|\n]{0,24}(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)[^|\n]{0,24}(?:매년|(?:^|[\s(·,/|])연\s*\d+\s*개월)/.test(
+      rfContextText,
+    );
   const publishGateLiveFacts: LiveImNumericFacts = {
     askingPriceManwon: factSheet.askingPriceManwon,
     totalDepositManwon: factSheet.totalDepositManwon,
@@ -341,6 +353,8 @@ export async function generateImPointsWithSsotFallback(
     calculatedYield: factSheet.grossYieldPct,
     rentFreeAnnualDeductionManwon: factSheet.rentFreeAnnualDeductionManwon,
     rentFreeAdjustedYieldPct: factSheet.rentFreeAdjustedYieldPct,
+    rentFreeIsOneTimeOrFirstYear: hasOneTimeRfCue,
+    rentFreeHasMixedRecurrence: hasOneTimeRfCue && hasAnnualRfCue,
     capRatePct: factSheet.netYieldPct,
     gfaSqm: factSheet.gfaSqm,
   };
@@ -509,6 +523,14 @@ export async function generateImPointsWithSsotFallback(
             );
           }
         }
+        if (
+          publishGateLiveFacts.rentFreeIsOneTimeOrFirstYear &&
+          hasStaleFinancialHighlight([{ headline: pt.title, brief: pt.body }], publishGateLiveFacts)
+        ) {
+          allForbidden.push(
+            "일회성/첫해 렌트프리를 '연 N개월'·'연 X만 원 차감'으로 반복 표기 금지 — '첫해 N개월'·'첫해 X만 원 차감'으로 표기하세요",
+          );
+        }
         if (titleVal.exceedsLength || bodyVal.exceedsLength) {
           lengthExceeded = true;
         }
@@ -612,9 +634,16 @@ export async function generateImPointsWithSsotFallback(
         { headline: candidateTitleNorm, brief: candidateBodyNorm },
         publishGateLiveFacts,
       );
-      if (finalStaleParity.unresolvedStale) {
+      if (
+        finalStaleParity.unresolvedStale ||
+        (publishGateLiveFacts.rentFreeIsOneTimeOrFirstYear &&
+          hasStaleFinancialHighlight(
+            [{ headline: candidateTitleNorm, brief: candidateBodyNorm }],
+            publishGateLiveFacts,
+          ))
+      ) {
         warnings.push(
-          `발행 게이트 수치 정합성 불일치(${finalStaleParity.staleTokens.join(", ")})가 감지되어 검증 후보로 자동 대체되었습니다.`,
+          `발행 게이트 수치·렌트프리 정합성 불일치(${finalStaleParity.staleTokens.join(", ") || "일회성 렌트프리 연간 오표기"})가 감지되어 검증 후보로 자동 대체되었습니다.`,
         );
         return null;
       }

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-02T02:08:23.504Z",
-  "aggregateSha256": "a3b405928f968d52b5f4746ef0e001aa60b638745a268ff171f7158132cb14b4",
+  "updatedAt": "2027-01-02T06:18:13.065Z",
+  "aggregateSha256": "4c0045887696c6021d0c7b6d047ebe223fa910fb82a72ce46b08353f0626e488",
   "files": {
     "src/ai/model-selector.ts": "708f3142c39ea6555df31fb836e194055154b835614892e51e8484568f973e20",
-    "src/ai/prompts/broker-deal-card.ts": "50276c8f12fd09a0dd1649787aafbc6a662e48e6a8e6610539d9bf31245f9ac1",
+    "src/ai/prompts/broker-deal-card.ts": "cb4eb8348efdb25276279c2765d7dbef46381083266343dbe1c144d9141a026f",
     "src/ai/prompts/buyer-intent.ts": "72bd976d53267104c83a3a1eb808fc310f6a3d1f5bf8914b20a4640f76bb1fcd",
     "src/ai/prompts/campaign-copy.ts": "475936df3255b23b3984d527db5ff7e4b12053f794b203403b62faab08246f8e",
     "src/ai/prompts/deal-curiosity-report.ts": "b4c3d3faf637bed5c09fcacf54442854a04e8f3eb62e6dc2ec9dd7d740160249",
@@ -29,7 +29,7 @@
     "src/ai/prompts/v9/stylebook.ts": "0d6e347aa68569ddb3cbab29ea6e9bc990e044a7aa66f735bba65dea24c7863f",
     "src/ai/prompts/visual-classification.ts": "4fa3c52f80c896e9b1876c7720079c96483c823161c7fad2066e49d73e78b8bd",
     "src/ai/schemas/api-building-radar.ts": "7f508502b6847455c4503fd229259b6343097d532346a0f294b35be05534e659",
-    "src/ai/schemas/broker-deal-card.ts": "3f05ab3c6288a66309b9db5887414c971bac19d5e7c27dc9f8a719d491991427",
+    "src/ai/schemas/broker-deal-card.ts": "19ee32db4b618c1d916d9ec2fd8d8b837a7cde0adb26366b5a3124759afb6d63",
     "src/ai/schemas/building-mini-truth.ts": "5a0551e47e5f8ae1a8eeaa03fde08fc107999e5e8061688a5a512e4c40ed9fa3",
     "src/ai/schemas/buyer-intent.ts": "d405dc4a8e5e1b3f3e9e922ba48eced7d96a2e363e23405841f296fbb727b918",
     "src/ai/schemas/deal-curiosity-report.ts": "13315ae63f763720cec76807503aa8371d48dd51a762ac891573b145b5e9358f",

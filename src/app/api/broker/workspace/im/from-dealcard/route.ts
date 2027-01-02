@@ -40,6 +40,7 @@ import { parseKoreanPriceKrw } from "@/lib/deal-card/price-band";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { computeRentFreeAnnualDeductionFromRentRoll } from "@/domain/building/mobile-im/highlight-number-parity";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
+import { resolveDealCardSubPosture } from "@/domain/deal-card/fact-frame";
 import { stripLotNumberForPublicCopy } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import {
   getWorkspaceItemByAnyId,
@@ -800,6 +801,15 @@ export async function POST(req: NextRequest) {
           }
         : {}),
       ...(seedHeadlines.length > 0 ? { seedHeadlines } : {}),
+      dealCardSubPosture: resolveDealCardSubPosture({
+        posture:
+          card4.posture === "owner_occupied" || card4.posture === "value_add"
+            ? card4.posture
+            : "income",
+        memoText: memoText || undefined,
+        use: card4.use || undefined,
+        askingPriceKrw: askingPriceManwon > 0 ? askingPriceManwon * 10_000 : undefined,
+      }),
       ...(typeof card4.dealNote === "string" && card4.dealNote.trim().length > 0
         ? { dealCardDealNote: card4.dealNote.trim() }
         : {}),
