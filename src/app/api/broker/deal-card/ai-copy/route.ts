@@ -75,6 +75,7 @@ import {
   type DealCardPointCandidate,
 } from '@/lib/deal-card/ai-copy-schema';
 import {
+  DEAL_CARD_HEADLINE_MAX,
   DEAL_CARD_LINE_MAX,
   GENERIC_POINT_FALLBACKS,
   deriveDealCardHeadline,
@@ -1137,8 +1138,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Wave 14C (Pillar 4 live catch): Deduplicate points that verbatim repeat result.dealNote (e.g. "일부 층 명도 소송 진행 중")
-    if (result.points && result.dealNote?.text) {
-      const dealNoteCore = result.dealNote.text.replace(/^참고:\s*/, '').replace(/\s+/g, '');
+    if (result.points && typeof result.dealNote === 'string' && result.dealNote.trim()) {
+      const dealNoteCore = result.dealNote.replace(/^참고:\s*/, '').replace(/\s+/g, '');
       const reserveTexts = (result.pointCandidates || [])
         .map((c) => c.text)
         .filter((t) => {
