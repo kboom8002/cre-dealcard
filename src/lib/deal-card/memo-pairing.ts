@@ -3183,8 +3183,9 @@ export function extractCompactVacancyPhrase(text: string, posture?: string): str
     return hasStopOp ? `${fl} 일부 공실·영업 중단` : `${fl} 일부 공실, ${suffix}`;
   }
   // ChatGPT T1-02 (R5/R6) & Wave 14C: Match direct OR parenthesized partial vacancy ("4층 반은 공실", "4층 보7천 월290 (반은 공실")
+  // Never cross an earlier "공실" ("4층 공실로 부분 공실" is building-level partial vacancy, NOT partial-floor!)
   const partialFloorVac = src.match(
-    /(?<!총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)(?:[^\n;]{0,24}[(\s])?(?:은|는|이|가|현재)?\s*(?:일부|절반만|절반은|절반|반만|반\s*만|반은|반\s*은|반쪽|부분|후면|전면|앞쪽|뒤쪽|측면|좌측|우측|반\s*층|\d+\s*호)\s*(?:은|는|이|가|만)?\s*(?:공실|비어)(?!\s*(?:없|아님|않))/,
+    /(?<!총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)(?:\s*(?:은|는|이|가|현재)?\s*|(?:(?!공실)[^\n;]){0,24}\(\s*)(?:일부|절반만|절반은|절반|반만|반\s*만|반은|반\s*은|반쪽|부분|후면|전면|앞쪽|뒤쪽|측면|좌측|우측|반\s*층|\d+\s*호)\s*(?:은|는|이|가|만)?\s*(?:공실|비어)(?!\s*(?:없|아님|않))/,
   );
   if (partialFloorVac) {
     const fl = partialFloorVac[1].replace(/\s+/g, "");
