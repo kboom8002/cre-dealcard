@@ -513,7 +513,7 @@ export function ImPreviewPane({
                       )}
                       {hasRentFreeEffectiveDiff && (
                         <span className="block text-[#475569] font-medium whitespace-nowrap">
-                          {`${rentFreeSummary.yieldRowLabel} ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}%${
+                          {`${rentFreeSummary.yieldRowLabel || "렌트프리 반영 시"} ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}%${
                             rentFreeSummary.hasMixedRecurrence && rentFreeSummary.steadyStateYieldPct != null
                               ? ` · 2년차부터 ${rentFreeSummary.steadyStateYieldPct.toFixed(2)}%`
                               : ""
