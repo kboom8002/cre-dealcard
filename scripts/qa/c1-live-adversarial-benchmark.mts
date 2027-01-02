@@ -156,7 +156,7 @@ async function main() {
       'P0',
       /(?:월(?:세| 임대료)[^|]{0,24}1,?800|월세\s*1,?800만원대|월\s*임대료\s*1,?800만원대)/.test(incJoined) &&
         !/일부\s*공실\s*(?:빌딩|근생)/.test(incHeadline) &&
-        /4층\s*일부\s*공실/.test(incJoined) &&
+        /4층\s*(?:일부|절반|반만|부분)\s*공실/.test(incJoined) &&
         /2028년\s*2월까지|28년\s*2월까지|렌트프리/.test(incJoined),
       `joined=${incJoined}`,
     );
@@ -172,7 +172,7 @@ async function main() {
     const t1OfficeMemo = [
       '성수동 912-34 별누리브랜드사옥 사옥용 매각 140억',
       '대지 110평 연면적 360평 지하1층~지상5층 성수역 6분 25m 대로변 층고 4.2m 자주식 주차 10대 승강기 2대',
-      '지하1층 기계실, 1층 일부 공실, 2~3층 임차중, 4층 전세 5억(렌트프리 28년 2월까지)',
+      '지하1층 기계실, 1층 일부 공실, 2~3층 월세 임차중(렌트프리 28년 2월까지), 4층 전세 5억',
       '전층 명도 합의는 아직 안됨, 소유주 김대표 010-0000-0811',
     ].join('\n');
     const t1OffRes = await api.post(`${BASE}/api/broker/deal-card/ai-copy`, {

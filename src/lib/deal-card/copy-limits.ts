@@ -74,6 +74,7 @@ const MONO_STEM_COMPLETION_RULES: ReadonlyArray<{ prevRe: RegExp; stem: string; 
 const POLARITY_TAIL_NOUNS = new Set([
   '없음', '무', '불요', '면제', '제로',
   '전', '미합의', '미확정', '미협의', '미정', '불가', '미확인', '제외', '별도', '미만',
+  '필요', '안됨', '아직',
 ]);
 const ORPHAN_LEADING_FRAGMENT_RE =
   /^(?:(?:대지|연면적|전용|토지)?\s*(?:규모|면적|평|㎡|대|층|원|만|억)?의|의|및|와|과|로|으로)\s+/u;

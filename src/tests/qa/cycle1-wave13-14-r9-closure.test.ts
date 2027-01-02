@@ -23,7 +23,11 @@ import {
   sumMemoDepositAndJeonseManwon,
 } from '@/lib/deal-card/memo-pairing';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
-import { resolveEffectiveRentRollStatus } from '@/lib/rent-roll/summarize-contracts';
+import {
+  computeRentFreeEffectiveYieldSummary,
+  resolveEffectiveRentRollStatus,
+} from '@/lib/rent-roll/summarize-contracts';
+import { detectStaleHighlightNumbers } from '@/domain/building/mobile-im/highlight-number-parity';
 import { mergeWorkspaceDealCard } from '@/lib/workspace/summary/get-summary-mergers';
 import {
   buildDealCardFactBook,
@@ -278,6 +282,40 @@ describe('Cycle 1 Wave 13–14 — R9 Closure & Pillars 1–3 Structural Invaria
       expect(
         resolveEffectiveRentRollStatus({ floor: '3층', status: 'owner_use', depositManwon: 0, monthlyRentManwon: 0 }),
       ).toBe('owner');
+
+      // Wave 14D: Post-truncation polarity guard & mixed RF steady-state 2.13% highlight parity
+      const postTrunc = finalizeDealCardCopyLine('4층 렌트프리 2028년 2월까지, 전층 명도 합의 필요', {
+        isHeadline: false,
+        factContext: '4층 전세 5억(렌트프리 28년 2월까지), 전층 명도 합의는 아직 안됨',
+      });
+      expect(postTrunc.line).not.toMatch(/명도\s*합의(?!\s*전)/);
+
+      const rfSum = computeRentFreeEffectiveYieldSummary(
+        [
+          { floor: '1층', status: 'occupied', depositManwon: 10000, monthlyRentManwon: 1100, note: '2027년 2월 28일 일회성 무상 종료' },
+          { floor: '2층', status: 'occupied', depositManwon: 8000, monthlyRentManwon: 900, rentFreeMonthsPerYear: 1, note: '매년 1개월 렌트프리' },
+        ],
+        1_100_000,
+        18_000,
+      );
+      const staleCheck = detectStaleHighlightNumbers(
+        {
+          headline: '보증금 1억 8,000만 원 · 월 임대료 2,000만 원',
+          brief: `실투자금 108억 2,000만 원 기준 실투자 수익률은 2.22%입니다. 1층 1회 2개월(2027년 2월 28일까지)·2층 연 1개월 렌트프리 반영 시 첫해 ${rfSum.effectiveYieldPct?.toFixed(2)}%, 2년차부터 ${rfSum.steadyStateYieldPct?.toFixed(2)}%입니다.`,
+        },
+        {
+          askingPriceManwon: 1_100_000,
+          totalDepositManwon: 18_000,
+          totalRentManwon: 2_000,
+          calculatedYield: 2.22,
+          rentFreeAnnualDeductionManwon: rfSum.firstYearDeductionManwon,
+          rentFreeAdjustedYieldPct: rfSum.effectiveYieldPct ?? undefined,
+          steadyStateYieldPct: rfSum.steadyStateYieldPct ?? undefined,
+          rentFreeIsOneTimeOrFirstYear: rfSum.isOneTimeOrFirstYear,
+          rentFreeHasMixedRecurrence: rfSum.hasMixedRecurrence,
+        },
+      );
+      expect(staleCheck.unresolvedStale).toBe(false);
     });
   });
 });

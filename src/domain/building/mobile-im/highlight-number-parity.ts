@@ -418,6 +418,18 @@ export function scanFieldStaleItems(
       immediateParenSuffix,
     } = extractYieldContextWindow(text, idx, endIdx);
     const immediateRfContext = `${immediateSubClausePrefix} ${immediateParenSuffix}`;
+    const isSteadyStateYieldContext =
+      /2년\s*차\s*(?:부터|이후)|정상\s*수납\s*(?:시|기준|이후)|1회성\s*(?:무상|렌트\s*프리)\s*종료\s*후/.test(
+        `${shortPrefix} ${immediateSubClausePrefix}`,
+      );
+    if (
+      isSteadyStateYieldContext &&
+      facts.steadyStateYieldPct &&
+      facts.steadyStateYieldPct > 0 &&
+      Math.abs(facts.steadyStateYieldPct - val) <= 0.04
+    ) {
+      continue;
+    }
     const hasNegatedRf = RENT_FREE_NEGATION_RE.test(immediateRfContext);
     const isImmediateRentFreeYield =
       !hasNegatedRf &&
@@ -467,7 +479,11 @@ export function scanFieldStaleItems(
           Number.isFinite(facts.calculatedYield) &&
           facts.calculatedYield > 0 &&
           Math.abs(facts.calculatedYield - val) <= 0.03;
-        if (!matchesNominalCurrent) {
+        const matchesSteadyState =
+          Boolean(facts.steadyStateYieldPct) &&
+          Number(facts.steadyStateYieldPct) > 0 &&
+          Math.abs(Number(facts.steadyStateYieldPct) - val) <= 0.04;
+        if (!matchesNominalCurrent && !matchesSteadyState) {
           const expectedDisplay = `${rfYield.toFixed(2)}%`;
           items.push({
             id: `${field}:pct:${idx}:${token}`,

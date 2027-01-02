@@ -517,7 +517,35 @@ export function finalizeDealCardCopyLine(
   }
 
   const lineBudget = opts.isHeadline ? DEAL_CARD_HEADLINE_MAX : DEAL_CARD_LINE_MAX;
-  const repaired = fixKoreanPostpositions(repairDealCardLine(line, { max: lineBudget }));
+  let repaired = fixKoreanPostpositions(repairDealCardLine(line, { max: lineBudget }));
+  // Wave 14D (Pillar 4 live catch): Post-truncation polarity, overclaim & deadline-month integrity guard
+  if (hasExplicitNegativeEvictionInMemo(opts.factContext)) {
+    if (/(?:전\s*층\s*)?명도\s*합의(?!\s*(?:전|불가|미|안|없|실패))/.test(repaired)) {
+      const strippedClause = repaired
+        .replace(/[,·]\s*(?:전\s*층\s*)?명도\s*합의(?:\s*$)/, '')
+        .trim();
+      repaired =
+        strippedClause && strippedClause !== repaired
+          ? strippedClause
+          : repaired.replace(/(?:전\s*층\s*)?명도\s*합의(?!\s*(?:전|불가|미|안|없|실패))/, '명도 합의 전');
+    }
+    if (/사옥\s*선사용\s*공간/.test(repaired)) {
+      repaired = repaired.replace(/사옥\s*선사용\s*공간/g, '활용 협의 가능');
+    }
+  }
+  if (!opts.isHeadline && /\s+20\d{2}년$/.test(repaired)) {
+    const rawYm = `${line} ${opts.factContext}`.match(/(?:20)?(\d{2})년\s*(\d{1,2})월\s*까지/);
+    if (rawYm) {
+      const compactEnd = `${rawYm[1]}년 ${rawYm[2]}월까지`;
+      const compactBase = repaired
+        .replace(/^계약\s+월세\s+/, '월세 ')
+        .replace(/·\d+층\s*렌트프리\s+20\d{2}년$/, `·렌트프리(${compactEnd})`)
+        .replace(/\s+20\d{2}년$/, ` ${compactEnd}`);
+      if (Array.from(compactBase).length <= lineBudget) {
+        repaired = compactBase;
+      }
+    }
+  }
   const wasRepaired = repaired !== line.trim();
 
   const blind = validateBlindPoints([repaired]);

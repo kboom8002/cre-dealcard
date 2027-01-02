@@ -1218,7 +1218,7 @@ export async function POST(req: NextRequest) {
       result.headline = pickFreshDealCardHeadline(
         {
           posture: input.posture,
-          points: result.points ?? currentRepaired,
+          points: (result.points ?? currentRepaired).filter((p) => !/공실/.test(p)),
           headline: '',
           region: effectiveRegion,
           use: effectiveUse,
@@ -1226,6 +1226,9 @@ export async function POST(req: NextRequest) {
         avoidList,
       );
       warnings.add(WARN_REPAIRED);
+    }
+    if (result.headline && isWeakVacancyHeadline(result.headline)) {
+      result.headline = buildNonWeakFallbackHeadline();
     }
 
     // 최종 계약 검증 (방어적) — 통과 못 하면 결정적 문구로 교체

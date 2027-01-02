@@ -41,6 +41,7 @@ import {
   type LiveImNumericFacts,
 } from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
 import {
+  computeRentFreeEffectiveYieldSummary,
   getRentRollRowDepositManwon,
   getRentRollRowMonthlyRentManwon,
   resolveEffectiveRentRollStatus,
@@ -215,14 +216,23 @@ export async function evaluateQuickGeneratePublishGate(params: {
           depositManwon: getRentRollRowDepositManwon(r),
         }));
 
-      const rentFreeAnnualDeductionManwon =
-        computeRentFreeAnnualDeductionFromRentRoll(rawRentRoll);
-      const rentFreeAdjustedYieldPct = computeRentFreeAdjustedYieldPct({
+      const rfSummaryForGate = computeRentFreeEffectiveYieldSummary(
+        rawRentRoll,
         askingPriceManwon,
         totalDepositManwon,
-        totalRentManwon,
-        rentFreeAnnualDeductionManwon,
-      });
+      );
+      const rentFreeAnnualDeductionManwon =
+        rfSummaryForGate.firstYearDeductionManwon > 0
+          ? rfSummaryForGate.firstYearDeductionManwon
+          : computeRentFreeAnnualDeductionFromRentRoll(rawRentRoll);
+      const rentFreeAdjustedYieldPct =
+        rfSummaryForGate.effectiveYieldPct ??
+        computeRentFreeAdjustedYieldPct({
+          askingPriceManwon,
+          totalDepositManwon,
+          totalRentManwon,
+          rentFreeAnnualDeductionManwon,
+        });
 
       const baseLiveFacts: Omit<LiveImNumericFacts, 'factRevision'> = {
         askingPriceManwon,
@@ -231,6 +241,9 @@ export async function evaluateQuickGeneratePublishGate(params: {
         calculatedYield,
         rentFreeAnnualDeductionManwon,
         rentFreeAdjustedYieldPct,
+        rentFreeIsOneTimeOrFirstYear: rfSummaryForGate.isOneTimeOrFirstYear,
+        rentFreeHasMixedRecurrence: rfSummaryForGate.hasMixedRecurrence,
+        steadyStateYieldPct: rfSummaryForGate.steadyStateYieldPct ?? undefined,
         capRatePct,
         expectedYieldPct,
         expectedRentManwon: expSummary.totalMonthlyRentManwon,
