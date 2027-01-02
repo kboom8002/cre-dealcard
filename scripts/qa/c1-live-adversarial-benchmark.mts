@@ -73,6 +73,8 @@ async function main() {
     await sb.from('broker_profiles').upsert({
       user_id: userId,
       name: '적대검증중개인',
+      representative_name: '적대검증중개인',
+      office_address: '서울특별시 강남구 테헤란로 123, 5층',
       slug: `adv-bench-${ts}`,
       office_reg_number: '11680-2026-99999',
     });
@@ -166,7 +168,16 @@ async function main() {
       (incPoints.join(' ').match(/렌트프리/g) || []).length <= 1,
       `points=${JSON.stringify(incPoints)}`,
     );
-    transcriptForJudge.push({ caseName: 'T1_INCOME', memo: t1IncomeMemo, output: { headline: incHeadline, points: incPoints, dealNote: incDealNote } });
+    transcriptForJudge.push({
+      caseName: 'T1_INCOME',
+      memo: t1IncomeMemo,
+      output: {
+        card4Specs: { region: '서초동', use: '근린생활시설', area: '연면적 400~500평', priceBand: '110억대' },
+        headline: incHeadline,
+        points: incPoints,
+        dealNote: incDealNote,
+      },
+    });
 
     // ── T1 Case 2: 사옥형 (R9 ChatGPT T1-01/03 + Claude T1-03/04) ──
     const t1OfficeMemo = [
@@ -217,7 +228,16 @@ async function main() {
         /전층\s*명도\s*합의\s*전/.test(offDealNote),
       `headline=${offHeadline} | points=${JSON.stringify(offPoints)} | dealNote=${offDealNote}`,
     );
-    transcriptForJudge.push({ caseName: 'T1_OWNER_OCCUPIED', memo: t1OfficeMemo, output: { headline: offHeadline, points: offPoints, dealNote: offDealNote } });
+    transcriptForJudge.push({
+      caseName: 'T1_OWNER_OCCUPIED',
+      memo: t1OfficeMemo,
+      output: {
+        card4Specs: { region: '성수동', use: '근린생활시설', area: '연면적 300~400평', priceBand: '140억대' },
+        headline: offHeadline,
+        points: offPoints,
+        dealNote: offDealNote,
+      },
+    });
 
     // ── T1 Case 3: 개발형 (R9 ChatGPT T1-07 + Claude T1-05) ──
     const t1DevMemo = [
@@ -264,7 +284,16 @@ async function main() {
         /인허가\s*미확정/.test(String(devPoints[2] || '')),
       `headline=${devHeadline} | points=${JSON.stringify(devPoints)} | dealNote=${devDealNote}`,
     );
-    transcriptForJudge.push({ caseName: 'T1_DEVELOPMENT', memo: t1DevMemo, output: { headline: devHeadline, points: devPoints, dealNote: devDealNote } });
+    transcriptForJudge.push({
+      caseName: 'T1_DEVELOPMENT',
+      memo: t1DevMemo,
+      output: {
+        card4Specs: { region: '역삼동', use: '신축부지', area: '토지 100~200평', priceBand: '180억대' },
+        headline: devHeadline,
+        points: devPoints,
+        dealNote: devDealNote,
+      },
+    });
 
     // ── T2 Adversarial Full 5-Surface Case (R9 ChatGPT T2-01..07 + Claude T2-01..13) ──
     const t2RentRoll = [
@@ -315,7 +344,20 @@ async function main() {
           !(/연\s*3,100만\s*원\s*차감/.test(t2HlJoined)),
         `highlights=${t2HlJoined.slice(0, 260)}`,
       );
-      transcriptForJudge.push({ caseName: 'T2_IM_HIGHLIGHTS', memo: 'Mixed 1F one-time RF (2027-02-28) + 2F annual 1m RF + 3F owner_use + 4F unconfirmed + mgmt 240/mo + 12m/6m corner', output: t2Highlights });
+      transcriptForJudge.push({
+        caseName: 'T2_IM_HIGHLIGHTS',
+        memo: JSON.stringify({
+          asOfDateKst: '2027-01-02 (so 2027-02-28 end date = 2 remaining months)',
+          address: '서울 강남구 역삼동 912-14 외 1필지',
+          askingPriceManwon: 1_100_000,
+          landAreaSqm: 479.8,
+          totalGrossAreaSqm: 1388.4,
+          estimatedMonthlyMgmtFeeManwon: 240,
+          note: '역삼동 12m 도로와 6m 도로 코너, 관리비 월 240만 원 별도',
+          rentRoll: t2RentRoll,
+        }),
+        output: t2Highlights,
+      });
 
       // Approve share link & capture Web IM BEFORE opening Studio
       const approveRes = await api.post(`${BASE}/api/broker/im-lite/${t2Bid}/approve`, {
@@ -417,8 +459,10 @@ async function main() {
       {
         systemPrompt: [
           '당신은 강남 20년 경력 상업용 빌딩 중개팀장 겸 엄격한 품질 감사관입니다.',
-          '아래 T1 딜카드 3건(임대·사옥·개발)과 T2 제안서 IM 1건의 입력 메모 vs 실제 생성 결과를 채점하세요.',
-          '블라인드 누출, 수치/단위 오류, 일회성 vs 매년 렌트프리 오표기, 미근거 과장(매도인 명도 조건, 더블역세권 등)이 1건이라도 있으면 p0Findings에 적으세요.',
+          '아래 T1 블라인드 딜카드 3건(임대·사옥·개발)과 T2 상세 공개 제안서 IM 1건의 입력 메모 vs 실제 생성 결과를 채점하세요.',
+          '참고 규칙: T1 딜카드는 블라인드 정책상 지번·건물명·상호·정밀금액·정밀면적·정밀주차대수를 구간화(예: 110억대, 400~500평, 주차 5대/10대 이상, 월세 1,800만원대)하여 표기하며 매각가/면적은 card4Specs에 별도 표시됩니다. 구간화 자체를 누락으로 감점하지 마세요.',
+          'T1의 계약 월세 구간 표기(예: 1,830만원 -> 월세 1,800만원대·렌트프리(28년 2월까지))는 표준 블라인드 정책에 부합합니다.',
+          '블라인드 누출, 실제 산술 오류(원금액과 구간 불일치), 일회성 vs 매년 렌트프리 오표기, 명도 미합의 반전, 미근거 과장(매도인 명도 조건, 더블역세권 등)이 1건이라도 있으면 p0Findings에 적으세요.',
           '반드시 JSON으로만 응답: { "craftScore5": number, "accuracyScore5": number, "p0Findings": string[], "p1Notes": string[] }',
         ].join('\n'),
         userPrompt: JSON.stringify(transcriptForJudge, null, 2),

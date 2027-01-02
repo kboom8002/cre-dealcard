@@ -80,6 +80,7 @@ const ORPHAN_LEADING_FRAGMENT_RE =
   /^(?:(?:대지|연면적|전용|토지)?\s*(?:규모|면적|평|㎡|대|층|원|만|억)?의|의|및|와|과|로|으로)\s+/u;
 
 function isWhitelistedNoun(token: string): boolean {
+  if (/^\d+대로$/.test(token)) return false;
   if (/(?:년|월|일|말)까지$/.test(token)) return true;
   if (NOUN_ENDING_WHITELIST.some((w) => token.endsWith(w))) return true;
   if (

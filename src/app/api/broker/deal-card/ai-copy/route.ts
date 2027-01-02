@@ -1231,6 +1231,42 @@ export async function POST(req: NextRequest) {
       result.headline = buildNonWeakFallbackHeadline();
     }
 
+    // Wave 14E: Final exact-duplicate point sweep across slots 0..2 before strict check
+    if (result.points) {
+      const seenFinal = new Set<string>();
+      const reservePool = (result.pointCandidates || [])
+        .map((c) => c.text)
+        .filter((t) => Boolean(t && t.trim()));
+      const fallbackSpecs = [
+        mergedRawFacts.parkingCount && mergedRawFacts.parkingCount >= 5
+          ? `${mergedRawFacts.parkingType ? `${mergedRawFacts.parkingType} ` : ''}주차 ${mergedRawFacts.parkingCount >= 10 ? 10 : 5}대 이상${mergedRawFacts.hasElevator ? '·승강기 보유' : ' 확보'}`
+          : '',
+        mergedRawFacts.roadWidthMeters ? `전면 ${mergedRawFacts.roadWidthMeters}m 도로 접면` : '',
+        '주요 동선 접면 상권 입지',
+      ].filter(Boolean);
+      const dedupedFinal: [string, string, string] = [result.points[0], result.points[1], result.points[2]];
+      const dealNoteCoreForDedup =
+        typeof result.dealNote === 'string'
+          ? result.dealNote.replace(/^참고:\s*/, '').replace(/\s+/g, '')
+          : '';
+      for (let i = 0; i < 3; i++) {
+        const key = dedupedFinal[i].replace(/\s+/g, '');
+        if (!seenFinal.has(key)) {
+          seenFinal.add(key);
+          continue;
+        }
+        const replacement = [...reservePool, ...fallbackSpecs].find((cand) => {
+          const ck = cand.replace(/\s+/g, '');
+          return ck && !seenFinal.has(ck) && (!dealNoteCoreForDedup || ck !== dealNoteCoreForDedup);
+        });
+        if (replacement) {
+          dedupedFinal[i] = replacement;
+          seenFinal.add(replacement.replace(/\s+/g, ''));
+        }
+      }
+      result.points = dedupedFinal;
+    }
+
     // 최종 계약 검증 (방어적) — 통과 못 하면 결정적 문구로 교체
     const strict = DealCardCopyStrictOutputSchema.safeParse(result);
     if (!strict.success) {
@@ -1242,7 +1278,7 @@ export async function POST(req: NextRequest) {
             ? pickFreshDealCardHeadline(
                 {
                   posture: input.posture,
-                  points: result.points ?? currentRepaired,
+                  points: (result.points ?? currentRepaired).filter((p) => !/공실/.test(p)),
                   headline: input.currentHeadline,
                   region: effectiveRegion,
                   use: effectiveUse,
@@ -1251,11 +1287,14 @@ export async function POST(req: NextRequest) {
               )
             : deriveDealCardHeadline({
                 posture: input.posture,
-                points: result.points ?? currentRepaired,
+                points: (result.points ?? currentRepaired).filter((p) => !/공실/.test(p)),
                 region: effectiveRegion,
                 use: effectiveUse,
               });
       }
+    }
+    if (result.headline && isWeakVacancyHeadline(result.headline)) {
+      result.headline = buildNonWeakFallbackHeadline();
     }
 
     const latencyMs = Date.now() - startedAt;

@@ -1857,6 +1857,21 @@ async function fetchIMDataImpl(
       ogTitle: document.body.ogTitle || null,
       ogDescription: document.body.ogDescription || null,
       heroSubtitle: document.body.heroSubtitle || null,
+      estimatedMonthlyMgmtFeeManwon:
+        Number(
+          document.body.estimatedMonthlyMgmtFeeManwon ??
+            document.body.estimated_monthly_mgmt_fee_manwon ??
+            ssotSummary.estimated_monthly_mgmt_fee_manwon ??
+            0,
+        ) || undefined,
+      handoverNote:
+        String(
+          document.body.handoverNote ??
+            document.body.handover_note ??
+            ssotSummary.handover_note ??
+            "",
+        ).trim() || undefined,
+      publicLedgerStatus: document.body.publicLedgerStatus || undefined,
       enrichment: document.body.enrichment || enriched || null,
       sections: mappedSections as unknown as MobileIMDocument["sections"],
       generatedAt: document.body.generated_at || document.created_at || new Date().toISOString(),
@@ -2367,6 +2382,21 @@ async function fetchIMDataImpl(
         mergedItForSynth,
         wsOverlayItem.brokerProfile
       ).basicImDoc;
+      const overlayMgmtFee = Number(
+        (it as any).estimatedMonthlyMgmtFeeManwon ??
+          (it as any).estimated_monthly_mgmt_fee_manwon ??
+          nextSsot.estimated_monthly_mgmt_fee_manwon ??
+          0,
+      );
+      if (overlayMgmtFee > 0 && !(mappedResult as any).estimatedMonthlyMgmtFeeManwon) {
+        (mappedResult as any).estimatedMonthlyMgmtFeeManwon = overlayMgmtFee;
+      }
+      const overlayHandover = String(
+        (it as any).handoverNote ?? (it as any).handover_note ?? nextSsot.handover_note ?? "",
+      ).trim();
+      if (overlayHandover && !(mappedResult as any).handoverNote) {
+        (mappedResult as any).handoverNote = overlayHandover;
+      }
     }
 
     return attachInboxGovernanceOverlay(
