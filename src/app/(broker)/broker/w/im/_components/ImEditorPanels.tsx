@@ -957,20 +957,35 @@ export function ImEditorPanels({
         const specsSummary = [shortAddressToken, priceToken].filter(Boolean).join(" · ") || "입력 전";
 
         const rrSummary = summarizeRentRollContracts(rentRoll);
-        const activeOrMergedUnits =
+        const leasedUnits =
           rrSummary.occupiedUnitCount +
           rrSummary.jeonseUnitCount +
-          rrSummary.ownerUnitCount +
           rrSummary.mergedContractUnitCount;
+        const ownerUnits = rrSummary.ownerUnitCount;
+        const vacantUnits = rrSummary.vacantUnitCount;
+        const unconfirmedUnits = rrSummary.unconfirmedUnitCount;
         const rentParts: string[] = [];
-        if (activeOrMergedUnits > 0) {
+        if (rrSummary.totalUnitCount > 0) {
           if (rrSummary.mergedContractUnitCount > 0 && rrSummary.confirmedContractCount > 0) {
             rentParts.push(`${rrSummary.totalUnitCount}호실`);
             rentParts.push(`${rrSummary.confirmedContractCount}계약`);
-          } else if (rrSummary.totalUnitCount > activeOrMergedUnits) {
-            rentParts.push(`${rrSummary.totalUnitCount}호실(${activeOrMergedUnits}실 임대)`);
-          } else {
-            rentParts.push(`${activeOrMergedUnits}실`);
+            if (ownerUnits > 0) rentParts.push(`자가 ${ownerUnits}`);
+          } else if (ownerUnits > 0 || vacantUnits > 0 || unconfirmedUnits > 0) {
+            const breakdown = [
+              leasedUnits > 0 ? `임대 ${leasedUnits}` : "",
+              vacantUnits > 0 ? `공실 ${vacantUnits}` : "",
+              ownerUnits > 0 ? `자가 ${ownerUnits}` : "",
+              unconfirmedUnits > 0 ? `미확인 ${unconfirmedUnits}` : "",
+            ]
+              .filter(Boolean)
+              .join("·");
+            rentParts.push(
+              breakdown
+                ? `${rrSummary.totalUnitCount}호실(${breakdown})`
+                : `${rrSummary.totalUnitCount}호실`
+            );
+          } else if (leasedUnits > 0) {
+            rentParts.push(`${leasedUnits}실`);
           }
         }
         if (rrSummary.totalMonthlyRentManwon > 0) {
@@ -3801,7 +3816,7 @@ export function ImEditorPanels({
                   사진을 끌어다 놓거나 붙여넣으세요 (Ctrl+V)
                 </p>
                 <p className="text-sm font-medium text-[#515154] break-keep">
-                  0장일 때는 위성·지적 위치도가 자동 삽입됩니다
+                  0장일 때는 공적장부 좌표가 확인된 경우 위치도가 자동 삽입되며, 미확인 시 텍스트 요약 표지로 발행됩니다
                 </p>
               </div>
             </div>

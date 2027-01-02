@@ -139,7 +139,7 @@ export function renderRentRollSlide(
             return String(data.summaryUnitCountLabel).trim();
           }
           const unitScopeRows = leasedSumRows.filter(
-            (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
+            (r) => !/비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
           );
           const totalUnits = unitScopeRows.length;
           const unconfirmedCnt = unitScopeRows.filter(
@@ -149,9 +149,15 @@ export function renderRentRollSlide(
           if (unconfirmedCnt > 0) {
             return `확인 ${confirmedStatusCnt}/${totalUnits}호실 (미확인 ${unconfirmedCnt}호실 제외)`;
           }
+          const ownerCnt = unitScopeRows.filter((r) =>
+            /자가사용/.test(r.map((x) => String(x || '')).join(' ')),
+          ).length;
+          const vacantCnt = unitScopeRows.filter((r) =>
+            /공실/.test(r.map((x) => String(x || '')).join(' ')),
+          ).length;
           const rentColOrig = rawHeaders.findIndex((hdr) => /월임대료|월세|임대료/.test(String(hdr || '')));
           const occupiedRowsForCnt = unitScopeRows.filter(
-            (r) => !/공실/.test(r.map((x) => String(x || '')).join(' ')),
+            (r) => !/공실|자가사용/.test(r.map((x) => String(x || '')).join(' ')),
           );
           const confirmedRentCnt = rentColOrig >= 0
             ? occupiedRowsForCnt.filter((r) => {
@@ -164,6 +170,15 @@ export function renderRentRollSlide(
                 return Number.isFinite(Number(s.replace(/,/g, '')));
               }).length
             : occupiedRowsForCnt.length;
+          if (ownerCnt > 0) {
+            const leasedCnt = Math.max(0, totalUnits - ownerCnt - vacantCnt);
+            const parts = [
+              leasedCnt > 0 ? `임대 ${leasedCnt}` : '',
+              vacantCnt > 0 ? `공실 ${vacantCnt}` : '',
+              `자가 ${ownerCnt}`,
+            ].filter(Boolean);
+            return `${totalUnits}개 호실(${parts.join('·')})`;
+          }
           const baseUnitLabel = `${totalUnits || leasedSumRows.length}개 호실`;
           return rentColOrig >= 0 && occupiedRowsForCnt.length > 0 && confirmedRentCnt < occupiedRowsForCnt.length
             ? `${baseUnitLabel} (${confirmedRentCnt}/${occupiedRowsForCnt.length} 확인)`
@@ -277,7 +292,16 @@ export function renderRentRollSlide(
   })();
   const rawFactsNote = String(data.rentrollFactsNote || '').trim();
   const filteredFactsNote = filterRentrollFactsNote(rawFactsNote, v25Panel);
-  const mergedFactsNote = [filteredFactsNote, nonLeasableBreakdown]
+  const unconfirmedAreaBasisNote = (() => {
+    const scope = leasedSumRows.filter(
+      (r) => !/비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
+    );
+    const unconfCnt = scope.filter((r) => classifyLeaseRowTriState(r) === 'unconfirmed').length;
+    if (unconfCnt <= 0) return '';
+    const confCnt = Math.max(0, scope.length - unconfCnt);
+    return `면적 합계는 전체 ${scope.length}호실 기준 · 보증금/월임대료 합계는 확인 ${confCnt}호실 기준`;
+  })();
+  const mergedFactsNote = [filteredFactsNote, nonLeasableBreakdown, unconfirmedAreaBasisNote]
     .filter(Boolean)
     .join(' · ');
 
@@ -443,6 +467,23 @@ export function renderRentRollSlide(
                 <tr><th style="width:185px;">승강기 · 주차 입출고 동선</th><td>${esc(typeof data.ownerSpecSummary === 'string' && data.ownerSpecSummary.trim() ? data.ownerSpecSummary.trim() : '실사용 동선 및 기계식·자주식 주차 제원 현장 확인')}</td></tr>
               </tbody>
             </table>
+          </div>`
+        : ''
+    }
+    ${
+      !isOwnerOccupiedOnly &&
+      Array.isArray(data.leaseConditionCards) &&
+      data.leaseConditionCards.length > 0
+        ? `<div class="rr-lease-cond-cards" style="margin-top:8px;display:grid;grid-template-columns:repeat(${Math.min(2, data.leaseConditionCards.length)},1fr);gap:8px;">
+            ${(data.leaseConditionCards as Array<{ title?: string; body?: string }>)
+              .slice(0, 2)
+              .map(
+                (card) => `<div style="background:var(--tint);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:5px;padding:7px 11px;">
+                  <div style="font-size:11px;font-weight:900;color:var(--ink);margin-bottom:2px;">${esc(String(card?.title ?? ''))}</div>
+                  <div style="font-size:10.5px;line-height:1.4;color:var(--body);">${esc(String(card?.body ?? ''))}</div>
+                </div>`,
+              )
+              .join('')}
           </div>`
         : ''
     }

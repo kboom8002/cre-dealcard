@@ -741,7 +741,7 @@ export function ImSlideVisualCard({
       }}
       title="클릭하면 해당 편집 칸으로 이동합니다"
       data-theme-lock={isCoverSlide ? "dark" : undefined}
-      className={`group/slide relative ${semanticId === "02" ? "min-h-[188px]" : "aspect-video"} w-full ${
+      className={`group/slide relative ${semanticId === "02" || semanticId === "07" ? "min-h-[188px]" : "aspect-video"} w-full ${
         isCoverSlide
           ? "bg-[#0F172A] text-white"
           : "bg-white hover:bg-[#FAF9F5] text-[#0F172A]"
@@ -1174,6 +1174,11 @@ export function ImSlideVisualCard({
               {slide7HasRfDiff && slide7RfSummary && (
                 <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-sm font-bold text-amber-900">
                   {slide7RfSummary.yieldRowLabel} {slide7RfSummary.effectiveYieldPct!.toFixed(2)}%
+                </span>
+              )}
+              {slide7HasRfDiff && slide7RfSummary?.steadyStateYieldPct && slide7RfSummary.steadyStateYieldPct > 0 && (
+                <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-sm font-bold text-sky-900">
+                  2년차부터 {slide7RfSummary.steadyStateYieldPct.toFixed(2)}%
                 </span>
               )}
             </div>

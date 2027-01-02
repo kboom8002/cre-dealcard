@@ -90,7 +90,7 @@ export function renderLandSlide(
                     preformattedArea && preformattedArea !== '-'
                       ? preformattedArea
                       : pArea > 0
-                        ? `${pArea.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${formatPyeong(pArea, 1)}평)`
+                        ? `${pArea.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${formatPyeong(pArea, 2)}평)`
                         : '확인 중';
                   return `<tr><th>${esc(pJibun)} (${esc(pCat)})</th><td>${esc(areaTxt)}</td></tr>`;
                 })
