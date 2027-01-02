@@ -1298,10 +1298,11 @@ async function main() {
         webImRentRollNoFalse5Of6:
           !webImDetailed.text.includes("확인 5/6호실") &&
           !webImBlind.text.includes("확인 5/6호실"),
+        // POI 도보 ×1.3 우회 계수 SSOT (587m × 1.3 / 80 = 10분) — 범례 절단(예: "· 2") 여부 검증
         pdfPage4LegendNoTruncate:
-          (pdfPages.find((p) => p.pageNum === 4)?.text || "").includes("2호선 7분"),
+          (pdfPages.find((p) => p.pageNum === 4)?.text || "").includes("2호선 10분"),
         pptxSlide4LegendNoTruncate:
-          (pptxSlides.find((s) => s.slideNum === 4)?.text || "").includes("2호선 7분"),
+          (pptxSlides.find((s) => s.slideNum === 4)?.text || "").includes("2호선 10분"),
         blindPptxNoRentFreeParenDup: !blindPptxText.includes("렌트프리(무상임대)"),
         blindPptxSlide4ZeroOverlap: blindS4Audit.slide4ZeroOverlap,
         blindPptxSlide4OverlapPairs: blindS4Audit.overlapPairs,
