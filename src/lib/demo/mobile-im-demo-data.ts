@@ -122,6 +122,12 @@ export interface MobileIMDocument {
   ogDescription?: string | null;
   /** 서브제목 — 핵심 투자 하이라이트 헤드카피 */
   heroSubtitle?: string | null;
+  /** 건물 단위 월 관리비 합계(만원) — 층별 미기재 시 5면 정본 표기용 */
+  estimatedMonthlyMgmtFeeManwon?: number;
+  /** 거래·인도 조건 (Web IM Section 08 노출용) */
+  handoverNote?: string;
+  /** 공적장부 대조 상태 ('mismatch' 등 미해소 불일치 감지용) */
+  publicLedgerStatus?: string;
   /** 데이터 충실도 뱃지 */
   dataQualityBadge?: {
     tier: 'verified' | 'partial' | 'reference' | 'draft';
