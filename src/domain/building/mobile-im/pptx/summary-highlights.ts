@@ -21,6 +21,7 @@
 import { hasImBoilerplateCopy } from '@/domain/editorial';
 import { parseStationName } from './binder/station-name';
 import { formatLinesLabel, resolveMergedStations } from './station-lines';
+import { walkMinutesOf } from './location-poi-selector';
 import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
 import { isNonLeasableLeaseRow, resolveLeaseOccupancy, summarizeLeaseOccupancy } from '../lease-vacancy';
 import { verifiedLegalLimits, verifiedLegalLimitsFromSsot } from './binder/legal-limits';
@@ -1340,7 +1341,7 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
     stationWalkMin:
       primaryMerged?.walkMinutes ??
       ((primaryMerged?.distanceM ?? pos(nearest?.distanceM))
-        ? Math.max(1, Math.round(Number(primaryMerged?.distanceM ?? nearest?.distanceM) / 80))
+        ? walkMinutesOf(Number(primaryMerged?.distanceM ?? nearest?.distanceM))
         : pos(nearest?.walkMinutes ?? ssot.station_walk_min)),
     stationDistanceM: primaryMerged?.distanceM ?? pos(nearest?.distanceM),
     roadCondition: str(ssot.road_condition) ?? str(bldg.road_condition) ?? str(lup.roadAccess) ?? str(phys.roadAccess),

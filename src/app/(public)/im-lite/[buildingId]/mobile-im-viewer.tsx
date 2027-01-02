@@ -26,6 +26,10 @@ import {
   computeRentFreeEffectiveYield,
 } from "@/domain/building/mobile-im/yield-set";
 import {
+  extractRentFreeEndDateLabel,
+  RF_CUE_RE,
+} from "@/lib/rent-roll/rent-free-guard";
+import {
   LOCATION_SIGNAL_META,
   resolveClientLocationSignals,
 } from "@/domain/building/mobile-im/broker-extras";
@@ -1277,15 +1281,18 @@ export function MobileIMViewer({
       (initialDoc as any)?.ssot_summary?.transport_note ||
       ""
   ).trim();
-  const locationTransport =
-    memoTransportNote ||
-    locationSec?.data?.transportAccessibility ||
-    "대중교통 확인 전 · 현장 실사 시 확인";
-  const locationRoad =
-    locationSec?.data?.roadConditions || basicDoc.facts.land.roadConditions;
   const locationPoiList: string[] = Array.isArray(locationSec?.data?.poiList)
     ? locationSec.data.poiList
     : [];
+  const stationPoiFallback =
+    locationPoiList.find((p) => /(?:역|호선|선)\s*[^\n]*(?:m|도보)/.test(String(p || ""))) || "";
+  const locationTransport =
+    memoTransportNote ||
+    locationSec?.data?.transportAccessibility ||
+    stationPoiFallback ||
+    "대중교통 확인 전 · 현장 실사 시 확인";
+  const locationRoad =
+    locationSec?.data?.roadConditions || basicDoc.facts.land.roadConditions;
 
   const landAreaSqm = landSec?.data?.landAreaSqm ?? basicDoc.facts.land.landAreaSqm;
   const landAreaPyeong = landSec?.data?.landAreaPyeong ?? basicDoc.facts.land.landAreaPyeong;
@@ -2295,6 +2302,16 @@ export function MobileIMViewer({
                           <span className="whitespace-nowrap">
                             {`${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                           </span>
+                          {coverRf.hasMixedRecurrence &&
+                            coverRf.steadyStateYieldNetOfDeposit != null &&
+                            Math.abs(
+                              coverRf.steadyStateYieldNetOfDeposit -
+                                coverRf.effectiveYieldNetOfDeposit!,
+                            ) >= 0.01 && (
+                              <span className="block text-sm font-bold text-[#334155] mt-0.5 whitespace-nowrap">
+                                {`2년차부터 ${coverRf.steadyStateYieldNetOfDeposit.toFixed(2)}%`}
+                              </span>
+                            )}
                         </span>
                       )}
                     </>
@@ -3505,7 +3522,7 @@ export function MobileIMViewer({
                   ? `${rentRows.length}개 호실 · ${contractCount}계약 (통합계약 1건 금액 합산)`
                   : `${rentRows.length}개 호실`}
                 {totalMgmtManwon > 0
-                  ? ` · 월 관리비 합계 ${Number(totalMgmtManwon.toFixed(1)).toLocaleString("ko-KR")}만 원`
+                  ? ` · 월 관리비 합계 ${Number(totalMgmtManwon.toFixed(1)).toLocaleString("ko-KR")}만 원 (월세와 별도)`
                   : ""}
               </p>
             );
@@ -3631,25 +3648,23 @@ export function MobileIMViewer({
                 !rawExpiry || rawExpiry === "-"
                   ? "-"
                   : rawExpiry.replace(/^20(\d{2})-(\d{2})$/, "$1.$2");
-              const rfNoteStr = String(r.note || r.remarks || "");
+              const rfNoteStr = String(r.note || r.remarks || r.memo || "");
               const rfVal =
                 typeof r.rentFreeMonths === "number" && r.rentFreeMonths > 0
                   ? r.rentFreeMonths
                   : (() => {
                       const m =
-                        rfNoteStr.match(/(?:렌트프리|무상\s*임대)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월/) ||
-                        rfNoteStr.match(/(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트프리|무상\s*임대)/);
+                        rfNoteStr.match(/(?:렌트프리|무상\s*(?:임대|기간))\s*(?:(?:최초|첫해|입주\s*첫해|매년|연|1회|일회성)\s*)?(\d+(?:\.\d+)?)\s*개월/) ||
+                        rfNoteStr.match(/(?:(?:최초|첫해|입주\s*첫해|매년|연|1회|일회성)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트프리|무상\s*(?:임대|기간))/);
                       return m ? Number(m[1]) : 0;
                     })();
-              const rfEndM = rfNoteStr.match(
-                /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/,
-              );
+              const parsedRfEndDate = extractRentFreeEndDateLabel(rfNoteStr);
               const rfExplicitRec = String(r.rentFreeRecurrence ?? r.rent_free_recurrence ?? "").trim();
               const rfIsOneTime =
                 rfExplicitRec === "first_year" ||
                 rfExplicitRec === "one_time" ||
-                Boolean(rfEndM) ||
-                /최초|첫해|입주\s*첫해|일회성|1회성|1회/.test(rfNoteStr);
+                Boolean(parsedRfEndDate) ||
+                /최초|첫해|입주\s*첫해|일회성|1회성|1회|이번\s*한\s*번|한\s*번만/.test(rfNoteStr);
               const rfIsAnnual =
                 !rfIsOneTime &&
                 (rfExplicitRec === "annual" || /매년|(?:^|[\s(·,/])연\s*\d/.test(rfNoteStr));
@@ -3658,13 +3673,29 @@ export function MobileIMViewer({
                   ? rfIsAnnual
                     ? `매년 ${rfVal}개월 렌트프리`
                     : rfIsOneTime
-                      ? rfEndM?.[1]
-                        ? `렌트프리 ${rfVal}개월(${rfEndM[1].replace(/\s+/g, " ").trim()} · 1회)`
+                      ? parsedRfEndDate
+                        ? `렌트프리 ${rfVal}개월(${parsedRfEndDate} · 1회)`
                         : `첫해 ${rfVal}개월 렌트프리`
                       : `렌트프리 ${rfVal}개월`
-                  : rfEndM?.[1] && /렌트\s*프리|무상\s*임대/.test(rfNoteStr)
-                    ? `렌트프리(${rfEndM[1].replace(/\s+/g, " ").trim()} · 1회)`
+                  : parsedRfEndDate && RF_CUE_RE.test(rfNoteStr)
+                    ? `렌트프리(${parsedRfEndDate} · 1회)`
                     : "";
+              const rowConditionNote = (() => {
+                const rawNote = rfNoteStr.trim();
+                if (!rawNote || rawNote === "-") return "";
+                const cleaned = rawNote
+                  .replace(/공원\s*기준\s*B?\d+F?(?:\s*\(합산\))?/g, "")
+                  .replace(/\s{2,}/g, " ")
+                  .trim();
+                if (!cleaned) return "";
+                if (/소송|연체|명도|퇴거|갱신|원상복구|특약|협의|해지|인도/.test(cleaned)) {
+                  return cleaned;
+                }
+                if (!rentFreeBadge && cleaned.length <= 60 && !/^(?:전세|월세|공실|자가사용|임대중|미확인)$/.test(cleaned)) {
+                  return cleaned;
+                }
+                return "";
+              })();
               const isCollapsedOnScreen = idx >= 10 && !showAllRentRows;
               return {
                 floorLabel,
@@ -3673,6 +3704,7 @@ export function MobileIMViewer({
                 rentCellText,
                 expiryLabel,
                 rentFreeBadge,
+                rowConditionNote,
                 unitAreaLabel,
                 parkNoteLabel,
                 isCollapsedOnScreen,
@@ -3714,6 +3746,11 @@ export function MobileIMViewer({
                                 {row.rentFreeBadge}
                               </span>
                             </div>
+                          )}
+                          {row.rowConditionNote && (
+                            <p className="text-sm font-semibold text-[#92400E] break-keep">
+                              비고: {row.rowConditionNote}
+                            </p>
                           )}
                           {row.useLabel === "공실" && row.depCellText === "-" && row.rentCellText === "-" ? null : row.rentCellText === "전세" ? (
                             <div className="flex items-baseline justify-between gap-2 pt-0.5 text-sm tabular-nums">
@@ -3793,6 +3830,11 @@ export function MobileIMViewer({
                                       {row.rentFreeBadge}
                                     </span>
                                   </>
+                                )}
+                                {row.rowConditionNote && (
+                                  <span className="block text-sm font-semibold text-[#92400E] mt-0.5 break-keep">
+                                    비고: {row.rowConditionNote}
+                                  </span>
                                 )}
                               </td>
                               <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
@@ -4160,6 +4202,23 @@ export function MobileIMViewer({
                       </span>
                     </div>
                   )}
+                  {hasEffectiveRentFreeYield &&
+                    rentFreeYieldSummary.hasMixedRecurrence &&
+                    rentFreeYieldSummary.steadyStateYieldNetOfDeposit != null &&
+                    Math.abs(
+                      rentFreeYieldSummary.steadyStateYieldNetOfDeposit -
+                        rentFreeYieldSummary.effectiveYieldNetOfDeposit!,
+                    ) >= 0.01 && (
+                      <div
+                        data-testid="mobile-im-steadystate-rentfree-yield-row"
+                        className="flex justify-between gap-3 text-sm font-bold text-[#065F46]"
+                      >
+                        <span>2년차부터 (반복 렌트프리만 반영)</span>
+                        <span className="tabular-nums text-right whitespace-nowrap">
+                          {rentFreeYieldSummary.steadyStateYieldNetOfDeposit.toFixed(2)}%
+                        </span>
+                      </div>
+                    )}
                   {showGrossTotalSub && (
                     <div className="flex justify-between text-sm text-[#475569]">
                       <span>총수익률</span>

@@ -130,8 +130,8 @@ export function renderCoverSlide(
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;">
             ${coverHighlightItems
               .map(
-                (it) =>
-                  `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:9px 11px;"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;">${esc(it.value)}</div></div>`,
+                (it, idx) =>
+                  `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:9px 11px;${coverHighlightItems.length % 2 === 1 && idx === coverHighlightItems.length - 1 ? 'grid-column:1 / -1;' : ''}"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;word-break:keep-all;">${esc(it.value)}</div></div>`,
               )
               .join('')}
           </div>

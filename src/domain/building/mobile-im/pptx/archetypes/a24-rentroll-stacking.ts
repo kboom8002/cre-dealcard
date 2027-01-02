@@ -1199,6 +1199,10 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
 
       const mappedRow = cellTexts[i].map((text, cIdx) => {
         let fitted = fitSingleLine(text, usable(colW[cIdx] ?? 0.8), bodyFontSize, Math.min(minCellPt, bodyFontSize), bold);
+        // Claude T2-10 (R8): Never ellipsis-truncate short summary labels like '합계' into '합…'
+        if (isSummary && cIdx === 0 && fitted.truncated && text.length <= 4) {
+          fitted = { text, fontSize: Math.max(6.5, Math.min(minCellPt, bodyFontSize) - 0.5), truncated: false };
+        }
         const isTextCol = ['임차인', '용도', '업종', RENTROLL_NOTE_HEADER].includes(HEADERS[cIdx]);
         if (fitted.truncated && isTextCol && rowH >= 0.30) {
           const wrapFloorPt = Math.max(minCellPt, 7);

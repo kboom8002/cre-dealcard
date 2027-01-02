@@ -480,13 +480,18 @@ export async function generateImPointsWithSsotFallback(
           .trim(),
       });
 
-      const normalizedPoints = rawPoints.slice(0, 3).map((p, idx) =>
-        normalizeRawPoint(
+      const normalizedPoints = rawPoints.slice(0, 3).map((p, idx) => {
+        const hasOwnBody = Boolean(p?.body && String(p.body).trim().length >= 10);
+        // ChatGPT T2-07 (R8): Never glue a DealCard seedHeadline onto an unrelated deterministicFallback body!
+        const fallbackTitle = hasOwnBody
+          ? (seedHeadlines[idx] || "").trim() || deterministicFallback[idx]?.title || `핵심 장점 ${idx + 1}`
+          : deterministicFallback[idx]?.title || `핵심 장점 ${idx + 1}`;
+        return normalizeRawPoint(
           p,
-          (seedHeadlines[idx] || "").trim() || deterministicFallback[idx]?.title || `핵심 장점 ${idx + 1}`,
+          fallbackTitle,
           deterministicFallback[idx]?.body || "",
-        ),
-      );
+        );
+      });
       const rawReserves = Array.isArray(jsonObj.reservePoints) ? jsonObj.reservePoints : [];
       candidateReservePoints = rawReserves
         .slice(0, 3)
@@ -655,6 +660,24 @@ export async function generateImPointsWithSsotFallback(
       if (styleCheck.hasHardBlock) {
         return null;
       }
+      // ChatGPT T2-07 & Claude T2-05 (R8): Reject title↔body topic/floor mismatch
+      // (e.g. title="일부 렌트프리 매년 1개월", body="전세보증금 반환..." or title="2층 월세", body="3층 전세")
+      const titleIsRentFreeTopic = /렌트\s*프리|무상\s*임대/.test(candidateTitleNorm);
+      const bodyMentionsRentFreeOrYield = /렌트\s*프리|무상|차감|수익률|월세|임대료/.test(candidateBodyNorm);
+      const bodyIsPureJeonse = /전세\s*보증금/.test(candidateBodyNorm) && !/렌트\s*프리|무상/.test(candidateBodyNorm);
+      if (titleIsRentFreeTopic && (!bodyMentionsRentFreeOrYield || bodyIsPureJeonse)) {
+        return null;
+      }
+      const titleFloorM = candidateTitleNorm.match(/^(지하\s*\d+층|B\d+F?|\d+층)\b/);
+      if (titleFloorM) {
+        const tfNorm = titleFloorM[1].replace(/\s+/g, "").replace(/F$/i, "층");
+        const bodyFloors = Array.from(candidateBodyNorm.matchAll(/(지하\s*\d+층|B\d+F?|\d+층)/g)).map((m) =>
+          m[1].replace(/\s+/g, "").replace(/F$/i, "층"),
+        );
+        if (bodyFloors.length > 0 && !bodyFloors.includes(tfNorm)) {
+          return null;
+        }
+      }
 
       return {
         title: candidateTitleNorm,
@@ -691,6 +714,23 @@ export async function generateImPointsWithSsotFallback(
       title: pt.title,
       body: pt.body,
     }));
+    // ChatGPT T2-09 (R8): Deduplicate identical or near-identical bodies across Points 1~3
+    const seenBodies = new Set<string>();
+    for (let i = 0; i < normalizedFinalPoints.length; i++) {
+      const bKey = normalizedFinalPoints[i].body.replace(/[\s·,.'"-]+/g, "");
+      if (seenBodies.has(bKey)) {
+        const unusedFallback = deterministicFallback.find((fb) => {
+          const fk = fb.body.replace(/[\s·,.'"-]+/g, "");
+          return fk.length > 0 && !seenBodies.has(fk);
+        });
+        if (unusedFallback) {
+          normalizedFinalPoints[i] = { ...unusedFallback };
+          seenBodies.add(unusedFallback.body.replace(/[\s·,.'"-]+/g, ""));
+          continue;
+        }
+      }
+      seenBodies.add(bKey);
+    }
     const hasExpiryRiskInFacts = /만기\s*경과|30일\s*내\s*만기/.test(factSheet.factSheetPromptBlock || "");
     const combinedFinalText = normalizedFinalPoints.map((p) => `${p.title} ${p.body}`).join(" ");
     const hasExpiryInOutput = /만기\s*경과|단기\s*만기|30일\s*내\s*만기/.test(combinedFinalText);

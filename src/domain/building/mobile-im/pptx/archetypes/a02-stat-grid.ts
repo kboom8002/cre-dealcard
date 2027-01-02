@@ -532,6 +532,8 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
           .join(' · ')} (개별 적용)`
       : '';
   const summaryRfYieldPct = Number((input.data as any).rentFreeEffectiveYieldPct ?? 0);
+  const summaryRfLabel = String((input.data as any).rentFreeYieldLabel || '렌트프리 반영 시');
+  const summaryRfSteadyPct = Number((input.data as any).rentFreeSteadyStateYieldPct ?? 0);
 
   let preparedMetrics = metrics.slice(0, 8).filter(Boolean).map((m: any) => {
     const cleanLabel = normalizeSummaryLabel(String(m.label || ''));
@@ -552,7 +554,10 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     ) {
       const mainNum = parseFloat(rawCardVal.replace(/[^0-9.-]/g, ''));
       if (Number.isFinite(mainNum) && Math.abs(mainNum - summaryRfYieldPct) >= 0.01) {
-        rawCardSub = `렌트프리 반영 시 ${summaryRfYieldPct.toFixed(2)}% · 보증금 승계`;
+        rawCardSub =
+          summaryRfSteadyPct > 0 && Math.abs(summaryRfSteadyPct - summaryRfYieldPct) >= 0.01
+            ? `${summaryRfLabel} ${summaryRfYieldPct.toFixed(2)}% · 2년차부터 ${summaryRfSteadyPct.toFixed(2)}%`
+            : `${summaryRfLabel} ${summaryRfYieldPct.toFixed(2)}% · 보증금 승계`;
       }
     }
     const isAreaMainCard = /대지면적|연면적|건축면적/.test(cleanLabel) && /\d/.test(rawCardSub);

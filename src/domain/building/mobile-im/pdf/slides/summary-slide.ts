@@ -97,6 +97,8 @@ export function renderSummarySlide(
       : '';
 
   const summaryRfYieldPct = Number(data?.rentFreeEffectiveYieldPct ?? 0);
+  const summaryRfLabel = String(data?.rentFreeYieldLabel || '렌트프리 반영 시');
+  const summaryRfSteadyPct = Number(data?.rentFreeSteadyStateYieldPct ?? 0);
   const renderKpiCard = (pm: { label: string; val: string; unit: string; sub: string }, extraCls = '') => {
     const valStr = `${pm.val}${pm.unit ? ` ${pm.unit}` : ''}`.trim();
     const isAccent = /수익률|매매|희망가|Cap/i.test(pm.label);
@@ -114,7 +116,10 @@ export function renderSummarySlide(
     ) {
       const mainNum = parseFloat(valStr.replace(/[^0-9.-]/g, ''));
       if (Number.isFinite(mainNum) && Math.abs(mainNum - summaryRfYieldPct) >= 0.01) {
-        effectiveSub = `렌트프리 반영 시 ${summaryRfYieldPct.toFixed(2)}% · 보증금 승계`;
+        effectiveSub =
+          summaryRfSteadyPct > 0 && Math.abs(summaryRfSteadyPct - summaryRfYieldPct) >= 0.01
+            ? `${summaryRfLabel} ${summaryRfYieldPct.toFixed(2)}% · 2년차부터 ${summaryRfSteadyPct.toFixed(2)}%`
+            : `${summaryRfLabel} ${summaryRfYieldPct.toFixed(2)}% · 보증금 승계`;
       }
     }
     return `<div class="sum-kpi ${extraCls}" style="display:flex;flex-direction:column;justify-content:center;padding-bottom:12px;">

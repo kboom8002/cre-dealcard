@@ -885,11 +885,14 @@ export interface RentFreeEffectiveYieldSummary {
   yieldRowLabel: string;
 }
 
-const RENT_FREE_MONTHS_NOTE_RE =
-  /(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)|(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월/i;
+import {
+  extractApplicableNoteRentFreeMonths,
+  extractRentFreeEndDateLabel,
+  RF_CUE_RE,
+} from './rent-free-guard';
 
-const RF_END_DATE_NOTE_RE =
-  /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/;
+const RENT_FREE_MONTHS_NOTE_RE =
+  /(?:(?:최초|첫해|입주\s*첫해|매년|연|1회|일회성)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*(?:임대|기간)|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)|(?:렌트\s*프리|무상\s*(?:임대|기간)|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연|1회|일회성)\s*)?(\d+(?:\.\d+)?)\s*개월/i;
 
 function extractRowRentFreeMonthsPerYear(
   row: RentRollContractRowLike & {
@@ -916,7 +919,7 @@ function extractRowRentFreeMonthsPerYear(
       return Math.min(12, parsed);
     }
   }
-  return 0;
+  return extractApplicableNoteRentFreeMonths(text, String((row as { floor?: unknown }).floor ?? ''));
 }
 
 /**
@@ -960,17 +963,17 @@ export function computeRentFreeEffectiveYieldSummary(
     ).trim();
     let rowIsOneTime = false;
     let rowIsAnnual = false;
-    if (rfMonths > 0 || /렌트\s*프리|무상\s*임대|임대료\s*면제/i.test(textHint)) {
+    if (rfMonths > 0 || RF_CUE_RE.test(textHint)) {
       hasRentFree = true;
       if (rfMonths > maxRentFreeMonths) maxRentFreeMonths = rfMonths;
-      const endM = textHint.match(RF_END_DATE_NOTE_RE);
-      if (endM?.[1] && !endDateLabel) {
-        endDateLabel = endM[1].replace(/\s+/g, ' ').trim();
+      const parsedEndDate = extractRentFreeEndDateLabel(textHint);
+      if (parsedEndDate && !endDateLabel) {
+        endDateLabel = parsedEndDate;
       }
       if (explicitRec === 'first_year' || /최초|첫해|입주\s*첫해|초기\s*무상/.test(textHint)) {
         sawFirstYear = true;
         rowIsOneTime = true;
-      } else if (explicitRec === 'one_time' || /일회성|1회성|1회/.test(textHint) || Boolean(endM)) {
+      } else if (explicitRec === 'one_time' || /일회성|1회성|1회|이번\s*한\s*번|한\s*번만/.test(textHint) || Boolean(parsedEndDate)) {
         sawOneTime = true;
         rowIsOneTime = true;
       } else if (explicitRec === 'annual' || /매년|(?:^|[\s(·,/])연\s*\d/.test(textHint)) {

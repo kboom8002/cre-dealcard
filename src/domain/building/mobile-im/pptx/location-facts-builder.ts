@@ -386,9 +386,13 @@ function formatRoadAccessRow(
   let roadSummaryShort = '';
 
   if (roadName && roadSide) {
-    if (/^(광대|중로)/.test(roadSide)) {
+    if (/^광대/.test(roadSide)) {
       roadPart = `${roadName}(대로변·${roadSide}) 접면`;
       roadSummaryShort = `${roadName}(대로변·${roadSide})`;
+    } else if (/^중로/.test(roadSide)) {
+      const midLabel = roadSide === '중로각지' ? '중로에 접한 각지' : roadSide;
+      roadPart = `${roadName}(${midLabel}) 접면`;
+      roadSummaryShort = `${roadName}(${midLabel})`;
     } else if (/^(소로|세로)/.test(roadSide)) {
       roadPart = `${roadName}(이면·${roadSide}) 접면`;
       roadSummaryShort = `${roadName}(${roadSide})`;
@@ -405,9 +409,16 @@ function formatRoadAccessRow(
     roadPart = `${roadName}(${kind}) 접면`;
     roadSummaryShort = roadName;
   } else if (roadSide) {
-    const prefix = /^(광대|중로)/.test(roadSide) ? '대로변' : '';
-    roadPart = prefix ? `${prefix}(${roadSide}) 접면` : `${roadSide} 접면`;
-    roadSummaryShort = prefix ? `${prefix}(${roadSide})` : roadSide;
+    if (/^광대/.test(roadSide)) {
+      roadPart = `대로변(${roadSide}) 접면`;
+      roadSummaryShort = `대로변(${roadSide})`;
+    } else if (roadSide === '중로각지') {
+      roadPart = '중로에 접한 각지 접면';
+      roadSummaryShort = '중로에 접한 각지';
+    } else {
+      roadPart = `${roadSide} 접면`;
+      roadSummaryShort = roadSide;
+    }
   }
 
   // 최근접 IC / JC / 나들목 탐색 (보행 진출입로·고가차도진입로·주차장 제외)

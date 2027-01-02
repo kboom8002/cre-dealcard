@@ -38,6 +38,7 @@ import {
 } from "@/lib/im-lite/llm-im-memo-extractor";
 import { parseKoreanPriceKrw } from "@/lib/deal-card/price-band";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
+import { extractRentFreeEndDateLabel } from "@/lib/rent-roll/rent-free-guard";
 import { computeRentFreeAnnualDeductionFromRentRoll } from "@/domain/building/mobile-im/highlight-number-parity";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
 import { resolveDealCardSubPosture } from "@/domain/deal-card/fact-frame";
@@ -595,16 +596,6 @@ export async function POST(req: NextRequest) {
         })()
       : ledgerScaffold;
 
-  // Wave 8B (Policy 1-A / P04-F16): 사유 건물명(registerBldName)은 블라인드 기본 제목에 넣지 않는다.
-  const cleanUseForImTitle = String(card4.use || "빌딩")
-    .replace(/신축부지\s*빌딩/g, "신축부지")
-    .replace(/개발·리모델링\s*건물/g, "빌딩")
-    .trim();
-  const imTitle =
-    `${String(card4.region || "").trim()} ${cleanUseForImTitle || "빌딩"} 제안서`.trim() ||
-    stripLotNumberForPublicCopy(dealcardWs.title || "") ||
-    "새 제안서(IM)";
-
   const hasActiveLeasesInMemo =
     (Array.isArray(dcPayload.rentRoll) && dcPayload.rentRoll.length > 0) ||
     /(?:보증금|보\s*[\d,.]+\s*(?:억|만)|월\s*[\d,.]+\s*만|월세|임대료|전세\s*[\d,.]+\s*(?:억|만))/.test(
@@ -615,6 +606,28 @@ export async function POST(req: NextRequest) {
     use: card4.use,
     hasActiveLeases: hasActiveLeasesInMemo,
   });
+  // Wave 8B + Claude T2-04 (R8): 사유 건물명은 블라인드 기본 제목에 넣지 않으며,
+  // 임대수익용(active leases) 매물에 다필지 오탐으로 붙은 '신축·개발 부지'를 IM 제목으로 전파하지 않는다.
+  const hasExplicitDevSiteInMemo =
+    /(?:신축[·\s/]*개발|신축\s*(?:용\s*)?부지|철거\s*(?:후|예정|전제|미확정)|재건축\s*부지|개발\s*(?:용|부지)|나대지)/.test(
+      memoText,
+    );
+  const rawCardUse = String(card4.use || "빌딩");
+  const cleanUseForImTitle = (
+    imPosture === "income" &&
+    hasActiveLeasesInMemo &&
+    !hasExplicitDevSiteInMemo &&
+    /신축·?개발\s*부지|신축부지|개발부지/.test(rawCardUse)
+      ? "근린생활시설"
+      : rawCardUse
+  )
+    .replace(/신축부지\s*빌딩/g, "신축부지")
+    .replace(/개발·리모델링\s*건물/g, "빌딩")
+    .trim();
+  const imTitle =
+    `${String(card4.region || "").trim()} ${cleanUseForImTitle || "빌딩"} 제안서`.trim() ||
+    stripLotNumberForPublicCopy(dealcardWs.title || "") ||
+    "새 제안서(IM)";
   const card4BandKrw = card4.priceBand ? parseKoreanPriceKrw(card4.priceBand) : null;
   const card4BandManwon = card4BandKrw && card4BandKrw > 0 ? Math.round(card4BandKrw / 10_000) : 0;
   const rawAskingManwon =
@@ -752,7 +765,25 @@ export async function POST(req: NextRequest) {
       if (r?.status === "vacant") parts.push("공실");
       else if (r?.status === "jeonse" && dep > 0) parts.push(`전세 ${dep.toLocaleString("ko-KR")}만`);
       else if (dep > 0 || rent > 0) parts.push(`보 ${dep.toLocaleString("ko-KR")}만/월 ${rent.toLocaleString("ko-KR")}만`);
-      if (rf > 0) parts.push(`렌트프리 연 ${rf}개월`);
+      if (rf > 0) {
+        const noteStr = String(r?.note || r?.memo || "");
+        const recStr = String(r?.rentFreeRecurrence || r?.rent_free_recurrence || "").trim();
+        const endDateStr = extractRentFreeEndDateLabel(noteStr);
+        const isOneTimeRow =
+          recStr === "one_time" ||
+          recStr === "first_year" ||
+          Boolean(endDateStr) ||
+          /일회성|1회성|1회|이번\s*한\s*번|한\s*번만|첫해|최초/.test(noteStr);
+        const isAnnualRow =
+          !isOneTimeRow && (recStr === "annual" || /매년|(?:^|[\s(·,/])연\s*\d/.test(noteStr));
+        parts.push(
+          isAnnualRow
+            ? `렌트프리 매년 ${rf}개월`
+            : isOneTimeRow
+              ? `렌트프리 1회 ${rf}개월${endDateStr ? `(${endDateStr})` : ""}`
+              : `렌트프리 ${rf}개월`,
+        );
+      }
       return parts.join(" ");
     })
     .filter(Boolean)
@@ -1091,6 +1122,37 @@ export async function POST(req: NextRequest) {
           String(r.floor || "") !== "전층 합계",
       );
       const ownerRows = rentRollScaffold.filter((r: any) => r.status === "owner");
+      // ChatGPT T2-04 & Claude T2-05 (R8): Preserve explicit eviction lawsuit / unagreed eviction / DealCard dealNote ahead of generic succession default
+      const rawCardDealNote =
+        typeof card4.dealNote === "string"
+          ? card4.dealNote.replace(/^참고:\s*/, "").trim()
+          : "";
+      const hasEvictionLawsuit =
+        /명도[^\n,.]{0,20}소송|명도\s*소송/.test(memoText) ||
+        /명도\s*소송/.test(rawCardDealNote) ||
+        rentRollScaffold.some((r: any) => /명도[^\n,.]{0,16}소송|소송/.test(String(r?.note || "")));
+      const lawsuitFloors = rentRollScaffold
+        .filter((r: any) => /명도[^\n,.]{0,16}소송|소송/.test(String(r?.note || "")))
+        .map((r: any) => String(r?.floor || "").trim())
+        .filter(Boolean);
+      const hasUnagreedEviction =
+        /전\s*층\s*명도\s*(?:미합의|합의\s*전|미협의|미확정)|명도\s*합의(?:가|는|도)?\s*(?:아직\s*)?안\s*(?:됨|됐|된)|명도\s*미합의/.test(
+          memoText,
+        ) || /명도\s*협의\s*전/.test(rawCardDealNote);
+      if (hasEvictionLawsuit || hasUnagreedEviction) {
+        const parts: string[] = [];
+        if (hasEvictionLawsuit) {
+          parts.push(
+            lawsuitFloors.length > 0
+              ? `${lawsuitFloors.join("·")} 명도 소송 진행 중`
+              : "일부 층 명도 소송 진행 중",
+          );
+        }
+        if (hasUnagreedEviction) {
+          parts.push("전층 명도 미합의(일정 협의 필요)");
+        }
+        return parts.join(" · ");
+      }
       if (/전\s*층\s*명도\s*완료/.test(memoText) && !hasLeasedOrJeonse) {
         return "전 층 명도 완료";
       }

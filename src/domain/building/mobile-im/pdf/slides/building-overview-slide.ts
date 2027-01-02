@@ -42,7 +42,7 @@ export function renderBuildingOverviewSlide(
             }
             ${
               priceUnitVal
-                ? `<div class="bp-card"><span>${esc(priceUnitLabel)}</span><b>${esc(priceUnitVal)}</b></div>`
+                ? `<div class="bp-card"><span>${esc(priceUnitLabel)}</span><b style="white-space:nowrap;word-break:keep-all;">${esc(priceUnitVal)}</b></div>`
                 : ''
             }
           </div>`

@@ -489,7 +489,18 @@ export function ImPreviewPane({
                 )}
               </h3>
               <p className="text-sm text-[#475569] break-keep">
-                {maskedPreviewAddress || "주소 미입력"}
+                {(() => {
+                  const baseCoverAddr = maskedPreviewAddress || "주소 미입력";
+                  if (
+                    !resolvedDisclosure.hideAddressDetail &&
+                    Array.isArray(parcels) &&
+                    parcels.length >= 2 &&
+                    !/외\s*\d+\s*필지/.test(baseCoverAddr)
+                  ) {
+                    return `${baseCoverAddr} 외 ${parcels.length - 1}필지`;
+                  }
+                  return baseCoverAddr;
+                })()}
               </p>
               <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-base font-bold tabular-nums">
                 <span className="text-[#0F172A] whitespace-nowrap shrink-0">

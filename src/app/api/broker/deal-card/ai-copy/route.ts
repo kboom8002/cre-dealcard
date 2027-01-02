@@ -255,7 +255,8 @@ export async function POST(req: NextRequest) {
     } else if (
       llmFacts?.use &&
       llmFacts.use.trim().length >= 2 &&
-      !(llmFacts.use.includes('메디컬') && !/메디컬\s*빌딩|의원.*과반/.test(rawAuditMemo))
+      !(llmFacts.use.includes('메디컬') && !/메디컬\s*빌딩|의원.*과반/.test(rawAuditMemo)) &&
+      !(/신축·?개발|신축부지|개발부지/.test(llmFacts.use) && effectivePosture !== 'value_add')
     ) {
       effectiveUse = llmFacts.use.trim();
     } else if (

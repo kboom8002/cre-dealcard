@@ -116,6 +116,13 @@ export function bindYieldFormulaSection(
             rentFreeEffectiveYieldPct,
             rentFreeYieldLabel: rfSummaryForYield.yieldRowLabel,
             rentFreeIsOneTime: rfSummaryForYield.isOneTimeOrFirstYear,
+            ...(rfSummaryForYield.hasMixedRecurrence &&
+            rfSummaryForYield.steadyStateYieldNetOfDeposit != null
+              ? {
+                  rentFreeSteadyStateYieldPct: rfSummaryForYield.steadyStateYieldNetOfDeposit,
+                  rentFreeHasMixedRecurrence: true,
+                }
+              : {}),
             ...(rfSummaryForYield.endDateLabel ? { rentFreeEndDateLabel: rfSummaryForYield.endDateLabel } : {}),
           }
         : {}),
@@ -214,6 +221,9 @@ export function bindSummarySection(
   if ((dataMap['yieldFormula'] as any)?.rentFreeEffectiveYieldPct != null) {
     (dataMap['summary'] as any).rentFreeEffectiveYieldPct = (dataMap['yieldFormula'] as any).rentFreeEffectiveYieldPct;
     (dataMap['summary'] as any).rentFreeYieldLabel = (dataMap['yieldFormula'] as any).rentFreeYieldLabel;
+    if ((dataMap['yieldFormula'] as any).rentFreeSteadyStateYieldPct != null) {
+      (dataMap['summary'] as any).rentFreeSteadyStateYieldPct = (dataMap['yieldFormula'] as any).rentFreeSteadyStateYieldPct;
+    }
   }
   const summaryZoningShares =
     enrichment?.landUsePlan?.zoningShares ??

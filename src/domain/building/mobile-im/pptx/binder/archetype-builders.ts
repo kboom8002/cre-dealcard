@@ -1177,11 +1177,17 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
         summaryRf.hasRentFree &&
         summaryRf.effectiveYieldNetOfDeposit !== null &&
         Math.abs(summaryRf.effectiveYieldNetOfDeposit - v04) >= 0.01;
+      const hasMixedRfSteady =
+        summaryRf.hasMixedRecurrence &&
+        summaryRf.steadyStateYieldNetOfDeposit !== null &&
+        Math.abs(summaryRf.steadyStateYieldNetOfDeposit - summaryRf.effectiveYieldNetOfDeposit!) >= 0.01;
       metrics.push({
         label: YIELD_LABELS.grossNetOfDeposit,
         value: `${v04.toFixed(2)}%`,
         sub: hasDistinctRf
-          ? `${summaryRf.yieldRowLabel} ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 보증금 승계`
+          ? hasMixedRfSteady
+            ? `${summaryRf.yieldRowLabel} ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 2년차부터 ${summaryRf.steadyStateYieldNetOfDeposit!.toFixed(2)}%`
+            : `${summaryRf.yieldRowLabel} ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 보증금 승계`
           : '운영비 차감 전 · 보증금 차감 매입가 기준',
       });
     } else if (!hasIncompleteSummaryLeases && Number.isFinite(explicitHeroGrossPct) && explicitHeroGrossPct > 0) {
@@ -1224,7 +1230,18 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
         if (firstSentence && firstSentence !== vacInfo && firstSentence.length <= 44) vacMetric.sub = firstSentence;
       }
       if (!vacMetric.sub && hasAnyVacant) {
-        vacMetric.sub = '임대가능면적 기준 (자가사용 제외)';
+        const hasMeasuredLeaseArea =
+          Array.isArray(body?.floor_leases) &&
+          body.floor_leases.some(
+            (fl: any) =>
+              fl &&
+              !fl.area_sqm_is_proxy &&
+              (Number(fl.area_sqm ?? fl.leasedAreaSqm ?? fl.areaSqm ?? 0) > 0 ||
+                Number(fl.area_pyeong ?? fl.areaPyeong ?? 0) > 0),
+          );
+        vacMetric.sub = hasMeasuredLeaseArea
+          ? '임대가능면적 기준 (자가사용 제외)'
+          : '호실 기준 (자가사용 제외)';
       }
       metrics.push(vacMetric);
     }

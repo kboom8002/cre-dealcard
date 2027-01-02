@@ -23,7 +23,10 @@
  * 금융 문구 원칙: 근거 없는 시장 비교·평가 문구는 만들지 않는다 (시장 벤치마크 표 없음).
  */
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
-import { extractApplicableNoteRentFreeMonths } from '@/lib/rent-roll/rent-free-guard';
+import {
+  extractApplicableNoteRentFreeMonths,
+  extractRentFreeEndDateLabel,
+} from '@/lib/rent-roll/rent-free-guard';
 import { resolveLeaseOccupancy, isNonLeasableLeaseRow } from './lease-vacancy';
 import { PYEONG_TO_SQM_V15, type RentRollMarketRent } from './rentroll-meta';
 import { parseLegacyPostAcquisitionPlanUnits, type AcquisitionPlanUnit } from './broker-extras';
@@ -788,16 +791,14 @@ export function computeRentFreeEffectiveYield(params: {
       hasRentFree = true;
       if (clampedRf > maxRentFreeMonths) maxRentFreeMonths = clampedRf;
       const explicitRec = String(r.rentFreeRecurrence ?? r.rent_free_recurrence ?? '').trim();
-      const endM = noteBlob.match(
-        /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/,
-      );
-      if (endM?.[1] && !endDateLabel) {
-        endDateLabel = endM[1].replace(/\s+/g, ' ').trim();
+      const parsedEndDate = extractRentFreeEndDateLabel(noteBlob);
+      if (parsedEndDate && !endDateLabel) {
+        endDateLabel = parsedEndDate;
       }
       if (explicitRec === 'first_year' || /최초|첫해|입주\s*첫해|초기\s*무상/.test(noteBlob)) {
         sawFirstYear = true;
         rowIsOneTime = true;
-      } else if (explicitRec === 'one_time' || /일회성|1회성|1회/.test(noteBlob) || Boolean(endM)) {
+      } else if (explicitRec === 'one_time' || /일회성|1회성|1회|이번\s*한\s*번|한\s*번만/.test(noteBlob) || Boolean(parsedEndDate)) {
         sawOneTime = true;
         rowIsOneTime = true;
       } else if (explicitRec === 'annual' || /매년|(?:^|[\s(·,/])연\s*\d/.test(noteBlob)) {

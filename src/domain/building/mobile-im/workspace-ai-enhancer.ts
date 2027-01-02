@@ -1560,7 +1560,7 @@ export function buildDeterministicImPointsFallback(
           ? '첫해 일회성 차감 기준'
           : '';
     const formatRfEntryLabel = (e: { floor: string; months: number; endDateLabel?: string; isOneTime?: boolean; isAnnual?: boolean }) =>
-      `${e.floor ? `${e.floor} ` : ''}${e.isAnnual ? '연 ' : e.isOneTime && !e.endDateLabel ? '첫해 ' : ''}${e.months}개월${e.endDateLabel ? `(${e.endDateLabel})` : ''}`;
+      `${e.floor ? `${e.floor} ` : ''}${e.isAnnual ? '연 ' : e.isOneTime ? '1회 ' : ''}${e.months}개월${e.endDateLabel ? `(${e.endDateLabel})` : ''}`;
     const explicitVacantCount = Number(input.vacantCount ?? 0);
     const vacantFloorInSummary = String(input.rentRollSummary ?? '').match(
       /(지하\s*\d+층|\d+층|B\d+|\d+F)\s*공실/,
@@ -1569,13 +1569,14 @@ export function buildDeterministicImPointsFallback(
       explicitVacantCount > 0
         ? ` (${vacantFloorInSummary ? `${vacantFloorInSummary.replace(/F$/i, '층')} 공실` : `공실 ${explicitVacantCount}개 호실`} 예상 임대료 제외)`
         : '';
+    const rfYieldWord = anyOneTimeRf ? '첫해 ' : '';
     const rfClause =
       rentFreeAdjustedYieldPct > 0
         ? rfEntries.length >= 2
-          ? ` ${rfEntries.map(formatRfEntryLabel).join('·')} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+          ? ` ${rfEntries.map(formatRfEntryLabel).join('·')} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rfYieldWord}${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
           : rfSingleEntry && rfMonthsVal > 0
-            ? ` ${formatRfEntryLabel(rfSingleEntry)} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-            : ` 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+            ? ` ${formatRfEntryLabel(rfSingleEntry)} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rfYieldWord}${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+            : ` ${rfYieldWord}렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
         : explicitVacantCount > 0
           ? ` ${vacantFloorInSummary ? `${vacantFloorInSummary.replace(/F$/i, '층')}은` : `공실 ${explicitVacantCount}개 호실은`} 현재 비어 있어 직접 사용하거나 신규 임대를 검토하는 조건입니다.`
           : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.';
@@ -1595,6 +1596,13 @@ export function buildDeterministicImPointsFallback(
     };
     const jeonseDepLabel = formatJeonseDepKo(jeonseDepMatch?.[1]);
 
+    const rawLawsuitCtx = `${String(input.memoHighlights ?? '')} ${String(input.rentRollSummary ?? '')} ${String((input as { dealCardDealNote?: string }).dealCardDealNote ?? '')}`;
+    const hasEvictionLawsuitInCtx = /명도[^\n,.]{0,20}소송|명도\s*소송/.test(rawLawsuitCtx);
+    const lawsuitFloorM = rawLawsuitCtx.match(/(지하\s*\d+층|B\d+F?|\d+\s*층)[^\n|,.]{0,24}소송/);
+    const lawsuitFloorLbl = lawsuitFloorM?.[1]
+      ? lawsuitFloorM[1].replace(/\s+/g, '').replace(/^B(\d+)F?$/i, '지하 $1층').replace(/F$/i, '층')
+      : '일부 층';
+
     rawPoints = [
       {
         title: effectivePoint1Title,
@@ -1611,28 +1619,32 @@ export function buildDeterministicImPointsFallback(
             : `기존 임대차 계약을 승계하며 호실별 정산 기준은 임대차계약서로 확인하는 구조입니다.`,
       },
       {
-        title: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
-          ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepLabel ? ` ${jeonseDepLabel}` : ' 계약'} 구성`
-          : expiredExpiryCount > 0 && expiringSoonCount > 0
-            ? `만기 경과 ${expiredExpiryCount}건 · 단기 만기 ${expiringSoonCount}건 확인`
-            : expiredExpiryCount > 0
-              ? `만기 경과 호실 갱신 여부 확인`
-              : expiringSoonCount > 0
-                ? `단기 만기 ${expiringSoonCount}건 갱신 여부 확인`
-                : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
-                  ? `층별 만기 일정과 재계약 검토`
-                  : `층별 임대 조건 재계약 검토`,
-        body: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
-          ? `만기 시 전세보증금${jeonseDepLabel ? `(${jeonseDepLabel})` : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
-          : expiredExpiryCount > 0 && expiringSoonCount > 0
-            ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건${expiredSharePct > 0 ? `(약 ${expiredSharePct}%)` : ''}과 30일 내 만기 도래 ${expiringSoonCount}건${soonSharePct > 0 ? `(약 ${soonSharePct}%)` : ''}이 있어${riskRentSharePct > 0 ? `, 합계 월세의 약 ${riskRentSharePct}%에 대해` : ''} 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
-            : expiredExpiryCount > 0
-              ? `임대차 명부상 만기일이 지난 호실이 ${expiredExpiryCount}건 포함되어 있어 잔금 전 갱신·재계약 및 조건 변경 여부를 확인해야 합니다.`
-              : expiringSoonCount > 0
-                ? `임대차 명부상 30일 내 만기 도래 호실이 ${expiringSoonCount}건 포함되어 있어 잔금 전 재계약 여부를 확인해야 합니다.`
-                : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
-                  ? `확인된 층별 계약 만기 시점에 맞춰 인근 시세와 임대 조건을 대조해 재계약을 협의할 수 있습니다.`
-                  : `향후 재계약 시점에 인근 임대 시세와 대조해 임대 조건 조정을 협의할 수 있습니다.`,
+        title: hasEvictionLawsuitInCtx
+          ? `${lawsuitFloorLbl} 명도 소송 진행 중`
+          : /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
+            ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepLabel ? ` ${jeonseDepLabel}` : ' 계약'} 구성`
+            : expiredExpiryCount > 0 && expiringSoonCount > 0
+              ? `만기 경과 ${expiredExpiryCount}건 · 단기 만기 ${expiringSoonCount}건 확인`
+              : expiredExpiryCount > 0
+                ? `만기 경과 호실 갱신 여부 확인`
+                : expiringSoonCount > 0
+                  ? `단기 만기 ${expiringSoonCount}건 갱신 여부 확인`
+                  : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
+                    ? `층별 만기 일정과 재계약 검토`
+                    : `층별 임대 조건 재계약 검토`,
+        body: hasEvictionLawsuitInCtx
+          ? `${lawsuitFloorLbl}은 ${/연체/.test(rawLawsuitCtx) ? '월세 연체로 ' : ''}명도 소송이 진행 중이며, 인도 시점과 소송 경과는 계약 전 확인이 필요합니다.`
+          : /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
+            ? `만기 시 전세보증금${jeonseDepLabel ? `(${jeonseDepLabel})` : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
+            : expiredExpiryCount > 0 && expiringSoonCount > 0
+              ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건${expiredSharePct > 0 ? `(약 ${expiredSharePct}%)` : ''}과 30일 내 만기 도래 ${expiringSoonCount}건${soonSharePct > 0 ? `(약 ${soonSharePct}%)` : ''}이 있어${riskRentSharePct > 0 ? `, 합계 월세의 약 ${riskRentSharePct}%에 대해` : ''} 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
+              : expiredExpiryCount > 0
+                ? `임대차 명부상 만기일이 지난 호실이 ${expiredExpiryCount}건 포함되어 있어 잔금 전 갱신·재계약 및 조건 변경 여부를 확인해야 합니다.`
+                : expiringSoonCount > 0
+                  ? `임대차 명부상 30일 내 만기 도래 호실이 ${expiringSoonCount}건 포함되어 있어 잔금 전 재계약 여부를 확인해야 합니다.`
+                  : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
+                    ? `확인된 층별 계약 만기 시점에 맞춰 인근 시세와 임대 조건을 대조해 재계약을 협의할 수 있습니다.`
+                    : `향후 재계약 시점에 인근 임대 시세와 대조해 임대 조건 조정을 협의할 수 있습니다.`,
       },
     ];
   }

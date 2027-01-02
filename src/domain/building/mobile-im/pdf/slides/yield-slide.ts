@@ -505,10 +505,16 @@ export function renderYieldSlide(
       : `운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)${denomNoteHtml}`
     : '';
   const rfYieldLblHtml = String(data.rentFreeYieldLabel || '렌트프리 반영 시');
+  const rawSteadyPctHtml = Number(data.rentFreeSteadyStateYieldPct ?? 0);
+  const hasSteadyPctHtml =
+    hasRentFreeYieldHtml &&
+    Number.isFinite(rawSteadyPctHtml) &&
+    rawSteadyPctHtml > 0 &&
+    Math.abs(rawSteadyPctHtml - rawRentFreePctHtml) >= 0.01;
   const rentFreeHeroRowHtml = hasRentFreeYieldHtml
-    ? `<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;margin-top:8px;padding-top:7px;">
-        <span style="color:#FDE68A;font-size:12.5px;font-weight:700;">${esc(rfYieldLblHtml)}</span>
-        <span style="color:#F8FAFC;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;">${rawRentFreePctHtml.toFixed(2)}%</span>
+    ? `<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;margin-top:8px;padding-top:7px;gap:8px;">
+        <span style="color:#FDE68A;font-size:${hasSteadyPctHtml ? '11.5px' : '12.5px'};font-weight:700;">${esc(rfYieldLblHtml)}${hasSteadyPctHtml ? ` · 2년차부터 ${rawSteadyPctHtml.toFixed(2)}%` : ''}</span>
+        <span style="color:#F8FAFC;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;">${rawRentFreePctHtml.toFixed(2)}%</span>
       </div>`
     : '';
   const leftHtml = `<div class="yld-left">

@@ -145,9 +145,10 @@ export const MAJOR_BUILDING_MIN_GFA_SQM = 20000;
 export const DEDUPE_RADIUS_M = 40;
 
 const WALK_M_PER_MIN = 80;
+const WALK_DETOUR_FACTOR = 1.3;
 
 export function walkMinutesOf(distanceM: number): number {
-  return Math.max(1, Math.round(distanceM / WALK_M_PER_MIN));
+  return Math.max(1, Math.ceil((distanceM * WALK_DETOUR_FACTOR) / WALK_M_PER_MIN));
 }
 
 export function formatDistanceLabel(distanceM: number): string {

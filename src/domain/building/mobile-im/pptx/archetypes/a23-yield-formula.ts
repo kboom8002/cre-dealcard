@@ -744,9 +744,17 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         line: { color: '334155', width: 0.6 },
       });
       const rfYieldLbl = String(d.rentFreeYieldLabel || '렌트프리 반영 시');
-      slide.addText(rfYieldLbl, {
+      const rawSteadyPct = Number(d.rentFreeSteadyStateYieldPct ?? 0);
+      const hasSteadyPct =
+        Number.isFinite(rawSteadyPct) &&
+        rawSteadyPct > 0 &&
+        Math.abs(rawSteadyPct - rawRentFreePct) >= 0.01;
+      const rfCombinedLabel = hasSteadyPct
+        ? `${rfYieldLbl} (2년차부터 ${fmtFixed(rawSteadyPct, 2, '%')})`
+        : rfYieldLbl;
+      slide.addText(rfCombinedLabel, {
         x: yLabelX, y: yRowY + 0.02, w: yLabelW, h: rentFreePrimaryRowH - 0.02,
-        color: 'FDE68A', fontFace: KR, fontSize: isComfort ? 12.4 : 12.0, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+        color: 'FDE68A', fontFace: KR, fontSize: hasSteadyPct ? 10.8 : (isComfort ? 12.4 : 12.0), bold: true, valign: 'middle', shrinkText: true, margin: 0,
       });
       slide.addText(fmtFixed(rawRentFreePct, 2, '%'), {
         x: yValX, y: yRowY + 0.02, w: yValW, h: rentFreePrimaryRowH - 0.02,
