@@ -74,7 +74,7 @@ async function main() {
       user_id: userId,
       name: '적대검증중개인',
       representative_name: '적대검증중개인',
-      office_address: '서울특별시 강남구 테헤란로 123, 5층',
+      office_address: '서울특별시 강남구 테헤란로 311, 5층',
       slug: `adv-bench-${ts}`,
       office_reg_number: '11680-2026-99999',
     });
@@ -191,7 +191,7 @@ async function main() {
         mode: 'both',
         posture: 'owner_occupied',
         region: '성수동',
-        use: '근린생활시설',
+        use: '사옥용 빌딩',
         area: '연면적 300~400평',
         priceBand: '140억대',
         isInitialGeneration: true,
@@ -232,7 +232,7 @@ async function main() {
       caseName: 'T1_OWNER_OCCUPIED',
       memo: t1OfficeMemo,
       output: {
-        card4Specs: { region: '성수동', use: '근린생활시설', area: '연면적 300~400평', priceBand: '140억대' },
+        card4Specs: { region: '성수동', use: '사옥용 빌딩', area: '연면적 300~400평', priceBand: '140억대' },
         headline: offHeadline,
         points: offPoints,
         dealNote: offDealNote,
@@ -321,7 +321,7 @@ async function main() {
         brokerageName: '상우프라이빗빌딩중개(벤치마크)',
         brokerPhone: '010-9999-0001',
         handoverNote: '1층 일회성 무상 종료 후 정상 수납, 4층 계약서 실사 확인',
-        memo: '역삼동 12m 도로와 6m 도로 코너, 관리비 월 240만 원 별도, 토지거래허가구역·지구단위계획 확인',
+        memo: '역삼동 12m 도로와 6m 도로 코너 근린생활시설, 관리비 월 240만 원 별도, 토지거래허가구역·지구단위계획 확인',
         rentRoll: t2RentRoll,
         publishStatus: 'published',
       },
@@ -358,15 +358,15 @@ async function main() {
           elevators: 1,
           estimatedMonthlyMgmtFeeManwon: 240,
           handoverNote: '1층 일회성 무상 종료 후 정상 수납, 4층 계약서 실사 확인',
-          note: '역삼동 12m 도로와 6m 도로 코너, 관리비 월 240만 원 별도',
+          note: '역삼동 12m 도로와 6m 도로 코너 근린생활시설, 관리비 월 240만 원 별도',
           rentRoll: t2RentRoll,
         }),
         output: t2Highlights,
       });
 
-      // Approve share link & capture Web IM BEFORE opening Studio
-      const approveRes = await api.post(`${BASE}/api/broker/im-lite/${t2Bid}/approve`, {
-        data: { buyerName: '벤치마크고객', buyerPhone: '010-0000-0000' },
+      // Issue approved share link & capture Web IM BEFORE opening Studio
+      const approveRes = await api.post(`${BASE}/api/broker/share-link`, {
+        data: { buildingId: t2Bid, kind: 'im' },
         timeout: 30_000,
       });
       const approveJson = await approveRes.json().catch(() => ({}));
@@ -384,10 +384,11 @@ async function main() {
       assertCheck(
         'T2-WEB-NO-ROAD-CORRUPT-AND-MGMT',
         'P0',
-        !/역삼동m\b/.test(webBeforeHtml) &&
+        approveRes.ok() &&
+          !/역삼동m\b/.test(webBeforeHtml) &&
           !webBeforeHtml.includes('token-required-im-screen') &&
           /240/.test(webBeforeHtml),
-        `len=${webBeforeHtml.length} url=${webImUrl.slice(0, 72)}`,
+        `shareStatus=${approveRes.status()} len=${webBeforeHtml.length} url=${webImUrl.slice(0, 78)}`,
       );
 
       // Open Studio (passive) + test Studio ai-text L0 guard + download PPTX + PDF HTML
@@ -425,18 +426,18 @@ async function main() {
           `refined=${aiRefined.slice(0, 140)}`,
         );
 
-        const pdfHtmlRes = await api.get(`${BASE}/api/broker/basic-im-studio/${studioProjectId}/download?format=pdf_html`, { timeout: 60_000 });
+        const pdfHtmlRes = await api.get(`${BASE}/api/broker/basic-im-studio/${studioProjectId}/download?format=html`, { timeout: 60_000 });
         const pdfHtml = pdfHtmlRes.ok() ? await pdfHtmlRes.text() : '';
-        if (pdfHtml) {
-          assertCheck(
-            'T2-PDF-HTML-PARITY',
-            'P1',
-            !/역삼동m\b/.test(pdfHtml) && /240만\s*원/.test(pdfHtml) && !/>공부 확인</.test(pdfHtml),
-            `pdfHtmlLen=${pdfHtml.length}`,
-          );
-        }
+        assertCheck(
+          'T2-PDF-HTML-PARITY',
+          'P1',
+          pdfHtmlRes.ok() && !/역삼동m\b/.test(pdfHtml) && /240만\s*원/.test(pdfHtml) && !/>공부 확인</.test(pdfHtml),
+          `status=${pdfHtmlRes.status()} pdfHtmlLen=${pdfHtml.length}`,
+        );
 
-        const pptxRes = await api.get(`${BASE}/api/broker/basic-im-studio/${studioProjectId}/download`, { timeout: 60_000 });
+        const pptxRes = await api.get(`${BASE}/api/broker/basic-im-studio/${studioProjectId}/download?format=pptx`, { timeout: 60_000 });
+        let pptxOk = false;
+        let pptxDetail = `status=${pptxRes.status()}`;
         if (pptxRes.ok()) {
           const pptxBuf = Buffer.from(await pptxRes.body());
           const zip = new AdmZip(pptxBuf);
@@ -445,13 +446,10 @@ async function main() {
             .filter((e) => /^ppt\/slides\/slide\d+\.xml$/.test(e.entryName))
             .map((e) => e.getData().toString('utf8'))
             .join('\n');
-          assertCheck(
-            'T2-PPTX-PARITY',
-            'P0',
-            !/역삼동m\b/.test(allSlideXml) && /240만\s*원/.test(allSlideXml),
-            `pptxBytes=${pptxBuf.length}`,
-          );
+          pptxOk = !/역삼동m\b/.test(allSlideXml) && /240만\s*원/.test(allSlideXml);
+          pptxDetail = `pptxBytes=${pptxBuf.length} has240=${/240만\s*원/.test(allSlideXml)}`;
         }
+        assertCheck('T2-PPTX-PARITY', 'P0', pptxOk, pptxDetail);
       }
 
       // Re-fetch approved Web IM AFTER Studio open + export — highlights MUST NOT silently mutate (ChatGPT T2-03)!

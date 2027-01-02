@@ -3079,7 +3079,7 @@ function extractCompactRentFreePhrase(text: string): string {
       /계약\s*[2-9]\s*건|일부\s*(?:층|임차인|계약)|[1-9]\s*층만/.test(src));
   const prefix = isPartialScope ? "일부 " : "";
   const endDateRf = src.match(
-    /(?:(지하(?:\s*\d+)?층?|\d+\s*층)[^\n,.]{0,18})?(?:렌트\s*프리|무상\s*임대)[^\n,.]{0,20}?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)|(?:(지하(?:\s*\d+)?층?|\d+\s*층)[^\n,.]{0,18})?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)[^\n,.]{0,14}(?:렌트\s*프리|무상\s*임대)/,
+    /(?:(지하(?:\s*\d+)?층?|\d+\s*[~-]\s*\d+\s*층|\d+\s*층)[^\n,.]{0,18})?(?:렌트\s*프리|무상\s*임대)[^\n,.]{0,20}?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)|(?:(지하(?:\s*\d+)?층?|\d+\s*[~-]\s*\d+\s*층|\d+\s*층)[^\n,.]{0,18})?((?:20)?\d{2}\s*[년.]\s*\d{1,2}\s*월(?:\s*(?:말|\d{1,2}일))?\s*까지)[^\n,.]{0,14}(?:렌트\s*프리|무상\s*임대)/,
   );
   const extractedEndDate = endDateRf
     ? (endDateRf[2] || endDateRf[4] || "")
@@ -3094,7 +3094,7 @@ function extractCompactRentFreePhrase(text: string): string {
   if (yearlyAfter) return `${prefix}${yearlyAfter[1].replace(/\s+/g, " ")} 렌트프리 ${yearlyAfter[2]}개월${endDateSuffix}`;
   const yearly = src.match(/(매년|입주\s*첫해|첫해|연)\s*(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/);
   if (yearly) return `${prefix}${yearly[1].replace(/\s+/g, " ")} ${yearly[2]}개월 렌트프리${endDateSuffix}`;
-  const floorRf = src.match(/(지하(?:\s*\d+)?층?|\d+\s*층)\s*(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
+  const floorRf = src.match(/(지하(?:\s*\d+)?층?|\d+\s*[~-]\s*\d+\s*층|\d+\s*층)\s*(?:렌트\s*프리|무상\s*임대)\s*(\d+(?:\.\d+)?)\s*개월/);
   if (floorRf) {
     const recM = src.match(/(매년|입주\s*첫해|첫해)/);
     const recTok = recM ? `${recM[1].replace(/\s+/g, " ")} ` : "";
@@ -3329,7 +3329,11 @@ export function ensureMemoLeaseConstraintsInPoints(
     const hasRentFreeInMemo = /렌트\s*프리|무상\s*임대/.test(text);
     const rfPhrase = hasRentFreeInMemo ? extractCompactRentFreePhrase(text) : "";
     const alreadyHasRentWithRf = nextPts.some((p) => hasMonthlyRentBand(p) && /렌트\s*프리|무상\s*임대/.test(p));
-    const constraintLine = hasSeparateJeonse && depBand && separateJeonseBand
+    const rfCompact = rfPhrase.replace(/렌트프리\(((?:20)?\d{2}년[^)]+)\)/, "렌트프리 $1");
+    const rfCompactShort = rfCompact.replace(/20(\d{2}년)/g, "$1");
+    const isJeonseOnlyDeposit =
+      separateDepOnlySum === 0 && !hasExplicitDepositTotalOrIncluded;
+    let constraintLine = hasSeparateJeonse && depBand && separateJeonseBand
       ? hasRentFreeInMemo && !alreadyHasRentWithRf
         ? `보증금 ${depBand}·전세 ${separateJeonseBand} 별도·${rfPhrase}`
         : `보증금 ${depBand}·전세 ${separateJeonseBand} 별도`
@@ -3340,6 +3344,31 @@ export function ensureMemoLeaseConstraintsInPoints(
         : hasRentFreeInMemo && !alreadyHasRentWithRf
           ? `전세·월세 혼재, ${rfPhrase}`
           : "전세와 월세 계약 혼재";
+    // Pillar 4 live catch (Wave 16E): Keep range-floor + end-date rent-free lines <= 28 chars
+    // so repairDealCardLine never truncates "2028년 2월까지" into "28년".
+    if (
+      hasRentFreeInMemo &&
+      !alreadyHasRentWithRf &&
+      /(?:20)?\d{2}년\s*\d{1,2}월/.test(rfPhrase) &&
+      Array.from(constraintLine).length > 28
+    ) {
+      if (depBand && isJeonseOnlyDeposit) {
+        constraintLine = `전세 ${depBand}·${rfCompact}`;
+        if (Array.from(constraintLine).length > 28) {
+          constraintLine = `전세 ${depBand}·${rfCompactShort}`;
+        }
+      } else if (depBand && !hasSeparateJeonse) {
+        constraintLine = `보증금 ${depBand}·전세·${rfCompactShort}`;
+        if (Array.from(constraintLine).length > 28) {
+          constraintLine = `전세 포함·${rfCompact}`;
+        }
+        if (Array.from(constraintLine).length > 28) {
+          constraintLine = `전세 포함·${rfCompactShort}`;
+        }
+      } else if (hasSeparateJeonse && depBand && separateJeonseBand) {
+        constraintLine = `전세 ${separateJeonseBand} 별도·${rfCompactShort}`;
+      }
+    }
     const existingJeonseIdx = nextPts.findIndex((p) => /전세/.test(p));
     if (existingJeonseIdx >= 0) {
       const existingLine = nextPts[existingJeonseIdx];
@@ -3533,7 +3562,7 @@ export function ensureMemoLeaseConstraintsInPoints(
         const rfPhraseForRent = hasContractRf ? extractCompactRentFreePhrase(text) : "";
         const rfDurM = rfPhraseForRent.match(/(\d+(?:\.\d+)?개월)/);
         const rfEndM = rfPhraseForRent.match(/\(((?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지)\)/);
-        const rfFloorM = rfPhraseForRent.match(/((?:지하(?:\d+)?층|\d+층))\s*렌트프리/);
+        const rfFloorM = rfPhraseForRent.match(/((?:지하(?:\s*\d+)?층?|\d+\s*[~-]\s*\d+\s*층|\d+층))\s*렌트프리/);
         const rfFloorLead = rfFloorM ? `${rfFloorM[1]} ` : "";
         const rfEndFull = rfEndM ? rfEndM[1] : "";
         const rfEndShort = rfEndFull.replace(/^20(\d{2}년)/, "$1");

@@ -17,6 +17,7 @@ import {
   parseMemoIntoCard4,
 } from "@/lib/deal-card/memo-pairing";
 import { repairDealCardLine } from "@/lib/deal-card/copy-limits";
+import { finalizeDealCardCopyLine } from "@/lib/deal-card/ai-copy-finalize";
 import {
   detectStaleHighlightNumbers,
   refineHighlightTextWithLiveFacts,
@@ -251,5 +252,39 @@ describe("Cycle 1 Wave 15–16 — R10 T1/T2 Closure Regression Suite", () => {
     expect(summary.unconfirmedUnitCount).toBe(1);
     expect(summary.confirmedContractCount).toBe(4);
     expect(summary.confirmedUnitCount).toBe(5);
+  });
+
+  it("Pillar 4 live catch (Wave 16E): preserves range-floor 2~3층 & end-date <= 28 chars, collapses repeated words, and softens ungrounded immediate use", () => {
+    const ownerMemo =
+      "성수동 912-34 사옥용 매각 140억. 1층 일부 공실, 2~3층 월세 임차중(렌트프리 28년 2월까지), 4층 전세 5억. 전층 명도 합의는 아직 안됨";
+    const pts = ensureMemoLeaseConstraintsInPoints(
+      ownerMemo,
+      ["1층 일부 공실, 직접 사용 협의", "층고 4.2m·자주식 주차 10대 이상", "지하 1층 기계실"],
+      { posture: "owner_occupied", skipEvictionConstraint: true },
+    );
+    const rfLine = pts.find((p) => p.includes("렌트프리")) ?? "";
+    expect(rfLine).toContain("2~3층");
+    expect(rfLine).toMatch(/20?28년\s*2월까지/);
+    expect(Array.from(rfLine).length).toBeLessThanOrEqual(28);
+    expect(repairDealCardLine(rfLine)).toMatch(/20?28년\s*2월까지/);
+
+    const softened = finalizeDealCardCopyLine("1층 일부 공실, 직접 사용 가능", {
+      isHeadline: false,
+      region: "성수동",
+      use: "사옥용 빌딩",
+      factContext: ownerMemo,
+      posture: "owner_occupied",
+    });
+    expect(softened.line).not.toContain("직접 사용 가능");
+    expect(softened.line).toContain("직접 사용 협의");
+
+    const dedupedRoad = finalizeDealCardCopyLine("양면 도로 양면 도로에 접한 코너 입지", {
+      isHeadline: false,
+      region: "역삼동",
+      use: "신축부지",
+      factContext: "역삼동 12m 도로와 6m 도로 코너 신축부지",
+      posture: "value_add",
+    });
+    expect(dedupedRoad.line).not.toContain("양면 도로 양면 도로");
   });
 });

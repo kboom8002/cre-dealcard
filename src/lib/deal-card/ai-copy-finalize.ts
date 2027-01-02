@@ -285,6 +285,12 @@ export function finalizeDealCardCopyLine(
       .replace(/(?:전\s*층\s*)?명도\s*합의(?!\s*(?:전|불가|미|안|없|실패))/g, '명도 합의 전')
       .trim();
   }
+  if (
+    hasExplicitNegativeEvictionInMemo(opts.factContext) &&
+    !/(?:즉시\s*입주|즉시\s*사용|직접\s*사용)\s*가능/.test(opts.factContext)
+  ) {
+    line = line.replace(/(?:직접|즉시)\s*사용\s*가능/g, '직접 사용 협의');
+  }
   // Wave 14C: Strip orphan leading particle fragments left after exact-area removal ("규모의 제3종일반주거지역" -> "제3종일반주거지역")
   line = line
     .replace(/^(?:(?:대지|연면적|전용|토지)?\s*(?:규모|면적|평|㎡|대|층|원|만|억)?의|의|및|와|과|로|으로)\s+/u, '')
@@ -317,6 +323,7 @@ export function finalizeDealCardCopyLine(
       .replace(/대로변\s*가시성(?:\s*우수)?/g, '양면 도로 코너 입지')
       .replace(/대로변/g, '도로변');
   }
+  line = line.replace(/([가-힣0-9]{2,6}\s+[가-힣0-9]{2,6})\s+\1/g, '$1');
   if (!hasSignboardInCtx) {
     line = line
       .replace(/,?\s*간판\s*(?:노출|효과|가시성)(?:이|가)?\s*(?:유리|우수)?/g, '')
