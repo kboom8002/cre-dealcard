@@ -7,6 +7,7 @@ import {
   type RentRollRowItem,
 } from "@/lib/rent-roll/tsv-parser";
 import {
+  computeRentFreeEffectiveYieldSummary,
   resolveEffectiveRentRollStatus,
   resolveRentRollRowAmountState,
   summarizeRentRollContracts,
@@ -572,6 +573,12 @@ export interface ImSlideVisualCardProps {
   photoEntries: ImPhotoEntry[];
   zoning: string;
   gfaSqm: string;
+  landAreaSqm?: string;
+  askingPriceManwon?: number;
+  totalDepositManwon?: number;
+  calculatedYield?: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  parcels?: any[];
   totalRentManwon: number;
   brokerageName: string;
   address?: string;
@@ -596,6 +603,11 @@ export function ImSlideVisualCard({
   photoEntries,
   zoning,
   gfaSqm,
+  landAreaSqm = "",
+  askingPriceManwon = 0,
+  totalDepositManwon = 0,
+  calculatedYield = 0,
+  parcels = [],
   totalRentManwon,
   brokerageName,
   address,
@@ -649,6 +661,54 @@ export function ImSlideVisualCard({
 
   const isCoverSlide = semanticId === "01" || slide.no === "표지";
   const numericGfaSqm = Number(String(gfaSqm || "").replace(/,/g, ""));
+  const numericLandSqm = Number(String(landAreaSqm || "").replace(/,/g, ""));
+  const canonicalLandPy2 =
+    Number.isFinite(numericLandSqm) && numericLandSqm > 0
+      ? Math.round(numericLandSqm * 0.3025 * 100) / 100
+      : 0;
+  const canonicalGfaPy2 =
+    Number.isFinite(numericGfaSqm) && numericGfaSqm > 0
+      ? Math.round(numericGfaSqm * 0.3025 * 100) / 100
+      : 0;
+  const slide7LandPerPyMan =
+    askingPriceManwon > 0 && canonicalLandPy2 > 0
+      ? Math.round(Math.round((askingPriceManwon * 10_000) / canonicalLandPy2) / 10_000)
+      : 0;
+  const slide7GfaPerPyMan =
+    askingPriceManwon > 0 && canonicalGfaPy2 > 0
+      ? Math.round(Math.round((askingPriceManwon * 10_000) / canonicalGfaPy2) / 10_000)
+      : 0;
+  const slide7GrossYieldPct =
+    askingPriceManwon > 0 && totalRentManwon > 0
+      ? Math.round(((totalRentManwon * 12) / askingPriceManwon) * 100 * 100) / 100
+      : 0;
+  const slide7RfSummary =
+    semanticId === "07"
+      ? computeRentFreeEffectiveYieldSummary(
+          rentRoll,
+          askingPriceManwon,
+          totalDepositManwon,
+        )
+      : null;
+  const slide7HasRfDiff = Boolean(
+    slide7RfSummary?.hasRentFree &&
+      slide7RfSummary.effectiveYieldPct !== null &&
+      calculatedYield > 0 &&
+      Math.abs(slide7RfSummary.effectiveYieldPct - calculatedYield) >= 0.01,
+  );
+  const coverAddressWithMultiParcel = (() => {
+    const raw = String(address || "").trim();
+    if (!raw) return "";
+    if (
+      !resolvedDisclosure.hideAddressDetail &&
+      Array.isArray(parcels) &&
+      parcels.length >= 2 &&
+      !/외\s*\d+\s*필지/.test(raw)
+    ) {
+      return `${raw} 외 ${parcels.length - 1}필지`;
+    }
+    return raw;
+  })();
   const formattedGfaLabel =
     Number.isFinite(numericGfaSqm) && numericGfaSqm > 0
       ? resolvedDisclosure.hideAddressDetail
@@ -760,9 +820,9 @@ export function ImSlideVisualCard({
               >
                 {slide.summary}
               </p>
-              {address && !resolvedDisclosure.hideAddressDetail && (
+              {coverAddressWithMultiParcel && !resolvedDisclosure.hideAddressDetail && (
                 <p className="text-sm font-medium text-slate-300 leading-tight break-keep">
-                  {address
+                  {coverAddressWithMultiParcel
                     .split(/(\s+산?\d+(?:-\d+)?(?=\s|$|·|\)))/)
                     .map((seg, i) =>
                       /^\s+산?\d+(?:-\d+)?$/.test(seg) ? (
@@ -803,7 +863,7 @@ export function ImSlideVisualCard({
                 {numericGfaSqm > 0
                   ? resolvedDisclosure.hideAddressDetail
                     ? formatCanonicalBlindAreaBand(numericGfaSqm)
-                    : `연 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평`
+                    : `연면적 ${(Math.round(numericGfaSqm * 0.3025 * 10) / 10).toLocaleString("ko-KR")}평`
                   : postureKoreanLabel}
               </div>
               <div className="rounded border border-emerald-200 bg-emerald-50/70 px-1.5 py-0.5 whitespace-normal break-keep leading-snug min-w-0 text-sm font-extrabold text-[#065F46]">
@@ -1035,12 +1095,17 @@ export function ImSlideVisualCard({
               </span>
             </div>
           </div>
-        ) : semanticId === "05" &&
-          !resolvedDisclosure.hideAddressDetail &&
-          cadastralImageUrl &&
-          !cadastralImgFailed ? (
-          <div className="grid grid-cols-5 gap-2 items-center h-full min-h-0">
-            <div className="col-span-3 space-y-1 min-w-0">
+        ) : semanticId === "05" ? (
+          <div className={
+            !resolvedDisclosure.hideAddressDetail && cadastralImageUrl && !cadastralImgFailed
+              ? "grid grid-cols-5 gap-2 items-center h-full min-h-0"
+              : "space-y-1 min-w-0"
+          }>
+            <div className={
+              !resolvedDisclosure.hideAddressDetail && cadastralImageUrl && !cadastralImgFailed
+                ? "col-span-3 space-y-1 min-w-0"
+                : "space-y-1 min-w-0"
+            }>
               <p
                 data-single-line-title="true"
                 title={slide.summary}
@@ -1048,20 +1113,89 @@ export function ImSlideVisualCard({
               >
                 {slide.summary}
               </p>
-              {zoning && (
-                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-800 break-keep leading-tight">
-                  용도지역: {zoning}
+              <div className="flex flex-wrap items-center gap-1">
+                {zoning && (
+                  <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-800 break-keep leading-tight">
+                    용도지역: {zoning}
+                  </span>
+                )}
+                {Array.isArray(parcels) && parcels.length >= 2 && (
+                  <span className="inline-block px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-sm font-bold text-[#1D4ED8] leading-tight">
+                    총 {parcels.length}필지
+                  </span>
+                )}
+              </div>
+              {!resolvedDisclosure.hideAddressDetail && Array.isArray(parcels) && parcels.length >= 2 && (
+                <div
+                  data-testid="im-slide-05-multiparcel-list"
+                  className="text-sm font-semibold text-slate-700 space-y-0.5 tabular-nums"
+                >
+                  {parcels.slice(0, 3).map((p: any, idx: number) => {
+                    const pJibun = String(p?.jibun || p?.address || `필지 ${idx + 1}`).trim();
+                    const pArea = Number(p?.areaM2 ?? p?.areaSqm ?? p?.area_sqm ?? 0);
+                    return (
+                      <div key={p?.pnu || idx} className="flex items-center justify-between gap-2">
+                        <span className="truncate">{pJibun}</span>
+                        <span className="font-mono shrink-0">
+                          {Number.isFinite(pArea) && pArea > 0
+                            ? `${pArea.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
+                            : "확인 중"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {!resolvedDisclosure.hideAddressDetail && cadastralImageUrl && !cadastralImgFailed && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={cadastralImageUrl}
+                alt="지적도 슬라이드 미리보기"
+                data-testid="im-slide-05-cadastral-img"
+                onError={() => setCadastralImgFailed(true)}
+                className="col-span-2 w-full h-16 object-contain rounded-lg border border-slate-200 bg-[#F8F5EB]"
+              />
+            )}
+          </div>
+        ) : semanticId === "07" ? (
+          <div data-testid="im-slide-07-metrics" className="space-y-1 tabular-nums">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {calculatedYield > 0 && (
+                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-sm font-extrabold text-[#065F46]">
+                  실투자 {calculatedYield.toFixed(2)}%
+                </span>
+              )}
+              {slide7GrossYieldPct > 0 && (
+                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-bold text-slate-800">
+                  총수익률 {slide7GrossYieldPct.toFixed(2)}%
+                </span>
+              )}
+              {slide7HasRfDiff && slide7RfSummary && (
+                <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-sm font-bold text-amber-900">
+                  {slide7RfSummary.yieldRowLabel} {slide7RfSummary.effectiveYieldPct!.toFixed(2)}%
                 </span>
               )}
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={cadastralImageUrl}
-              alt="지적도 슬라이드 미리보기"
-              data-testid="im-slide-05-cadastral-img"
-              onError={() => setCadastralImgFailed(true)}
-              className="col-span-2 w-full h-16 object-contain rounded-lg border border-slate-200 bg-[#F8F5EB]"
-            />
+            <div className="flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-800 break-keep">
+                {!isRentTotalConfirmed
+                  ? "월세 미입력 · 계산 대기"
+                  : rentSummary.hasAnyMissingRent
+                    ? `확인월세 ${totalRentManwon.toLocaleString()}만원 (${rentSummary.confirmedRentContractCount}/${rentSummary.activeLeaseContractCount}건)`
+                    : `월임대료 ${totalRentManwon.toLocaleString()}만원`}
+              </span>
+              {!resolvedDisclosure.hideAddressDetail && slide7LandPerPyMan > 0 && (
+                <span className="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-semibold text-slate-700">
+                  토지 {slide7LandPerPyMan.toLocaleString("ko-KR")}만/평
+                </span>
+              )}
+              {!resolvedDisclosure.hideAddressDetail && slide7GfaPerPyMan > 0 && (
+                <span className="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-semibold text-slate-700">
+                  연면적 {slide7GfaPerPyMan.toLocaleString("ko-KR")}만/평
+                </span>
+              )}
+            </div>
           </div>
         ) : (
           <div className="space-y-1">

@@ -4374,6 +4374,11 @@ function ImWorkspaceInner() {
       photoEntries={photoEntries}
       zoning={zoning}
       gfaSqm={gfaSqm}
+      landAreaSqm={landAreaSqm}
+      askingPriceManwon={askingPriceManwon}
+      totalDepositManwon={totalDepositManwon}
+      calculatedYield={calculatedYield}
+      parcels={parcels}
       totalRentManwon={totalRentManwon}
       brokerageName={brokerageName}
       address={address}

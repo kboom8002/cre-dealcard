@@ -111,7 +111,30 @@ export function bindYieldFormulaSection(
       expiredLeaseCount,
       capRateAsIs,
       capRateStabilized,
-      ...(rentFreeEffectiveYieldPct !== undefined ? { rentFreeEffectiveYieldPct } : {}),
+      ...(rentFreeEffectiveYieldPct !== undefined
+        ? {
+            rentFreeEffectiveYieldPct,
+            rentFreeYieldLabel: rfSummaryForYield.yieldRowLabel,
+            rentFreeIsOneTime: rfSummaryForYield.isOneTimeOrFirstYear,
+            ...(rfSummaryForYield.endDateLabel ? { rentFreeEndDateLabel: rfSummaryForYield.endDateLabel } : {}),
+          }
+        : {}),
+      ...(rentSummaryForYield && (rentSummaryForYield.unconfirmedUnitCount > 0 || (occForYield?.vacant ?? 0) > 0)
+        ? {
+            yieldDenominatorNote: (() => {
+              const parts: string[] = [];
+              if (rentSummaryForYield.unconfirmedUnitCount > 0) {
+                parts.push(
+                  `확인 ${rentSummaryForYield.confirmedUnitCount}/${rentSummaryForYield.totalUnitCount}호실 기준(미확인 ${rentSummaryForYield.unconfirmedUnitCount}호실 제외)`,
+                );
+              }
+              if ((occForYield?.vacant ?? 0) > 0) {
+                parts.push(`공실 ${occForYield!.vacant}호실 예상 임대료 제외`);
+              }
+              return parts.join(' · ');
+            })(),
+          }
+        : {}),
       isV25: layoutCtx.isV25,
       isSyntheticSample: resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandPrice,
       // D10: 목표임대료 계산이 실제로 뒷받침할 때만 캡션 존재 (공실충당 기준(참고)에는 캡션 없음)
@@ -190,6 +213,7 @@ export function bindSummarySection(
   dataMap['summary'].askingPrice = dataMap['cover']?.askingPrice ?? dataMap['building']?.priceTable?.value;
   if ((dataMap['yieldFormula'] as any)?.rentFreeEffectiveYieldPct != null) {
     (dataMap['summary'] as any).rentFreeEffectiveYieldPct = (dataMap['yieldFormula'] as any).rentFreeEffectiveYieldPct;
+    (dataMap['summary'] as any).rentFreeYieldLabel = (dataMap['yieldFormula'] as any).rentFreeYieldLabel;
   }
   const summaryZoningShares =
     enrichment?.landUsePlan?.zoningShares ??

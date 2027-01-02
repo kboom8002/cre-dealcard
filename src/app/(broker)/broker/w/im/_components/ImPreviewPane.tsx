@@ -729,7 +729,19 @@ export function ImPreviewPane({
                 {secNo("04")} 입지 및 교통
               </span>
               <p className="text-sm font-semibold text-[#1D1D1F] break-keep">
-                {maskedPreviewAddress || "주소 미입력"}
+                {(() => {
+                  const baseAddr = maskedPreviewAddress || "주소 미입력";
+                  if (
+                    !resolvedDisclosure.hideAddressDetail &&
+                    Array.isArray(parcels) &&
+                    parcels.length >= 2 &&
+                    baseAddr !== "주소 미입력" &&
+                    !/외\s*\d+\s*필지/.test(baseAddr)
+                  ) {
+                    return `${baseAddr} 외 ${parcels.length - 1}필지`;
+                  }
+                  return baseAddr;
+                })()}
               </p>
               {confirmedLocationSignals.length > 0 && (
                 <div
@@ -825,6 +837,33 @@ export function ImPreviewPane({
                   </strong>
                 </div>
               </div>
+              {!resolvedDisclosure.hideAddressDetail && Array.isArray(parcels) && parcels.length >= 2 && (
+                <div
+                  data-testid="im-preview-multiparcel-list"
+                  className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-2 space-y-1 text-sm tabular-nums"
+                >
+                  <div className="font-bold text-[#334155]">구성 필지 ({parcels.length}필지)</div>
+                  <div className="divide-y divide-slate-200">
+                    {parcels.slice(0, 6).map((p: any, idx: number) => {
+                      const pJibun = String(p?.jibun || p?.address || `필지 ${idx + 1}`).trim();
+                      const pCat = String(p?.landCategory || p?.jimok || "대").trim();
+                      const pArea = Number(p?.areaM2 ?? p?.areaSqm ?? p?.area_sqm ?? 0);
+                      return (
+                        <div key={p?.pnu || idx} className="flex items-center justify-between gap-2 py-1">
+                          <span className="font-semibold text-[#0F172A] break-keep">
+                            {pJibun} ({pCat})
+                          </span>
+                          <span className="font-mono font-bold text-[#334155] whitespace-nowrap">
+                            {Number.isFinite(pArea) && pArea > 0
+                              ? `${pArea.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
+                              : "확인 중"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {effectiveCadastralUrl ? (
                 <div className="pt-1">
                   {failedCadastralUrl === effectiveCadastralUrl ? (
@@ -1077,12 +1116,75 @@ export function ImPreviewPane({
                     data-testid="im-preview-effective-rentfree-yield-row"
                     className="flex justify-between font-bold text-[#047857]"
                   >
-                    <span>렌트프리 반영 시</span>
+                    <span>{rentFreeSummary.yieldRowLabel}</span>
                     <span className="tabular-nums whitespace-nowrap">
                       {rentFreeSummary.effectiveYieldPct!.toFixed(2)}%
                     </span>
                   </div>
                 )}
+                {(() => {
+                  const grossYieldPct =
+                    askingPriceManwon > 0 && totalRentManwon > 0
+                      ? Math.round(((totalRentManwon * 12) / askingPriceManwon) * 100 * 100) / 100
+                      : 0;
+                  const landSqmNum = Number(String(landAreaSqm || "").replace(/,/g, ""));
+                  const gfaSqmNum = Number(String(gfaSqm || "").replace(/,/g, ""));
+                  const landPy2 =
+                    Number.isFinite(landSqmNum) && landSqmNum > 0
+                      ? Math.round(landSqmNum * 0.3025 * 100) / 100
+                      : 0;
+                  const gfaPy2 =
+                    Number.isFinite(gfaSqmNum) && gfaSqmNum > 0
+                      ? Math.round(gfaSqmNum * 0.3025 * 100) / 100
+                      : 0;
+                  const landPerPyMan =
+                    askingPriceManwon > 0 && landPy2 > 0
+                      ? Math.round(Math.round((askingPriceManwon * 10_000) / landPy2) / 10_000)
+                      : 0;
+                  const gfaPerPyMan =
+                    askingPriceManwon > 0 && gfaPy2 > 0
+                      ? Math.round(Math.round((askingPriceManwon * 10_000) / gfaPy2) / 10_000)
+                      : 0;
+                  const fmtPyPrice = (man: number) => `${man.toLocaleString("ko-KR")}만 원/평`;
+                  return (
+                    <>
+                      {grossYieldPct > 0 && (
+                        <div
+                          data-testid="im-preview-gross-yield-row"
+                          className="flex justify-between gap-2 text-slate-700"
+                        >
+                          <span>총수익률 (매매가 기준)</span>
+                          <strong className="text-slate-900 tabular-nums whitespace-nowrap">
+                            {grossYieldPct.toFixed(2)}%
+                          </strong>
+                        </div>
+                      )}
+                      {!resolvedDisclosure.hideAddressDetail && (landPerPyMan > 0 || gfaPerPyMan > 0) && (
+                        <div
+                          data-testid="im-preview-unit-prices-block"
+                          className="space-y-1 pt-1 border-t border-emerald-200/60"
+                        >
+                          {landPerPyMan > 0 && (
+                            <div className="flex justify-between gap-2 text-slate-700">
+                              <span>토지 평당가</span>
+                              <strong className="text-slate-900 tabular-nums whitespace-nowrap">
+                                {fmtPyPrice(landPerPyMan)}
+                              </strong>
+                            </div>
+                          )}
+                          {gfaPerPyMan > 0 && (
+                            <div className="flex justify-between gap-2 text-slate-700">
+                              <span>연면적 평당가</span>
+                              <strong className="text-slate-900 tabular-nums whitespace-nowrap">
+                                {fmtPyPrice(gfaPerPyMan)}
+                              </strong>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
                 {askingPriceManwon > 0 && askingPriceManwon * 0.4 > 0 && (() => {
                   const fmtManKo = (rawMan: number) => {
                     const eqMan = Math.round(rawMan);

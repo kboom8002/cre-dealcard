@@ -1181,7 +1181,7 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
         label: YIELD_LABELS.grossNetOfDeposit,
         value: `${v04.toFixed(2)}%`,
         sub: hasDistinctRf
-          ? `렌트프리 반영 시 ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 보증금 승계`
+          ? `${summaryRf.yieldRowLabel} ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 보증금 승계`
           : '운영비 차감 전 · 보증금 차감 매입가 기준',
       });
     } else if (!hasIncompleteSummaryLeases && Number.isFinite(explicitHeroGrossPct) && explicitHeroGrossPct > 0) {

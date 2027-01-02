@@ -743,7 +743,8 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: 0,
         line: { color: '334155', width: 0.6 },
       });
-      slide.addText('렌트프리 반영 시', {
+      const rfYieldLbl = String(d.rentFreeYieldLabel || '렌트프리 반영 시');
+      slide.addText(rfYieldLbl, {
         x: yLabelX, y: yRowY + 0.02, w: yLabelW, h: rentFreePrimaryRowH - 0.02,
         color: 'FDE68A', fontFace: KR, fontSize: isComfort ? 12.4 : 12.0, bold: true, valign: 'middle', shrinkText: true, margin: 0,
       });
@@ -756,13 +757,16 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     }
 
     if (heroCostSubH > 0) {
+      const denomNote = typeof d.yieldDenominatorNote === 'string' && d.yieldDenominatorNote.trim()
+        ? ` · ${d.yieldDenominatorNote.trim()}`
+        : '';
       const heroCostSubText = isAskingPriceMissing
         ? '매매 희망가 확정 시 수익률 산출'
         : hasUnconfirmedRent
           ? '미입력 호실 임대료 확인 후 확정'
           : isGenuineVacantNoIncome
             ? '현행 임대수입 없음 · 승계 보증금 0원'
-            : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)';
+            : `운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)${denomNote}`;
       slide.addText(heroCostSubText, {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: heroCostSubH,
         color: 'CBD5E1', fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, valign: 'middle', shrinkText: true, margin: 0,

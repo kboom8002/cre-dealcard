@@ -324,6 +324,16 @@ function renderCommonCoverContent(
       });
     }
 
+    // Claude T2-06: Basic IM 표지에도 상세 공개 지번·외 N필지 소재지를 명시 (5면 주소 파리티)
+    const basicCoverAddress = String(d.address || '').trim();
+    if (!isBlindCover && basicCoverAddress && !titleText.includes(basicCoverAddress)) {
+      slide.addText(basicCoverAddress, {
+        x, y: basicKickerY + 1.94, w: basicTitleW, h: 0.36,
+        fontSize: 12.5, bold: false, color: CD.body,
+        fontFace: KR, margin: 0, align, shrinkText: true,
+      });
+    }
+
     // 하단 중개법인·담당자 브랜딩 블록 (y = 5.55)
     slide.addShape('rect', {
       x: M, y: 5.55, w: 1.80, h: 0.025,

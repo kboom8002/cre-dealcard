@@ -2206,13 +2206,33 @@ export function MobileIMViewer({
               <span className="inline-flex items-center rounded-md border border-amber-400/45 bg-slate-900/90 px-2.5 py-0.5 text-sm font-bold tracking-wider text-[#FBBF24] mb-2">
                 매물 제안서
               </span>
-              <h1 className="text-[22px] sm:text-3xl font-black leading-snug text-white break-keep text-balance [overflow-wrap:anywhere] tabular-nums">
-                {coverDisplayTitle}
+              <h1 className="text-[22px] sm:text-3xl font-black leading-snug text-white break-keep text-balance [overflow-wrap:break-word] tabular-nums">
+                {String(coverDisplayTitle || "")
+                  .split(/(산?\d+-\d+)/)
+                  .map((seg, idx) =>
+                    /^산?\d+-\d+$/.test(seg) ? (
+                      <span key={idx} className="whitespace-nowrap">
+                        {seg}
+                      </span>
+                    ) : (
+                      <span key={idx}>{seg}</span>
+                    ),
+                  )}
               </h1>
               {canonicalDisplayAddress &&
                 !String(coverDisplayTitle || "").startsWith(String(canonicalDisplayAddress).trim()) && (
-                  <p className="text-[0.9375rem] sm:text-base text-[#E2E8F0] mt-1 break-keep [overflow-wrap:anywhere]">
-                    {String(canonicalDisplayAddress).replace(/\s+(산?\d+(?:-\d+)?)(?=\s|$|·|\))/g, "\u00A0$1")}
+                  <p className="text-[0.9375rem] sm:text-base text-[#E2E8F0] mt-1 break-keep [overflow-wrap:break-word]">
+                    {String(canonicalDisplayAddress)
+                      .split(/(\s+산?\d+(?:-\d+)?(?=\s|$|·|\)))/)
+                      .map((seg, idx) =>
+                        /^\s+산?\d+(?:-\d+)?$/.test(seg) ? (
+                          <span key={idx} className="whitespace-nowrap">
+                            {`\u00A0${seg.trim()}`}
+                          </span>
+                        ) : (
+                          <span key={idx}>{seg}</span>
+                        ),
+                      )}
                   </p>
                 )}
             </div>
@@ -2263,7 +2283,7 @@ export function MobileIMViewer({
                       </strong>
                       {useEffectiveCoverYield && (
                         <span className="mt-1.5 pt-1 border-t border-slate-200/90 block text-[0.9375rem] font-extrabold text-[#0F172A] tabular-nums leading-tight break-keep">
-                          {`렌트프리 반영 시 `}
+                          {`${coverRf.yieldRowLabel} `}
                           <span className="whitespace-nowrap">
                             {`${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                           </span>
@@ -3259,7 +3279,7 @@ export function MobileIMViewer({
                         <span className="font-semibold text-[#0F172A]">
                           면적:{" "}
                           {typeof p?.areaM2 === "number" && p.areaM2 > 0
-                            ? `${Number(p.areaM2).toLocaleString()}㎡`
+                            ? `${Number(p.areaM2).toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
                             : "-"}
                         </span>
                         {hasAnyParcelOfficialPrice && (
@@ -3301,7 +3321,7 @@ export function MobileIMViewer({
                           <td className="py-2 px-3 text-[#334155]">{p?.landCategory || "-"}</td>
                           <td className="py-2 px-3 text-right tabular-nums text-[#0F172A]">
                             {typeof p?.areaM2 === "number" && p.areaM2 > 0
-                              ? `${Number(p.areaM2).toLocaleString()}㎡`
+                              ? `${Number(p.areaM2).toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
                               : "-"}
                           </td>
                           {hasAnyParcelOfficialPrice && (
@@ -3601,17 +3621,36 @@ export function MobileIMViewer({
                 !rawExpiry || rawExpiry === "-"
                   ? "-"
                   : rawExpiry.replace(/^20(\d{2})-(\d{2})$/, "$1.$2");
+              const rfNoteStr = String(r.note || r.remarks || "");
               const rfVal =
                 typeof r.rentFreeMonths === "number" && r.rentFreeMonths > 0
                   ? r.rentFreeMonths
                   : (() => {
-                      const noteStr = String(r.note || r.remarks || "");
                       const m =
-                        noteStr.match(/(?:렌트프리|무상\s*임대)\s*(?:연\s*)?(\d+)\s*개월/) ||
-                        noteStr.match(/(?:연\s*)?(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)/);
+                        rfNoteStr.match(/(?:렌트프리|무상\s*임대)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월/) ||
+                        rfNoteStr.match(/(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트프리|무상\s*임대)/);
                       return m ? Number(m[1]) : 0;
                     })();
-              const rentFreeBadge = rfVal > 0 ? `연 ${rfVal}개월 렌트프리` : "";
+              const rfEndM = rfNoteStr.match(/((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)/);
+              const rfExplicitRec = String(r.rentFreeRecurrence ?? r.rent_free_recurrence ?? "").trim();
+              const rfIsOneTime =
+                rfExplicitRec === "first_year" ||
+                rfExplicitRec === "one_time" ||
+                Boolean(rfEndM) ||
+                /최초|첫해|입주\s*첫해|일회성|1회성/.test(rfNoteStr);
+              const rfIsAnnual =
+                !rfIsOneTime &&
+                (rfExplicitRec === "annual" || /매년|(?:^|[\s(·,/])연\s*\d/.test(rfNoteStr));
+              const rentFreeBadge =
+                rfVal > 0
+                  ? rfIsAnnual
+                    ? `매년 ${rfVal}개월 렌트프리`
+                    : rfIsOneTime
+                      ? rfEndM?.[1]
+                        ? `렌트프리 ${rfVal}개월(${rfEndM[1].replace(/\s+/g, " ").trim()})`
+                        : `첫해 ${rfVal}개월 렌트프리`
+                      : `렌트프리 ${rfVal}개월`
+                  : "";
               const isCollapsedOnScreen = idx >= 10 && !showAllRentRows;
               return {
                 floorLabel,
@@ -3815,8 +3854,8 @@ export function MobileIMViewer({
                 className="rounded-lg border border-slate-200 border-l-[3px] border-l-[#0F172A] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] break-keep tabular-nums"
               >
                 {hasExactAnnualDiff
-                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → 렌트프리 반영 연 ${fmtAnnualMan(effAnnualMan)}`
-                  : "※ 렌트프리 약정 기간을 반영하면 연간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
+                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → ${rfCompare.isOneTimeOrFirstYear ? "첫해 일회성 렌트프리 반영 시" : "렌트프리 반영 시"} ${fmtAnnualMan(effAnnualMan)}`
+                  : "※ 렌트프리 약정 기간을 반영하면 해당 기간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
               </p>
             );
           })()}
@@ -4084,7 +4123,7 @@ export function MobileIMViewer({
                       data-testid="mobile-im-effective-rentfree-yield-row"
                       className="flex justify-between gap-3 text-base font-bold text-[#047857]"
                     >
-                      <span>렌트프리 반영 시</span>
+                      <span>{rentFreeYieldSummary.yieldRowLabel}</span>
                       <span className="tabular-nums text-right whitespace-nowrap">
                         {rentFreeYieldSummary.effectiveYieldNetOfDeposit!.toFixed(2)}%
                       </span>
@@ -4340,8 +4379,8 @@ export function MobileIMViewer({
                 className="rounded-lg border border-slate-200 border-l-[3px] border-l-[#0F172A] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] break-keep tabular-nums"
               >
                 {hasExactAnnualDiff
-                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → 렌트프리 반영 연 ${fmtAnnualMan(effAnnualMan)}`
-                  : "※ 렌트프리 약정 기간을 반영하면 연간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
+                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → ${rfCompare.isOneTimeOrFirstYear ? "첫해 일회성 렌트프리 반영 시" : "렌트프리 반영 시"} ${fmtAnnualMan(effAnnualMan)}`
+                  : "※ 렌트프리 약정 기간을 반영하면 해당 기간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
               </p>
             );
           })()}

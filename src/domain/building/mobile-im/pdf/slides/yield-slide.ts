@@ -495,14 +495,19 @@ export function renderYieldSlide(
     Math.abs(rawRentFreePctHtml - capAsIs) >= 0.01;
   const hasSubYieldKpi =
     hasUnconfirmedFloors || isInstitutionalPrimeOffice || (capStab > 0 && capAsIs > 0);
+  const denomNoteHtml =
+    typeof data.yieldDenominatorNote === 'string' && data.yieldDenominatorNote.trim()
+      ? ` · ${data.yieldDenominatorNote.trim()}`
+      : '';
   const heroCostSubHtml = !hasSubYieldKpi
     ? isGenuineVacantHtml
       ? '현행 임대수입 없음 · 승계 보증금 0원'
-      : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)'
+      : `운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)${denomNoteHtml}`
     : '';
+  const rfYieldLblHtml = String(data.rentFreeYieldLabel || '렌트프리 반영 시');
   const rentFreeHeroRowHtml = hasRentFreeYieldHtml
     ? `<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #334155;margin-top:8px;padding-top:7px;">
-        <span style="color:#FDE68A;font-size:12.5px;font-weight:700;">렌트프리 반영 시</span>
+        <span style="color:#FDE68A;font-size:12.5px;font-weight:700;">${esc(rfYieldLblHtml)}</span>
         <span style="color:#F8FAFC;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;">${rawRentFreePctHtml.toFixed(2)}%</span>
       </div>`
     : '';
