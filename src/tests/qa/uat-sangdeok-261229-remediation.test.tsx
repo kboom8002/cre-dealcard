@@ -1024,13 +1024,13 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     expect(blindWalkScrubbed.heroCard.highlights[0].brief).toContain("도보 5분 이내");
     expect(blindWalkScrubbed.heroCard.highlights[0].brief).not.toContain("도보 4분");
 
-    // 7. Compact split station legend prevents PDF Page 4 ellipsis clipping
+    // 7. Compact split station legend prevents PDF Page 4 ellipsis clipping (POI walk ×1.3 detour SSOT)
     const compactPois = selectLocationPois([
       { name: "홍대입구역 경의중앙선", lat: 37.557, lng: 126.925, distanceM: 327, category: "subway" },
       { name: "홍대입구역 공항철도", lat: 37.5572, lng: 126.9252, distanceM: 340, category: "subway" },
       { name: "홍대입구역 2호선", lat: 37.5578, lng: 126.924, distanceM: 587, category: "subway" },
     ]);
-    expect(compactPois[0]?.label).toBe("홍대입구역(경의중앙·공항) 도보 4분 · 2호선 7분");
+    expect(compactPois[0]?.label).toBe("홍대입구역(경의중앙·공항) 도보 6분 · 2호선 10분");
 
     // 8. buildVacancyCompact reports both expired & imminent 30-day leases on Slide 2 KPI
     const nowKst = new Date(Date.now() + 9 * 3600_000);

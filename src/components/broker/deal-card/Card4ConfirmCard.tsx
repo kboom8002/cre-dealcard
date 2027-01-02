@@ -1106,7 +1106,7 @@ export function Card4ConfirmCard({
             recordChangeAndToast({
               label: 'AI 장점 3줄 채움',
               toastMessage:
-                enrichedMeta?.matched && hasPublicGroundedPoint && !hasAiFallbackWarning
+                enrichedMeta?.matched && !hasAiFallbackWarning && hasPublicGroundedPoint
                   ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
                   : hasAiFallbackWarning
                     ? 'AI 연결이 원활하지 않아 확인된 정보 기준으로 장점 3줄을 정리했어요'

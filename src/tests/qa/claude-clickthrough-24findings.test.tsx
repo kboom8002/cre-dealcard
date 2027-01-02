@@ -237,9 +237,12 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
     expect(slideCardSrc).toContain("col-span-2");
   });
 
-  it("F-10, F-11, F-18, F-19, F-22, F-24: verifies 21px CTA stacking, container-only scroll, font sync, L9 reset, and owner view exclusion", () => {
+  it("F-10, F-11, F-18, F-19, F-22, F-24: verifies 21px CTA layout (IMP-059 side-by-side <=92px), container-only scroll, font sync, L9 reset, and owner view exclusion", () => {
     const ctaSrc = readRepoFile("src/components/teaser/CTALadder.tsx");
-    expect(ctaSrc).toContain("[[data-font-scale=xlarge]_&]:grid-cols-1");
+    // IMP-059 (3d28deba) superseded grid-cols-1 stacking with compact side-by-side 56px buttons so 21px sticky height <= 92px
+    expect(ctaSrc).toContain("grid-cols-[1.12fr_1fr]");
+    expect(ctaSrc).toContain("[[data-font-scale=xlarge]_&]:text-[16.5px]");
+    expect(ctaSrc).toContain("min-h-[56px]");
     expect(ctaSrc).toContain("요청 접수됨");
     expect(ctaSrc).not.toContain("✓ 상세 자료 요청 접수됨");
 
