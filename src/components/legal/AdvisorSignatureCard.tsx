@@ -94,11 +94,11 @@ export function AdvisorSignatureCard({
       className="overflow-hidden bg-white border border-slate-300 rounded-2xl flex flex-col shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere]"
     >
       <div aria-hidden="true" className="h-1 w-full bg-[#0F172A]" />
-      <div className={`flex flex-col ${compact ? 'p-2 sm:p-3 gap-1' : 'p-4 sm:p-5 gap-3'}`}>
+      <div className={`flex flex-col ${compact ? 'px-2.5 py-1.5 sm:p-3 gap-0.5' : 'p-4 sm:p-5 gap-3'}`}>
       {/* Top Eyebrow & Credential Row */}
       <div
         className={`flex items-center justify-between gap-2 border-b border-slate-200 ${
-          compact ? 'pb-1' : 'pb-2.5'
+          compact ? 'pb-0.5' : 'pb-2.5'
         }`}
       >
         <span className="min-w-0 flex-1 text-[15px] font-bold text-slate-700 tracking-tight break-keep">

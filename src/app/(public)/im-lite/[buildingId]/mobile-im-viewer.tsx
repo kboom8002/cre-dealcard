@@ -70,6 +70,7 @@ import {
   sanitizeStatutoryField,
 } from "@/lib/legal/broker-statutory-disclosure";
 import { ReaderFontScaleToggle } from "@/components/ui/ReaderFontScaleToggle";
+import { InAppBrowserBanner } from "@/components/public/InAppBrowserBanner";
 import { formatPnuLotShortLabel } from "@/lib/address/multi-parcel-format";
 import { resolveDualLineAddress } from "@/domain/building/mobile-im/pptx/address-display";
 import {
@@ -2148,6 +2149,13 @@ export function MobileIMViewer({
           />
         </div>
       </header>
+
+      {/* ── In-App WebView Escape Banner (Scrollable body, never bloats sticky footer height) ── */}
+      {inAppWebView && dismissedWebViewBanner && (
+        <div className="max-w-2xl mx-auto px-3.5 sm:px-4 pt-2 no-print">
+          <InAppBrowserBanner compactCollapsible />
+        </div>
+      )}
 
       {/* ── Live Correction Notice Banner (Synced from Broker Inbox) ── */}
       {correctionNotice?.message && (
