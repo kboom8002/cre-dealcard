@@ -800,6 +800,9 @@ export async function POST(req: NextRequest) {
           }
         : {}),
       ...(seedHeadlines.length > 0 ? { seedHeadlines } : {}),
+      ...(typeof card4.dealNote === "string" && card4.dealNote.trim().length > 0
+        ? { dealCardDealNote: card4.dealNote.trim() }
+        : {}),
     },
     { timeoutMs: 18000 },
   );

@@ -170,7 +170,7 @@ export function getPromotedFeatureToBenefitPatterns(): readonly PromotedFeatureT
 export function delexicalizeReferenceLine(text: string): string {
   return String(text ?? '')
     .replace(/([가-힣0-9]{2,6}·)?[가-힣0-9]{2,6}역/g, (m) =>
-      /(?:지역|권역|구역|영역|광역|전역|내역)$/.test(m) ? m : '{역명}',
+      /(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(m) ? m : '{역명}',
     )
     .replace(/도보\s*\d+(?:~\d+)?분/g, '도보 {N}분')
     .replace(/(?:월\s*임대료|월세|계약\s*월세)\s*[\d,]+(?:천?만원대|억원대)/g, '월 임대료 {월세구간}')

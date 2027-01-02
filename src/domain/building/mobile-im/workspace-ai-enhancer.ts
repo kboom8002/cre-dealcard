@@ -32,6 +32,13 @@ import {
   DEFERRED_OR_UNALLOCATED_RENT_FREE_RE,
   extractApplicableNoteRentFreeMonths,
 } from '@/lib/rent-roll/rent-free-guard';
+import {
+  extractConfirmedOnSiteTenantCategories,
+  resolveDealCardSubPosture,
+  verifyEconomicEstimatesInMemo,
+  type DealCardSubPosture,
+  type EconomicEstimateVerification,
+} from '@/domain/deal-card/fact-frame';
 
 const PYEONG_FACTOR = 3.305785;
 
@@ -104,6 +111,11 @@ export interface AuthoritativeImFactSheet {
   officialLandCoveragePct: number;
   verifiedTenantNames: string[];
   tenantPoolObjects: Array<{ tenant_name: string }>;
+  /** Wave 1 공유 FactFrame 확장: 7대 서브포스처 · 지명 랜드마크 · 경제 추정치 검증 · 필수 고지 제약 */
+  subPosture?: DealCardSubPosture;
+  memoLandmarks?: string[];
+  economicEstimates?: EconomicEstimateVerification;
+  mandatoryConstraints?: string[];
   /** LLM에 주입할 결정론적 사전 연산 팩트 시트 (LLM 암산 금지) */
   factSheetPromptBlock: string;
   /** findNumbersNotInContext 검증용 본건 SSOT 허용 숫자 컨텍스트 (RAG/예시 숫자 제외) */
@@ -536,6 +548,61 @@ export function buildAuthoritativeImFactSheet(
   if (input.hasCornerRoad) lines.push('- 도로 접면 특성: 코너(두 면 도로 접면) 부지');
   if (input.rentRollSummary) lines.push(`- 층별 임대 요약: ${input.rentRollSummary}`);
 
+  // Wave 1 공유 FactFrame 통합: 중개 메모의 지명 오독·미검증 추정치·7대 서브포스처·필수 고지 제약을 사전 구조화
+  const combinedMemoText = [input.memoHighlights ?? '', input.handoverNote ?? '', input.rentRollSummary ?? '']
+    .filter(Boolean)
+    .join('\n');
+  const tenantAudit = extractConfirmedOnSiteTenantCategories(combinedMemoText);
+  const economicEstimates = verifyEconomicEstimatesInMemo({
+    memoText: combinedMemoText,
+    askingPriceKrw: askingPriceManwon > 0 ? askingPriceManwon * 10_000 : undefined,
+  });
+  const mappedDealPosture: 'income' | 'owner_occupied' | 'value_add' =
+    canonicalPosture === 'owner_occupied'
+      ? 'owner_occupied'
+      : canonicalPosture === 'development'
+        ? 'value_add'
+        : 'income';
+  const subPosture = resolveDealCardSubPosture({
+    posture: mappedDealPosture,
+    memoText: combinedMemoText,
+    use: input.zoning,
+    yieldPct: netYieldPct > 0 ? netYieldPct : undefined,
+    askingPriceKrw: askingPriceManwon > 0 ? askingPriceManwon * 10_000 : undefined,
+    economicEstimates,
+  });
+  const mandatoryConstraints: string[] = [];
+  if (rentFreeAnnualDeductionManwon > 0) mandatoryConstraints.push('rent_free');
+  if (/전세(?!\s*(?:없|0|제외|미포함|아님))/.test(combinedMemoText)) mandatoryConstraints.push('jeonse_return');
+  if (Number(input.vacantCount ?? 0) > 0 || /공실/.test(combinedMemoText)) mandatoryConstraints.push('partial_vacancy');
+  if (/만기\s*경과|30일\s*내\s*만기|단기\s*만기/.test(combinedMemoText)) mandatoryConstraints.push('short_expiry');
+
+  const subPostureKoMap: Record<DealCardSubPosture, string> = {
+    income_core: '핵심수익형(실투자 수익률·앵커 임차·입지 중심)',
+    income_leaseup: '공실활용 수익형(지상 만실 근거 + 공실 층 추가 임대 여력 병기)',
+    trading_undervalued: '저평가·토지가치형(토지 평당가·대지 규모·공시지가 비중 중심)',
+    owner_immediate: '즉시입주 사옥형(명도 일정·단독 사용 규모·통근/주차 중심)',
+    owner_hybrid: '하이브리드 사옥형(자가사용 층 확보 + 잔여층 임대수익 보유비용 절감)',
+    dev_newbuild: '신축개발형(대지 규모·조례 용적률 상한·명도/철거 조건 중심)',
+    dev_remodel: '리모델링 가치제고형(기존 골조·설비 활용 + 임대차 재구조화 여력)',
+  };
+  lines.push(`- 세부 언더라이팅 유형(7대 서브포스처): ${subPostureKoMap[subPosture]}`);
+  if (tenantAudit.landmarks.length > 0) {
+    lines.push(
+      `- 주변 지명(실제 임차 업종으로 오인 금지): ${tenantAudit.landmarks.join(', ')}`,
+    );
+  }
+  if (economicEstimates.hasCompGapClaim && !economicEstimates.compGapVerified) {
+    lines.push(
+      '- [FactFrame 검증 경고] 메모의 저평가 할인율은 비교 실거래 5건 이상·동일 기준 산식이 미확인이므로 확정 단정 금지',
+    );
+  }
+  if (economicEstimates.hasBepClaim && !economicEstimates.bepVerified) {
+    lines.push(
+      '- [FactFrame 검증 경고] 메모의 손익분기 연수는 산식 근거가 미확인이므로 확정 수치로 단정 금지',
+    );
+  }
+
   const factSheetPromptBlock = lines.join('\n');
 
   // 숫자 허용 풀: 원본 입력 + 결정론적 사전 연산값(소수점 1·2자리 및 반올림 정수 표현 포함)
@@ -640,6 +707,10 @@ export function buildAuthoritativeImFactSheet(
     officialLandCoveragePct,
     verifiedTenantNames,
     tenantPoolObjects,
+    subPosture,
+    memoLandmarks: tenantAudit.landmarks,
+    economicEstimates,
+    mandatoryConstraints,
     factSheetPromptBlock,
     numberAllowlistContext,
   };
@@ -667,6 +738,7 @@ export async function fetchDynamicImReferenceBlock(params: {
   fewShotBlock: string;
   ragStyleSnippet: string;
   usedGoldenIds: string[];
+  injectedFewShotPhrases: string[];
 }> {
   const postureOverlay =
     getPosturePromptOverlay(params.posture, params.sectionType) ??
@@ -692,6 +764,7 @@ export async function fetchDynamicImReferenceBlock(params: {
       fewShotBlock: '',
       ragStyleSnippet: '',
       usedGoldenIds: [],
+      injectedFewShotPhrases: [],
     };
   }
 
@@ -701,6 +774,7 @@ export async function fetchDynamicImReferenceBlock(params: {
       fewShotBlock: staticSsot.formatted,
       ragStyleSnippet: '',
       usedGoldenIds: staticSsot.usedRefIds,
+      injectedFewShotPhrases: staticSsot.injectedPhrases,
     };
   }
 
@@ -709,6 +783,7 @@ export async function fetchDynamicImReferenceBlock(params: {
     fewShotBlock: staticSsot.formatted,
     ragStyleSnippet: '',
     usedGoldenIds: staticSsot.usedRefIds,
+    injectedFewShotPhrases: staticSsot.injectedPhrases,
   };
 
   const fetched = await Promise.race([
@@ -767,6 +842,7 @@ export async function fetchDynamicImReferenceBlock(params: {
         fewShotBlock: combinedFewShot,
         ragStyleSnippet,
         usedGoldenIds: [...staticSsot.usedRefIds, ...(goldenRes.usedIds || [])],
+        injectedFewShotPhrases: staticSsot.injectedPhrases,
       };
     })(),
     new Promise<typeof fallback>((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
@@ -917,7 +993,7 @@ export function trimImHeadlineSafely(raw: string, maxLen = 28): string {
 
   return clean
     .replace(/(?:[·,~—–\-]+|\s+(?:및|와|과|의|법정\s*용적률|임대차|잔금\s*시|도보|보증금))\s*$/u, '')
-    .replace(/[·,]\s*\d+(?:\.\d+)?\s*(?:평|㎡|m2|m²)?\s*$/u, '')
+    .replace(/(?<!\d)[·,]\s*\d+(?:\.\d+)?\s*(?:평|㎡|m2|m²)?\s*$/u, '')
     .replace(/[·,~—–\-\s]+$/u, '')
     .trim();
 }

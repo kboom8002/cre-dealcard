@@ -1,11 +1,13 @@
 /**
  * @file src/domain/building/mobile-im/im-golden-reference-selector.ts
- * @description 3대 프론티어 LLM 포용 정합 IM 모범 레퍼런스 SSoT DB(`im-golden-references.v1.json`)에서
- *              포스처·가격대·섹션 슬롯·DC→IM 핸드오프 여부에 맞는 0ms 인메모리 Few-Shot 예시를 선택한다.
+ * @description 3대 프론티어 LLM 포용 정합 IM 모범 레퍼런스 SSoT DB(`im-golden-references.v1.json`) v2 선택기:
+ *   1. qualityTier 분리: 검수 골드('gold') 최우선, 공개매물('fact_only')은 직접 모방 배제·골격 보조만 허용
+ *   2. MMR (λ = 0.68) 다양성 선택: 동일 전략 골드 + 서로 다른 축/엣지 보강 조합으로 문형 고착 방지
+ *   3. 탈어휘화(De-lexicalization): 타 매물 역명·동명·정밀 금액/면적/수익률을 {자리표시자}로 치환
+ *   4. injectedPhrases 반환: 후단 im-points-reranker가 10자 연속 복붙 누출을 자동 차단할 수 있게 연계
  *
  * 도메인 순수성(boundary-guard):
  * - 외부 I/O, Supabase, `src/app/*`, `next/*` 의존성 0건.
- * - 선택된 레퍼런스는 오직 프롬프트 문체·논리 구조 참고용으로만 주입하며, 본건 `numberAllowlistContext`에는 절대 넣지 않는다.
  */
 
 import imGoldenDbJson from './reference-db/im-golden-references.v1.json';
@@ -13,6 +15,7 @@ import type { MobileIMSectionType } from './types';
 
 export type ImRefCanonicalPosture = 'income' | 'owner_occupied' | 'development';
 export type ImRefPriceTier = '50_100_eok' | '100_250_eok' | '250_500_eok';
+export type ImReferenceQualityTier = 'gold' | 'silver' | 'fact_only';
 
 export interface PromotedImPoint {
   title: string;
@@ -23,6 +26,7 @@ export interface PromotedImPoint {
 export interface PromotedImReferenceEntry {
   refId: string;
   origin: 'seed_rewrite' | 'public_web_listing';
+  qualityTier?: ImReferenceQualityTier;
   seedId?: string;
   priceTier: ImRefPriceTier;
   posture: ImRefCanonicalPosture;
@@ -67,8 +71,19 @@ export interface ImFactEdgeHints {
   hasCornerRoad?: boolean;
 }
 
-const PROMOTED_IM_REFERENCES = (imGoldenDbJson.references ??
-  []) as unknown as readonly PromotedImReferenceEntry[];
+const PROMOTED_IM_REFERENCES: readonly PromotedImReferenceEntry[] = (
+  (imGoldenDbJson.references ?? []) as unknown as PromotedImReferenceEntry[]
+).map((ref) => ({
+  ...ref,
+  qualityTier:
+    ref.qualityTier ??
+    (ref.origin === 'seed_rewrite'
+      ? 'gold'
+      : (ref.contributedBy?.length ?? 0) >= 2 && (ref.rubricScore100 ?? 0) >= 90
+        ? 'silver'
+        : 'fact_only'),
+}));
+
 const PROMOTED_IM_PATTERNS = (imGoldenDbJson.imUpgradePatterns ??
   []) as unknown as readonly PromotedImUpgradePattern[];
 
@@ -78,6 +93,27 @@ export function getPromotedImGoldenReferences(): readonly PromotedImReferenceEnt
 
 export function getPromotedImUpgradePatterns(): readonly PromotedImUpgradePattern[] {
   return PROMOTED_IM_PATTERNS;
+}
+
+/**
+ * IM 레퍼런스 문구에서 타 매물의 고유 역명·동명·구체 금액/면적/수익률을 자리표시자로 탈어휘화한다.
+ * LLM이 기관급 문장 호흡과 논리 구조만 학습하고 타 매물 수치·역명을 복사하지 않도록 차단한다.
+ */
+export function delexicalizeImReferenceText(text: string): string {
+  return String(text ?? '')
+    .replace(/([가-힣0-9]{2,6}·)?[가-힣0-9]{2,6}역/g, (m) =>
+      /(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(m) ? m : '{역명}',
+    )
+    .replace(/도보\s*\d+(?:~\d+)?분/g, '도보 {N}분')
+    .replace(/\d[\d,]*억(?:\s*[\d,]+만)?\s*원/g, '{금액}')
+    .replace(/(?:월\s*임대료|계약\s*월세|월세|월)\s*[\d,]+만\s*원/g, '월 임대료 {월세}')
+    .replace(/[\d,.]+%/g, '{비율}%')
+    .replace(/(?:약\s*)?[\d,.]+평/g, '{면적}평')
+    .replace(/[\d,.]+㎡/g, '{면적}㎡')
+    .replace(/[가-힣]{2,5}(?:구\s+[가-힣0-9]{2,5}동(?:\d+가)?|동(?:\d+가)?)/g, (m) =>
+      /^(?:유동|변동|연동|자동|공동|활동|운동|이동|전동|단독)/.test(m) ? m : '{권역}',
+    )
+    .trim();
 }
 
 function mapGoldenBandToPriceTier(goldenPriceBand?: string): ImRefPriceTier {
@@ -112,6 +148,26 @@ function isSameAddressNeighborhood(refRegion: string, targetAddress?: string): b
   return Boolean(dongMatch && refRegion.includes(dongMatch));
 }
 
+function computeImRefSimilarity(a: PromotedImReferenceEntry, b: PromotedImReferenceEntry): number {
+  const setA = new Set(a.edgeTags);
+  const setB = new Set(b.edgeTags);
+  let inter = 0;
+  for (const t of setA) if (setB.has(t)) inter += 1;
+  const union = setA.size + setB.size - inter;
+  const tagSim = union > 0 ? inter / union : 0;
+
+  const axesA = a.goldInvestmentPoints3.map((p) => p.axis).join('|');
+  const axesB = b.goldInvestmentPoints3.map((p) => p.axis).join('|');
+  const axisSim = axesA === axesB ? 1 : 0.35;
+
+  return 0.6 * tagSim + 0.4 * axisSim;
+}
+
+/**
+ * MMR (λ = 0.68) 기반 IM 모범 레퍼런스 선택:
+ * - qualityTier === 'gold' / 'silver' 검증 풀을 우선 사용(공개매물 fact_only 단독 모방 방지)
+ * - 2번째 선택부터 이미 선택된 레퍼런스와의 엣지/축 중복을 페널티 처리
+ */
 export function selectMatchedStaticImReferences(params: {
   posture?: string;
   goldenPriceBand?: string;
@@ -126,30 +182,53 @@ export function selectMatchedStaticImReferences(params: {
   const targetPosture = mapPostureToImRefPosture(params.posture);
   const targetTier = mapGoldenBandToPriceTier(params.goldenPriceBand);
   const wantedTags = new Set(inferWantedImEdgeTags(params.factHints));
+  const lambda = 0.68;
 
-  const pool = PROMOTED_IM_REFERENCES.filter(
+  const nonLocal = PROMOTED_IM_REFERENCES.filter(
     (ref) => !isSameAddressNeighborhood(ref.region, params.addressToExclude),
   );
-  const candidates = pool.length > 0 ? pool : [...PROMOTED_IM_REFERENCES];
+  const basePool = nonLocal.length > 0 ? nonLocal : [...PROMOTED_IM_REFERENCES];
+  const verifiedPool = basePool.filter((r) => r.qualityTier !== 'fact_only');
+  const candidates = verifiedPool.length >= limit ? verifiedPool : basePool;
 
-  return candidates
-    .map((ref) => {
-      let score = 0;
-      if (ref.posture === targetPosture) score += 60;
-      if (ref.priceTier === targetTier) score += 16;
-      if (params.isStrictBlind && ref.disclosureMode === 'strict_blind') score += 35;
-      else if (!params.isStrictBlind && ref.disclosureMode === 'detailed_a2') score += 6;
-      for (const t of ref.edgeTags) {
-        if (wantedTags.has(t)) score += 18;
+  const relScores = new Map<string, number>();
+  for (const ref of candidates) {
+    let rel = 0;
+    if (ref.posture === targetPosture) rel += 0.42;
+    if (ref.priceTier === targetTier) rel += 0.08;
+    if (params.isStrictBlind && ref.disclosureMode === 'strict_blind') rel += 0.16;
+    else if (!params.isStrictBlind && ref.disclosureMode === 'detailed_a2') rel += 0.04;
+    const tagHits = ref.edgeTags.filter((t) => wantedTags.has(t)).length;
+    rel += Math.min(0.24, tagHits * 0.1);
+    if (params.hasDealCardSeeds && ref.dcToImUpgradePair) rel += 0.08;
+    rel += ref.qualityTier === 'gold' ? 0.12 : ref.qualityTier === 'silver' ? 0.06 : 0;
+    rel += Math.min(0.06, ((ref.rubricScore100 ?? 85) - 70) / 500);
+    relScores.set(ref.refId, rel);
+  }
+
+  const selected: PromotedImReferenceEntry[] = [];
+  const remaining = [...candidates];
+
+  while (selected.length < limit && remaining.length > 0) {
+    let bestIdx = 0;
+    let bestMmr = -Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const cand = remaining[i];
+      const rel = relScores.get(cand.refId) ?? 0;
+      const maxSim =
+        selected.length === 0
+          ? 0
+          : Math.max(...selected.map((s) => computeImRefSimilarity(cand, s)));
+      const mmr = lambda * rel - (1 - lambda) * maxSim;
+      if (mmr > bestMmr) {
+        bestMmr = mmr;
+        bestIdx = i;
       }
-      if (params.hasDealCardSeeds && ref.dcToImUpgradePair) score += 12;
-      score += Math.min(9, (ref.contributedBy?.length ?? 0) * 3);
-      score += (ref.rubricScore100 ?? 85) * 0.1;
-      return { ref, score };
-    })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((x) => x.ref);
+    }
+    selected.push(remaining.splice(bestIdx, 1)[0]);
+  }
+
+  return selected;
 }
 
 export function formatStaticImGoldenFewShotBlock(params: {
@@ -160,7 +239,7 @@ export function formatStaticImGoldenFewShotBlock(params: {
   hasDealCardSeeds?: boolean;
   isStrictBlind?: boolean;
   factHints?: ImFactEdgeHints;
-}): { formatted: string; usedRefIds: string[] } {
+}): { formatted: string; usedRefIds: string[]; injectedPhrases: string[] } {
   const matched = selectMatchedStaticImReferences({
     posture: params.posture,
     goldenPriceBand: params.goldenPriceBand,
@@ -170,17 +249,23 @@ export function formatStaticImGoldenFewShotBlock(params: {
     factHints: params.factHints,
     limit: 2,
   });
-  if (matched.length === 0) return { formatted: '', usedRefIds: [] };
+  if (matched.length === 0) return { formatted: '', usedRefIds: [], injectedPhrases: [] };
 
   const targetPosture = mapPostureToImRefPosture(params.posture);
   const lines: string[] = [];
+  const injectedPhrases: string[] = [];
 
   if (params.sectionType === 'investment_thesis') {
     matched.forEach((ref, idx) => {
       const pts = ref.goldInvestmentPoints3
-        .map((p, i) => `  (${i + 1}) [${p.title}] ${p.body}`)
+        .map((p, i) => {
+          injectedPhrases.push(p.title, p.body);
+          return `  (${i + 1}) [${delexicalizeImReferenceText(p.title)}] ${delexicalizeImReferenceText(p.body)}`;
+        })
         .join('\n');
-      lines.push(`[모범 IM 투자포인트 사례 ${idx + 1} — ${ref.priceBand} ${ref.assetLabel}]\n${pts}`);
+      lines.push(
+        `[모범 IM 투자포인트 골격 ${idx + 1} (${ref.qualityTier ?? 'gold'}) — ${ref.priceBand} ${ref.assetLabel}]\n${pts}`,
+      );
       if (params.hasDealCardSeeds && idx === 0 && ref.dcToImUpgradePair?.upgradePrincipleKo) {
         lines.push(`  · DC→IM 격상 원칙: ${ref.dcToImUpgradePair.upgradePrincipleKo}`);
       }
@@ -197,7 +282,10 @@ export function formatStaticImGoldenFewShotBlock(params: {
     matched.forEach((ref, idx) => {
       const snippet = ref.slideNarratives[slotKey];
       if (snippet) {
-        lines.push(`[모범 슬라이드 해설 ${idx + 1} — ${ref.priceBand} ${ref.assetLabel}] ${snippet}`);
+        injectedPhrases.push(snippet);
+        lines.push(
+          `[모범 슬라이드 해설 골격 ${idx + 1} (${ref.qualityTier ?? 'gold'}) — ${ref.priceBand} ${ref.assetLabel}] ${delexicalizeImReferenceText(snippet)}`,
+        );
       }
     });
   }
@@ -231,5 +319,6 @@ export function formatStaticImGoldenFewShotBlock(params: {
   return {
     formatted: lines.join('\n'),
     usedRefIds: matched.map((r) => r.refId),
+    injectedPhrases,
   };
 }

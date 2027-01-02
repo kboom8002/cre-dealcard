@@ -40,6 +40,10 @@ import {
   enforceStudioAiCopyL0,
   type StudioAiL0GuardContext,
 } from '@/domain/building/mobile-im/studio-ai-l0-guard';
+import {
+  compute3GramJaccard,
+  inspectImCopyStyle,
+} from '@/domain/building/mobile-im/im-style-linter';
 import { createModuleLogger } from '@/lib/logger';
 import {
   buildAiUnavailable503Response,
@@ -62,6 +66,8 @@ const basicImAiTextRequestSchema = z
     currentText: z.string().max(4000, '입력 문구는 4000자 이내로 입력해 주세요.').optional().default(''),
     tone: z.enum(['conservative', 'balanced', 'aggressive']).optional().default('balanced'),
     overrides: z.record(z.string(), z.unknown()).nullish(),
+    /** Slide 2 투자 포인트 요약 — Slide 4~10 해설 정제 시 3-gram 복붙 방지용 */
+    alreadyCoveredInSlide2: z.array(z.string().max(300)).max(6).optional(),
   })
   .passthrough();
 
@@ -217,11 +223,11 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${zoning} 핵심 필지(${landArea || '우량 대지'}${grossArea ? ` / 연면적 ${grossArea}` : ''}${floors ? ` · ${floors}` : ''})로 ${bcrFar ? `건폐율·용적률(${bcrFar}) 활용도가 우수하며, ` : ''}향후 리모델링·증축 또는 용도 고도화를 통한 물리적 자산가치 제고가 가능합니다.`,
+        `${zoning} 필지(${landArea || '해당 대지'}${grossArea ? ` / 연면적 ${grossArea}` : ''}${floors ? ` · ${floors}` : ''})로 ${bcrFar ? `건폐율·용적률(${bcrFar}) 제원을 갖추고 있으며, ` : ''}향후 리모델링·증축 또는 용도 고도화를 통한 물리적 자산가치 제고 여지를 검토할 수 있습니다.`,
       );
     }
     return finalize(
-      `${zoning} 입지의 ${landArea ? `대지 ${landArea}` : '정형 필지'}${grossArea ? ` · 연면적 ${grossArea}` : ''}${floors ? ` (${floors})` : ''} 규모 빌딩으로, ${bcrFar ? `건폐율·용적률(${bcrFar}) 및 ` : ''}기준층 공간 효율성이 우수하여 임차 수요 확보에 유리합니다.`,
+      `${zoning} 입지의 ${landArea ? `대지 ${landArea}` : '해당 필지'}${grossArea ? ` · 연면적 ${grossArea}` : ''}${floors ? ` (${floors})` : ''} 규모 빌딩으로, ${bcrFar ? `건폐율·용적률(${bcrFar}) 및 ` : ''}층별 공간 구성을 바탕으로 임차 및 자가 활용을 검토할 수 있습니다.`,
     );
   }
 
@@ -250,7 +256,7 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 임대차 재구조화 실행 시 ${yieldStab ? `${yieldStab}(운영비 차감 전) 수준까지 수익 개선 여력이 검토되며, ` : '임대수익 개선 여력이 검토되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
+        `${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·만기 호실 임대차 재구조화 실행 시 ${yieldStab ? `${yieldStab}(운영비 차감 전) 수준까지 수익 개선 여력이 검토되며, ` : '임대수익 개선 여력이 검토되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
       );
     }
     return finalize(
@@ -291,8 +297,9 @@ function buildDeterministicRefinement(
       );
     }
     if (tone === 'aggressive') {
+      const cornerPhrase = parseStrictFlag(overrides.hasCornerRoad) ? '코너·' : '';
       return finalize(
-        `• ${transit} 가시성 우수 코너·역세권 입지로 앵커 임차인 선호도 상위\n• ${zoning} 내 ${landArea ? `대지 ${landArea}` : '핵심 필지'} 확보로 중장기 지가 상승 및 신축·리모델링 잠재력 보유\n• 기준층 평면 효율이 우수하여 법인 사옥 또는 메디컬·클리닉 유치에 적합`,
+        `• ${transit} ${cornerPhrase}교통 접근성을 바탕으로 주요 임차 수요 유입이 기대되는 입지\n• ${zoning} 내 ${landArea ? `대지 ${landArea}` : '해당 필지'} 규모를 기반으로 중장기 리모델링·신축 검토 여지 보유\n• ${grossArea ? `연면적 ${grossArea} ` : ''}층별 공간 구성을 활용한 사옥 또는 수익형 운용 검토 가능`,
       );
     }
     return finalize(
@@ -303,32 +310,43 @@ function buildDeterministicRefinement(
   if (dataKey === 'location' || fieldKey === 'locationCallout') {
     if (tone === 'conservative') {
       return finalize(
-        `${addr} 일대는 ${transit}을 중심으로 대중교통 및 간선도로 접근성이 확보된 권역이며, 주변 업무·상업시설과의 연계를 통해 꾸준한 임차 수요가 유지되고 있습니다.`,
+        `${addr} 일대는 ${transit}을 중심으로 대중교통 및 간선도로 접근성이 확보된 권역이며, 주변 업무·상업시설과의 연계 입지를 갖추고 있습니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${transit} 도보권 핵심 동선에 위치하여 상시 유동인구와 직장인 배후 수요를 직접 흡수하는 핵심 상권입니다. 인근 상권 확장과 연계한 지속적인 임대료 현실화 여력이 기대됩니다.`,
+        `${transit} 접근 동선에 위치하여 인근 업무·상업 권역 배후 수요와 연계되는 입지입니다. 상권 여건과 층별 임차 구성을 감안한 임대 조건 재편 여력을 검토할 수 있습니다.`,
       );
     }
     return finalize(
-      `${transit} 역세권 교통망과 견조한 배후 오피스·주거 수요가 결합된 입지로, 공실 리스크가 낮고 임차인 선호도가 높은 핵심 권역입니다.`,
+      `${transit} 교통망과 인근 업무·생활 상권 배후가 결합된 입지로, 접근성과 임차 수요 기반을 함께 검토할 수 있는 권역입니다.`,
     );
   }
 
   if (dataKey === 'land' || fieldKey === 'landCallout') {
+    const rawCagr = Number(overrides.landPriceCagrPct ?? overrides.oalpCagrPct);
+    const hasCagr = Number.isFinite(rawCagr) && overrides.landPriceCagrPct !== undefined;
+    const oalpTrendClause = !hasCagr
+      ? '공적장부 기준 개별공시지가 추이와 토지 이용 여건을 함께 대조할 수 있으며'
+      : rawCagr > 0
+        ? `최근 개별공시지가 연평균 +${rawCagr.toFixed(1)}% 상승 흐름을 기록했으며`
+        : rawCagr < 0
+          ? `최근 개별공시지가 연평균 ${rawCagr.toFixed(1)}% 조정 흐름을 보이고 있어 실사 시 지가 추이를 대조해야 하며`
+          : '최근 개별공시지가가 보합 흐름을 유지하고 있으며';
+    const cornerLandClause = parseStrictFlag(overrides.hasCornerRoad) ? '코너 도로 접면과 ' : '';
+
     if (tone === 'conservative') {
       return finalize(
-        `토지이용계획확인원 기준 ${zoning}에 해당하며, 국토의 계획 및 이용에 관한 법률 및 건축법 등 관계 법령에 따른 행위제한 사항을 준수하고 있습니다.`,
+        `토지이용계획확인원 기준 ${zoning}에 해당하며, ${oalpTrendClause} 관계 법령 및 지구단위계획상 행위제한 사항을 현장 실사 시 대조해야 합니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${zoning} 내 정형화된 필지(${landArea || '핵심 대지'})로 도로 접면 조건과 일조·가시성이 우수하여 향후 증축·리모델링 또는 신축 개발 시 높은 토지 활용 가치를 제공합니다.`,
+        `${zoning} 필지(${landArea || '해당 대지'})로 ${cornerLandClause}토지 이용 여건을 바탕으로 향후 증축·리모델링 또는 신축 사업성을 검토할 수 있습니다.`,
       );
     }
     return finalize(
-      `${zoning} 적용 필지로서 공시지가의 우상향 흐름을 보이고 있으며, 현행 건축물 활용과 중장기 토지 가치 보존 측면에서 모두 양호한 조건을 갖추고 있습니다.`,
+      `${zoning} 적용 필지로서 ${oalpTrendClause} 현행 건축물 운용과 중장기 토지 활용 가능성을 균형 있게 검토할 수 있습니다.`,
     );
   }
 
@@ -350,7 +368,7 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `저평가된 기존 임대차 호실의 만기 도래 시 인근 시세 수준으로 임대료를 현실화하고, 공실·자가사용 층에 안정적 근생·오피스 임차인을 유치하여 ${yieldStab ? `안정화 수익률 ${yieldStab}` : '목표 수익률'} 달성이 가능합니다.`,
+        `만기 도래 호실의 계약 조건 재협의와 공실·자가사용 층의 신규 임차 유치를 통해 ${yieldStab ? `예상 수익률 ${yieldStab}(운영비 차감 전)` : '임대수익 개선 여력'}을 검토할 수 있는 구조입니다.`,
       );
     }
     return finalize(
@@ -403,7 +421,7 @@ function buildDeterministicRefinement(
       );
     }
     return finalize(
-      `${addr} 일대 ${zoning} 내 최근 매매 비교 사례 및 시장 호가(미검증)를 종합할 때,${targetPy ? ` 본건 토지 평당가(${targetPy})는` : ' 본건 매매 조건은'} 입지 및 건물 제원 대비 균형 잡힌 가격 경쟁력을 갖춘 것으로 판단됩니다.`,
+      `${addr} 일대 ${zoning} 내 최근 확정 실거래 비교 사례를 대조할 때,${targetPy ? ` 본건 토지 평당가(${targetPy})와` : ' 본건 매매 조건은'} 도로 접면·용적률·연식 차이를 함께 감안해 가격 적정성을 검토할 수 있습니다.`,
     );
   }
 
@@ -511,6 +529,15 @@ async function tryRefineWithSotaLlm(params: {
     .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
     .map(([k, v]) => `- ${k}: ${String(v).trim()}`);
 
+  const slide2AnchorLines = Array.isArray(overrides.alreadyCoveredInSlide2)
+    ? (overrides.alreadyCoveredInSlide2 as unknown[])
+        .map((s) => String(s ?? '').trim())
+        .filter(Boolean)
+        .slice(0, 6)
+    : [];
+  const slide2AnchorJoined = slide2AnchorLines.join(' ');
+  const isCommentarySlide = sectionType !== 'investment_thesis';
+
   const systemPrompt = [
     `당신은 한국 상업용 부동산(CRE) 기관용 투자설명서(IM) 수석 에디터입니다.`,
     `슬라이드 영역("${dataKey}" / "${fieldKey}")의 문구를 선택된 톤앤매너에 맞춰 정제하세요.`,
@@ -525,6 +552,9 @@ async function tryRefineWithSotaLlm(params: {
     buildImCopyLexiconPromptGuard(),
     buildStudioAiL0PromptGuard(guardCtx),
     `4. ${formatInstruction}`,
+    isCommentarySlide && slide2AnchorLines.length > 0
+      ? `\n[Slide 2 기서술 내용 — 동어반복 금지, 본 슬라이드 고유의 근거·수치로 심화할 것]\n${slide2AnchorLines.map((l, i) => `${i + 1}. ${l}`).join('\n')}`
+      : '',
     refBlock.postureOverlay ? `\n[포스처 지침]\n${refBlock.postureOverlay}` : '',
     refBlock.fewShotBlock
       ? `\n[우수 IM 문체 레퍼런스 (수치·상호 복사 금지)]\n${refBlock.fewShotBlock}`
@@ -563,7 +593,9 @@ async function tryRefineWithSotaLlm(params: {
       {
         systemPrompt,
         userPrompt,
-        model: getModel('terra'),
+        // 2027-01-02 골든 5건 A/B 실측 검증(헌법 §6·§8): sol(low)이 terra 대비 루브릭 동등(93.75/87.5)·교차 중복↓·속도 2.7~3.6배 향상
+        model: getModel('sol'),
+        reasoningEffort: 'low',
         temperature: 0.3,
         maxTokens: 1024,
         responseFormat: 'json_object',
@@ -602,8 +634,14 @@ async function tryRefineWithSotaLlm(params: {
       lexAudit.hits.some((h) => h.category !== 'jargon') ||
       !auditImCopyLexicon(sanitizeImCopyLexicon(candidate)).ok;
     const l0Audit = auditStudioAiCopyL0(candidate, guardCtx);
+    const styleAudit = inspectImCopyStyle({ body: candidate, isCommentary: isCommentarySlide });
+    const crossSlideOverlap =
+      isCommentarySlide && slide2AnchorJoined
+        ? compute3GramJaccard(slide2AnchorJoined, candidate)
+        : 0;
+    const hasCrossSlideDup = crossSlideOverlap > 0.4;
 
-    if ((val.ok && !hasBlockingLex && l0Audit.p0Count === 0) || attempt === 2) {
+    if ((val.ok && !hasBlockingLex && l0Audit.p0Count === 0 && !styleAudit.hasHardBlock && !hasCrossSlideDup) || attempt === 2) {
       const polished = sanitizeImCopyLexicon(
         sanitizeRefinedText(
           await polishImCopyWithLexicon(candidate, {
@@ -642,11 +680,15 @@ async function tryRefineWithSotaLlm(params: {
       forbiddenHits: [
         ...val.forbiddenHits,
         ...lexAudit.hits.map((h) => `${h.category}:${h.match}`),
+        ...styleAudit.hits.filter((h) => h.severity === 'block').map((h) => `${h.id}:${h.matched}`),
       ],
       lengthNote: val.exceedsLength ? '공백 포함 180자 이내로 간결하게 압축하세요.' : undefined,
     });
     const l0Hints = l0Audit.violations.map((v) => `[${v.code}] ${v.repairHint}`).join('\n');
-    repairFeedback = [baseFeedback, l0Hints].filter(Boolean).join('\n');
+    const dupHint = hasCrossSlideDup
+      ? `[Slide 2 중복 차단] 직전 문구가 Slide 2 투자 포인트와 과도하게 중복됩니다(3-gram=${crossSlideOverlap}). Slide 2 문장을 복붙하지 말고 본 슬라이드 고유의 근거·수치로 새로 서술하세요.`
+      : '';
+    repairFeedback = [baseFeedback, l0Hints, dupHint].filter(Boolean).join('\n');
   }
 
   return null;
@@ -714,11 +756,24 @@ export async function POST(
     if (denied) return denied;
 
     const slide = project?.slides.find((s) => s.id === slideId || s.dataKey === dataKey);
+    const highlightsSlide = project?.slides.find((s) => s.dataKey === 'highlights');
+    const hlOv = (highlightsSlide?.slideOverrides ?? {}) as Record<string, unknown>;
+    const autoSlide2Lines = [
+      pickStr(hlOv.keyInvestmentPoint),
+      pickStr(hlOv.investmentPoint2),
+      pickStr(hlOv.investmentPoint3),
+      pickStr(hlOv.leadSentence),
+    ].filter(Boolean);
+    const mergedSlide2Anchor = [
+      ...(body.alreadyCoveredInSlide2 ?? []),
+      ...autoSlide2Lines,
+    ].slice(0, 6);
     const overrides = Object.assign(
       {},
       ...(project?.slides || []).map((s) => s.slideOverrides || {}),
       slide?.slideOverrides || {},
       body?.overrides && typeof body.overrides === 'object' ? body.overrides : {},
+      mergedSlide2Anchor.length > 0 ? { alreadyCoveredInSlide2: mergedSlide2Anchor } : {},
     ) as Record<string, unknown>;
     const buildingContext = (project?.buildingContext ?? {}) as Record<string, unknown>;
     const buildingName =

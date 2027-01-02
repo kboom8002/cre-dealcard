@@ -31,6 +31,12 @@ import {
   detectStaleHighlightNumbers,
   type LiveImNumericFacts,
 } from "@/domain/building/mobile-im/highlight-number-parity";
+import {
+  rerankImInvestmentPoints,
+  type ImPointCandidateInput,
+} from "@/domain/building/mobile-im/im-points-reranker";
+import { inspectImCopyStyle } from "@/domain/building/mobile-im/im-style-linter";
+import type { DealCardSubPosture } from "@/domain/deal-card/fact-frame";
 
 const log = createModuleLogger("im-points-generator");
 
@@ -65,6 +71,9 @@ export const imAiPointsRequestSchema = z.object({
   hasCornerRoad: z.boolean().optional(),
   memoHighlights: z.string().trim().max(900).optional(),
   seedHeadlines: z.array(z.string().trim().max(80)).max(3).optional(),
+  /** DC→IM 1급 내러티브 에스컬레이션: 딜카드 서브포스처·중대 거래 참고(dealNote) 전달 */
+  dealCardSubPosture: z.string().trim().max(40).optional(),
+  dealCardDealNote: z.string().trim().max(80).optional(),
   disclosureMode: z.enum(["detailed_a2", "strict_blind"]).optional(),
   isBlind: z.boolean().optional(),
 });
@@ -79,6 +88,11 @@ export interface GeneratedImPoint {
 export interface GenerateImPointsResult {
   source: "llm" | "deterministic_fallback";
   points: GeneratedImPoint[];
+  /** Wave 2: 6후보 과생성 후 Top-3 밖의 스튜디오 1탭 교체용 검증 예비 후보 */
+  reservePoints?: GeneratedImPoint[];
+  /** Wave 1~2: 7대 서브포스처 및 Slide 4~10 교차 직교성 전달용 요약 */
+  subPosture?: DealCardSubPosture;
+  alreadyCoveredSlide2Summary?: string[];
   warnings: string[];
 }
 
@@ -218,6 +232,7 @@ function buildImAiPointsSystemPrompt(params: {
   fewShotBlock: string;
   ragStyleSnippet: string;
   seedHeadlines?: string[];
+  dealCardDealNote?: string;
   isStrictBlind?: boolean;
 }): string {
   const seeds = (params.seedHeadlines ?? []).map((s) => s.trim()).filter(Boolean);
@@ -255,16 +270,23 @@ function buildImAiPointsSystemPrompt(params: {
     seeds.length > 0
       ? `\n[중개인이 딜카드에서 선택한 참고 주제 — 주제의 핵심 의도는 살리되 딜카드용 구간화 표현 대신 제안서 정밀 수치와 완결 문장으로 새로 집필할 것]\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
       : "",
+    params.dealCardDealNote
+      ? `\n[딜카드 거래 참고 조건 — IM에서는 은폐하지 말고 해당 슬롯의 투명한 언더라이팅 근거로 정직하게 설명할 것]\n- ${params.dealCardDealNote}`
+      : "",
     params.postureOverlay ? `\n[투자 유형 참고]\n${params.postureOverlay}` : "",
     params.fewShotBlock
-      ? `\n[참고 예시 (문장 호흡만 참고하고 예시 속 수치·상호는 본건에 절대 복사 금지)]\n${params.fewShotBlock}`
+      ? `\n[참고 예시 (탈어휘화 문장 골격만 참고하고 예시 속 수치·상호는 본건에 절대 복사 금지)]\n${params.fewShotBlock}`
       : "",
     params.ragStyleSnippet ? `\n${params.ragStyleSnippet}` : "",
     ``,
-    `응답 JSON 형식:`,
+    `응답 JSON 형식 (추천 3선 points + 스튜디오 교체·검증 보강용 예비 reservePoints 2~3개 포함 총 5~6개 후보):`,
     `{`,
     `  "points": [`,
     `    { "title": "...", "body": "..." },`,
+    `    { "title": "...", "body": "..." },`,
+    `    { "title": "...", "body": "..." }`,
+    `  ],`,
+    `  "reservePoints": [`,
     `    { "title": "...", "body": "..." },`,
     `    { "title": "...", "body": "..." }`,
     `  ]`,
@@ -354,6 +376,7 @@ export async function generateImPointsWithSsotFallback(
   const systemPrompt = buildImAiPointsSystemPrompt({
     ...refBlock,
     seedHeadlines,
+    dealCardDealNote: input.dealCardDealNote,
     isStrictBlind,
   });
   const baseUserPrompt = [
@@ -376,6 +399,7 @@ export async function generateImPointsWithSsotFallback(
   try {
     let repairFeedback = "";
     let candidatePoints: GeneratedImPoint[] | null = null;
+    let candidateReservePoints: GeneratedImPoint[] = [];
     const deadline = options?.timeoutMs ? Date.now() + options.timeoutMs : 0;
 
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -392,8 +416,9 @@ export async function generateImPointsWithSsotFallback(
           systemPrompt,
           userPrompt,
           model: getModel("sol"),
+          reasoningEffort: "low",
           temperature,
-          maxTokens: 1800,
+          maxTokens: 2000,
           responseFormat: "json_object",
         },
         { allowMock: false, ...(remainingMs ? { timeoutMs: remainingMs } : {}) },
@@ -403,6 +428,7 @@ export async function generateImPointsWithSsotFallback(
         return {
           source: "deterministic_fallback",
           points: sanitizeGeneratedPointsForBlind(deterministicFallback, strictBlindCtx),
+          subPosture: factSheet.subPosture,
           warnings: [],
         };
       }
@@ -413,7 +439,10 @@ export async function generateImPointsWithSsotFallback(
         continue;
       }
 
-      let jsonObj: { points?: Array<{ title?: string; body?: string }> };
+      let jsonObj: {
+        points?: Array<{ title?: string; body?: string }>;
+        reservePoints?: Array<{ title?: string; body?: string }>;
+      };
       try {
         jsonObj = JSON.parse(content);
       } catch {
@@ -427,20 +456,28 @@ export async function generateImPointsWithSsotFallback(
         continue;
       }
 
-      const normalizedPoints = rawPoints.slice(0, 3).map((p, idx) => ({
-        title: String(
-          p?.title ||
-            (seedHeadlines[idx] || "").trim() ||
-            deterministicFallback[idx]?.title ||
-            `핵심 장점 ${idx + 1}`,
-        )
+      const normalizeRawPoint = (p: { title?: string; body?: string } | undefined, fallbackTitle: string, fallbackBody: string) => ({
+        title: String(p?.title || fallbackTitle)
           .replace(/\s*[—–]\s*/g, " · ")
           .replace(/[.。]+$/u, "")
           .trim(),
-        body: String(p?.body || deterministicFallback[idx]?.body || "")
+        body: String(p?.body || fallbackBody)
           .replace(/\s+[—–]\s+/g, ", ")
           .trim(),
-      }));
+      });
+
+      const normalizedPoints = rawPoints.slice(0, 3).map((p, idx) =>
+        normalizeRawPoint(
+          p,
+          (seedHeadlines[idx] || "").trim() || deterministicFallback[idx]?.title || `핵심 장점 ${idx + 1}`,
+          deterministicFallback[idx]?.body || "",
+        ),
+      );
+      const rawReserves = Array.isArray(jsonObj.reservePoints) ? jsonObj.reservePoints : [];
+      candidateReservePoints = rawReserves
+        .slice(0, 3)
+        .map((p) => normalizeRawPoint(p, "", ""))
+        .filter((p) => p.title.length >= 6 && p.body.length >= 20);
 
       const allUngrounded: string[] = [];
       const allFabricated: string[] = [];
@@ -518,83 +555,113 @@ export async function generateImPointsWithSsotFallback(
 
     const expandedAllowlistContext = `${factSheet.numberAllowlistContext}\n${normalizeTerminology(factSheet.numberAllowlistContext).text}`;
     const warnings: string[] = [];
-    const finalPoints = await Promise.all(
-      candidatePoints.slice(0, 3).map(async (pt, idx) => {
-        const prePolishUngrounded = findNumbersNotInContext(
-          `${pt.title} ${pt.body}`,
-          expandedAllowlistContext,
-        );
-        if (prePolishUngrounded.length > 0) {
-          warnings.push(
-            `미근거 수치(${prePolishUngrounded.join(", ")})가 감지되어 검증된 SSOT 수치 문구로 자동 보정되었습니다.`,
-          );
-          return deterministicFallback[idx];
-        }
 
-        const polishedTitle = (
-          await polishImCopyWithLexicon(pt.title, {
-            tenantPoolSource: factSheet.tenantPoolObjects,
-            isCompactHeadline: true,
-            maxChars: 28,
-          })
-        ).replace(/[.。]+$/u, "");
-        const polishedBody = await polishImCopyWithLexicon(pt.body, {
+    const validateAndPolishSingle = async (
+      pt: GeneratedImPoint,
+    ): Promise<ImPointCandidateInput | null> => {
+      const prePolishUngrounded = findNumbersNotInContext(
+        `${pt.title} ${pt.body}`,
+        expandedAllowlistContext,
+      );
+      if (prePolishUngrounded.length > 0) {
+        warnings.push(
+          `미근거 수치(${prePolishUngrounded.join(", ")})가 감지되어 검증 후보로 자동 대체되었습니다.`,
+        );
+        return null;
+      }
+
+      const polishedTitle = (
+        await polishImCopyWithLexicon(pt.title, {
           tenantPoolSource: factSheet.tenantPoolObjects,
-          isCompactHeadline: false,
-          maxChars: 120,
-        });
+          isCompactHeadline: true,
+          maxChars: 28,
+        })
+      ).replace(/[.。]+$/u, "");
+      const polishedBody = await polishImCopyWithLexicon(pt.body, {
+        tenantPoolSource: factSheet.tenantPoolObjects,
+        isCompactHeadline: false,
+        maxChars: 120,
+      });
+      if (!polishedTitle || !polishedBody) return null;
 
-        const strippedSqmConversions = `${polishedTitle} ${polishedBody}`.replace(
-          /\(약\s*[\d,.]+\s*㎡\)/g,
-          "",
+      const strippedSqmConversions = `${polishedTitle} ${polishedBody}`.replace(
+        /\((?:약\s*)?[\d,.]+\s*㎡\)/g,
+        "",
+      );
+      const residualUngrounded = findNumbersNotInContext(
+        strippedSqmConversions,
+        expandedAllowlistContext,
+      );
+      if (residualUngrounded.length > 0) {
+        warnings.push(
+          `미근거 수치(${residualUngrounded.join(", ")})가 감지되어 검증 후보로 자동 대체되었습니다.`,
         );
-        const residualUngrounded = findNumbersNotInContext(
-          strippedSqmConversions,
-          expandedAllowlistContext,
+        return null;
+      }
+
+      const candidateTitleNorm =
+        factSheet.rentFreeAnnualDeductionManwon > 0
+          ? polishedTitle.replace(/무상임대/g, "렌트프리")
+          : polishedTitle;
+      const candidateBodyNorm =
+        factSheet.rentFreeAnnualDeductionManwon > 0
+          ? polishedBody.replace(/무상임대/g, "렌트프리")
+          : polishedBody;
+
+      const finalStaleParity = detectStaleHighlightNumbers(
+        { headline: candidateTitleNorm, brief: candidateBodyNorm },
+        publishGateLiveFacts,
+      );
+      if (finalStaleParity.unresolvedStale) {
+        warnings.push(
+          `발행 게이트 수치 정합성 불일치(${finalStaleParity.staleTokens.join(", ")})가 감지되어 검증 후보로 자동 대체되었습니다.`,
         );
-        if (residualUngrounded.length > 0) {
-          warnings.push(
-            `미근거 수치(${residualUngrounded.join(", ")})가 감지되어 검증된 SSOT 수치 문구로 자동 보정되었습니다.`,
-          );
-          return deterministicFallback[idx];
-        }
+        return null;
+      }
 
-        const candidateTitle = polishedTitle || deterministicFallback[idx].title;
-        const candidateBody = polishedBody || deterministicFallback[idx].body;
-        const candidateTitleNorm =
-          factSheet.rentFreeAnnualDeductionManwon > 0
-            ? candidateTitle.replace(/무상임대/g, "렌트프리")
-            : candidateTitle;
-        const candidateBodyNorm =
-          factSheet.rentFreeAnnualDeductionManwon > 0
-            ? candidateBody.replace(/무상임대/g, "렌트프리")
-            : candidateBody;
-        const finalStaleParity = detectStaleHighlightNumbers(
-          { headline: candidateTitleNorm, brief: candidateBodyNorm },
-          publishGateLiveFacts,
-        );
-        if (finalStaleParity.unresolvedStale) {
-          warnings.push(
-            `발행 게이트 수치 정합성 검증 불일치(${finalStaleParity.staleTokens.join(", ")})가 감지되어 검증된 SSOT 문구로 자동 보정되었습니다.`,
-          );
-          return deterministicFallback[idx];
-        }
+      const styleCheck = inspectImCopyStyle({
+        title: candidateTitleNorm,
+        body: candidateBodyNorm,
+      });
+      if (styleCheck.hasHardBlock) {
+        return null;
+      }
 
-        return {
-          title: candidateTitle,
-          body: candidateBody,
-        };
-      }),
-    );
+      return {
+        title: candidateTitleNorm,
+        body: candidateBodyNorm,
+        source: "llm",
+      };
+    };
 
-    const normalizedFinalPoints = finalPoints.map((pt) =>
-      factSheet.rentFreeAnnualDeductionManwon > 0
-        ? {
-            title: pt.title.replace(/무상임대/g, "렌트프리"),
-            body: pt.body.replace(/무상임대/g, "렌트프리"),
-          }
-        : pt,
-    );
+    const allLlmPoolRaw = [...candidatePoints.slice(0, 3), ...candidateReservePoints];
+    const validatedLlmCandidates = (
+      await Promise.all(allLlmPoolRaw.map((pt) => validateAndPolishSingle(pt)))
+    ).filter((x): x is ImPointCandidateInput => x !== null);
+
+    const fallbackInputs: [ImPointCandidateInput, ImPointCandidateInput, ImPointCandidateInput] = [
+      { ...deterministicFallback[0], source: "fallback" },
+      { ...deterministicFallback[1], source: "fallback" },
+      { ...deterministicFallback[2], source: "fallback" },
+    ];
+
+    const effectiveSubPosture =
+      (input.dealCardSubPosture as DealCardSubPosture | undefined) ??
+      factSheet.subPosture ??
+      "income_core";
+
+    const reranked = rerankImInvestmentPoints({
+      candidates: validatedLlmCandidates,
+      fallbackPoints: fallbackInputs,
+      subPosture: effectiveSubPosture,
+      mandatoryConstraints: factSheet.mandatoryConstraints ?? [],
+      injectedFewShotPhrases: refBlock.injectedFewShotPhrases ?? [],
+    });
+
+    const normalizedFinalPoints: GeneratedImPoint[] = reranked.top3.map((pt) => ({
+      title: pt.title,
+      body: pt.body,
+    }));
     const hasExpiryRiskInFacts = /만기\s*경과|30일\s*내\s*만기/.test(factSheet.factSheetPromptBlock || "");
     const combinedFinalText = normalizedFinalPoints.map((p) => `${p.title} ${p.body}`).join(" ");
     const hasExpiryInOutput = /만기\s*경과|단기\s*만기|30일\s*내\s*만기/.test(combinedFinalText);
@@ -608,9 +675,18 @@ export async function generateImPointsWithSsotFallback(
       normalizedFinalPoints[2] = fallbackPoint3;
     }
 
+    const finalSanitized = sanitizeGeneratedPointsForBlind(normalizedFinalPoints, strictBlindCtx);
+    const finalReserves = sanitizeGeneratedPointsForBlind(
+      reranked.reserves.map((r) => ({ title: r.title, body: r.body })),
+      strictBlindCtx,
+    );
+
     return {
       source: "llm",
-      points: sanitizeGeneratedPointsForBlind(normalizedFinalPoints, strictBlindCtx),
+      points: finalSanitized,
+      ...(finalReserves.length > 0 ? { reservePoints: finalReserves } : {}),
+      subPosture: effectiveSubPosture,
+      alreadyCoveredSlide2Summary: finalSanitized.map((p) => `${p.title}: ${p.body}`),
       warnings,
     };
   } catch (error: unknown) {
