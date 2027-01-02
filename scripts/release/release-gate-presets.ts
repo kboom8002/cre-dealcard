@@ -80,6 +80,7 @@ export const CORE_VITEST_FILES = [
   "src/tests/qa/dealcard-4party-sales-pitch-upgrade.test.ts",
   "src/tests/qa/im-copy-3wave-upgrade.test.ts",
   "src/tests/qa/cycle1-wave115-seam-closure.test.ts",
+  "src/tests/qa/cycle1-wave12-r8-closure.test.ts",
   "src/tests/qa/release-gate-cycle-presets.test.ts",
 ] as const;
 
@@ -125,6 +126,7 @@ export const C1_VITEST_FILES = [
   "src/tests/qa/dealcard-4party-sales-pitch-upgrade.test.ts",
   "src/tests/qa/im-copy-3wave-upgrade.test.ts",
   "src/tests/qa/cycle1-wave115-seam-closure.test.ts",
+  "src/tests/qa/cycle1-wave12-r8-closure.test.ts",
   "src/tests/qa/release-gate-cycle-presets.test.ts",
 ] as const;
 

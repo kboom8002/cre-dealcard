@@ -3240,6 +3240,9 @@ export function ensureMemoLeaseConstraintsInPoints(
   const hasProtectedToken = (p: string): boolean =>
     /전세|렌트\s*프리|명도\s*(?:미합의|미협의|미확정|합의\s*전|협의|미정|매수인|합의|소송|시기)|철거\s*(?:예정|미확정)|제소전화해|건축허가|건축심의|인허가\s*(?:미확정|미정|확인)|토지거래허가|임차\s*승계|재계약\s*미확정|소송\s*중|입주\s*불가|공실|영업\s*중단|월\s*임대료|월세\s*합계/.test(p);
 
+  const hasMonthlyRentBand = (p: string): boolean =>
+    /(?:월\s*임대료|계약\s*월세|월세(?:\s*합계)?)\s*(?:약\s*)?(?:[\d,]+(?:천|백)?만\s*원?\s*대|\d+억\s*원?\s*대|100만원\s*미만)/.test(p);
+
   const pickReplaceIndex = (excludeIdx?: number): number => {
     const bareScaleIdx = nextPts.findIndex((p, i) => i !== excludeIdx && /^지하\d+~지상\d+층$/.test(p.trim()));
     if (bareScaleIdx >= 0) return bareScaleIdx;
@@ -3293,7 +3296,7 @@ export function ensureMemoLeaseConstraintsInPoints(
           : "";
     const hasRentFreeInMemo = /렌트\s*프리|무상\s*임대/.test(text);
     const rfPhrase = hasRentFreeInMemo ? extractCompactRentFreePhrase(text) : "";
-    const alreadyHasRentWithRf = nextPts.some((p) => /월세|월\s*임대료/.test(p) && /렌트\s*프리|무상\s*임대/.test(p));
+    const alreadyHasRentWithRf = nextPts.some((p) => hasMonthlyRentBand(p) && /렌트\s*프리|무상\s*임대/.test(p));
     const constraintLine = hasSeparateJeonse && depBand && separateJeonseBand
       ? hasRentFreeInMemo && !alreadyHasRentWithRf
         ? `보증금 ${depBand}·전세 ${separateJeonseBand} 별도·${rfPhrase}`
@@ -3341,7 +3344,7 @@ export function ensureMemoLeaseConstraintsInPoints(
       } else {
         // Never overwrite a slot that also carries monthly rent when merging jeonse+RF
         const existingRfOnlyIdx = nextPts.findIndex(
-          (p) => /무상\s*임대|렌트\s*프리/.test(p) && !/월세|월\s*임대료/.test(p),
+          (p) => /무상\s*임대|렌트\s*프리/.test(p) && !hasMonthlyRentBand(p),
         );
         if (existingRfOnlyIdx >= 0 && hasRentFreeInMemo) {
           nextPts[existingRfOnlyIdx] = nextPts[existingRfOnlyIdx].includes("전세")
@@ -3349,8 +3352,8 @@ export function ensureMemoLeaseConstraintsInPoints(
             : constraintLine;
         } else {
           const dupRentIdx =
-            nextPts.filter((p) => /월세|월\s*임대료/.test(p)).length >= 2
-              ? nextPts.findIndex((p, i) => i > 0 && /월세|월\s*임대료/.test(p))
+            nextPts.filter((p) => hasMonthlyRentBand(p)).length >= 2
+              ? nextPts.findIndex((p, i) => i > 0 && hasMonthlyRentBand(p))
               : -1;
           const dupVacIdx =
             dupRentIdx < 0 && nextPts.filter((p) => /공실/.test(p)).length >= 2
@@ -3481,7 +3484,7 @@ export function ensureMemoLeaseConstraintsInPoints(
     if (rentSum.totalMonthlyRentManwon > 0) {
       const rentBand = formatBandedMonthlyRent(rentSum.totalMonthlyRentManwon);
       const hasContractRf = /렌트\s*프리|무상\s*임대/.test(text) && !isProposedRfOnly;
-      const existingRentIdx = nextPts.findIndex((p) => /월세|월\s*임대료/.test(p));
+      const existingRentIdx = nextPts.findIndex((p) => hasMonthlyRentBand(p));
       if (existingRentIdx < 0) {
         const rfDurM = hasContractRf ? extractCompactRentFreePhrase(text).match(/(\d+(?:\.\d+)?개월)/) : null;
         const rentLine = isPostRentFreeContractRent
@@ -3570,13 +3573,13 @@ export function ensureMemoLeaseConstraintsInPoints(
     } else if (
       existingVacIdx >= 0 &&
       (isMultiFloorVac || (renewalTag && !nextPts.some((p) => /재계약\s*(?:미확정|미정|협의)/.test(p)))) &&
-      !/월세|월\s*임대료/.test(nextPts[existingVacIdx])
+      !hasMonthlyRentBand(nextPts[existingVacIdx])
     ) {
       nextPts[existingVacIdx] = combinedVacPhrase;
     } else if (
       existingVacIdx >= 0 &&
       (isMultiFloorVac || (renewalTag && !nextPts.some((p) => /재계약\s*(?:미확정|미정|협의)/.test(p)))) &&
-      /월세|월\s*임대료/.test(nextPts[existingVacIdx])
+      hasMonthlyRentBand(nextPts[existingVacIdx])
     ) {
       nextPts[pickReplaceIndex(existingVacIdx)] = combinedVacPhrase;
     } else if (
@@ -3668,7 +3671,7 @@ export function ensureMemoLeaseConstraintsInPoints(
   let seenRentSlot = false;
   for (let i = 0; i < nextPts.length; i++) {
     const key = nextPts[i].replace(/\s+/g, "");
-    const isRentSlot = /월세|월\s*임대료/.test(nextPts[i]) && !/전세/.test(nextPts[i]);
+    const isRentSlot = hasMonthlyRentBand(nextPts[i]) && !/전세/.test(nextPts[i]);
     const isDup = !key || seenExact.has(key) || (isRentSlot && seenRentSlot);
     if (isDup) {
       const replacement = fallbackPool.find((cand) => {
