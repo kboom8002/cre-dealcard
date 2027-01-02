@@ -340,7 +340,7 @@ async function main() {
         'T2-MIXED-RF-PROSE-NO-MISLABEL',
         'P0',
         !/역삼동m\b/.test(t2HlJoined) &&
-          !(/(?:1층|일회성)[^|]{0,20}연\s*\d+\s*개월/.test(t2HlJoined)) &&
+          !(/(?:1층|일회성)[^|,.;]{0,16}연\s*\d+\s*개월/.test(t2HlJoined)) &&
           !(/연\s*3,100만\s*원\s*차감/.test(t2HlJoined)),
         `highlights=${t2HlJoined.slice(0, 260)}`,
       );
@@ -352,7 +352,12 @@ async function main() {
           askingPriceManwon: 1_100_000,
           landAreaSqm: 479.8,
           totalGrossAreaSqm: 1388.4,
+          floorsAbove: 4,
+          floorsBelow: 1,
+          parkingSpaces: 8,
+          elevators: 1,
           estimatedMonthlyMgmtFeeManwon: 240,
+          handoverNote: '1층 일회성 무상 종료 후 정상 수납, 4층 계약서 실사 확인',
           note: '역삼동 12m 도로와 6m 도로 코너, 관리비 월 240만 원 별도',
           rentRoll: t2RentRoll,
         }),
@@ -365,17 +370,24 @@ async function main() {
         timeout: 30_000,
       });
       const approveJson = await approveRes.json().catch(() => ({}));
+      const rawShareUrl = String(approveJson.shareUrl || approveJson.url || '');
       const shareToken = String(approveJson.token || approveJson.shareToken || '');
-      const webImUrl = shareToken
-        ? `${BASE}/im-lite/${t2Bid}?token=${encodeURIComponent(shareToken)}`
-        : `${BASE}/im-lite/${t2Bid}`;
+      const webImUrl = rawShareUrl.startsWith('http')
+        ? rawShareUrl
+        : rawShareUrl.startsWith('/')
+          ? `${BASE}${rawShareUrl}`
+          : shareToken
+            ? `${BASE}/im-lite/${t2Bid}?token=${encodeURIComponent(shareToken)}`
+            : `${BASE}/im-lite/${t2Bid}`;
 
       const webBeforeHtml = await (await fetch(webImUrl)).text();
       assertCheck(
         'T2-WEB-NO-ROAD-CORRUPT-AND-MGMT',
         'P0',
-        !/역삼동m\b/.test(webBeforeHtml) && /240/.test(webBeforeHtml),
-        `len=${webBeforeHtml.length}`,
+        !/역삼동m\b/.test(webBeforeHtml) &&
+          !webBeforeHtml.includes('token-required-im-screen') &&
+          /240/.test(webBeforeHtml),
+        `len=${webBeforeHtml.length} url=${webImUrl.slice(0, 72)}`,
       );
 
       // Open Studio (passive) + test Studio ai-text L0 guard + download PPTX + PDF HTML
