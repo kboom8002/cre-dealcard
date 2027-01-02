@@ -1020,32 +1020,47 @@ export async function POST(req: NextRequest) {
       ];
     }
 
+    const buildNonWeakFallbackHeadline = (): string => {
+      const cleanRegion = effectiveRegion || '';
+      const cleanUse = effectiveUse || (effectivePosture === 'owner_occupied' ? '사옥용 빌딩' : '근생 빌딩');
+      const stationHint =
+        mergedRawFacts.stationName && mergedRawFacts.subwayWalkMinutes
+          ? `${mergedRawFacts.stationName} 도보 ${mergedRawFacts.subwayWalkMinutes}분`
+          : mergedRawFacts.stationName || '';
+      const cornerHint = /코너|각지/.test(rawAuditMemo) ? '코너 ' : '';
+      const candidate = stationHint
+        ? `${stationHint} ${cleanUse}`
+        : `${cleanRegion} ${cornerHint}${cleanUse}`.trim();
+      return repairDealCardLine(candidate, { max: DEAL_CARD_HEADLINE_MAX }) || `${cleanRegion} ${cleanUse}`.trim();
+    };
+    const isWeakVacancyHeadline = (h: string): boolean =>
+      (effectivePosture === 'income' || effectivePosture === 'owner_occupied') &&
+      /(?:일부\s*)?공실\s*(?:근생|빌딩|사옥|오피스|건물)/.test(h);
+
     if (input.mode === 'headline' || input.mode === 'both') {
       const finalized = rerankedHeadlineChoice || finalizeLine(llmOut?.headline, true);
-      // Claude T1-09 (R9): Do not lead an income headline with weakness ("일부 공실") when station/corner/use is available
-      const isWeakIncomeHeadline =
-        effectivePosture === 'income' &&
-        Boolean(finalized) &&
-        /일부\s*공실|공실\s*(?:근생|빌딩)/.test(finalized);
+      // Claude T1-09 (R9) & Wave 14C: Never lead an income/owner headline with weakness ("일부 공실 빌딩/사옥")
+      const isWeakIncomeHeadline = Boolean(finalized) && isWeakVacancyHeadline(finalized);
       const isRepeated =
         input.mode === 'headline' &&
         Boolean(finalized) &&
         avoidList.some((a) => a.replace(/\s+/g, '') === finalized.replace(/\s+/g, ''));
-      const rawSelectedHeadline =
+      let rawSelectedHeadline =
         finalized && !isRepeated && !isWeakIncomeHeadline
           ? finalized
           : pickFreshDealCardHeadline(
               {
                 posture: input.posture,
-                points: (result.points ?? currentRepaired).filter((p) =>
-                  effectivePosture === 'income' ? !/공실/.test(p) : true,
-                ),
+                points: (result.points ?? currentRepaired).filter((p) => !/공실/.test(p)),
                 headline: input.currentHeadline,
                 region: effectiveRegion,
                 use: effectiveUse,
               },
               avoidList,
             );
+      if (isWeakVacancyHeadline(rawSelectedHeadline)) {
+        rawSelectedHeadline = buildNonWeakFallbackHeadline();
+      }
       result.headline = bandExactAreaTokensInPublicPoint(
         reconcileDealCardHeadlineWithUse(rawSelectedHeadline, effectiveUse),
         input.posture === 'value_add' ? '토지' : '연면적',
@@ -1103,7 +1118,7 @@ export async function POST(req: NextRequest) {
             if (parsedCritic.ok === false) {
               if (typeof parsedCritic.headline === 'string' && parsedCritic.headline.trim()) {
                 const fh = finalizeLine(parsedCritic.headline, true);
-                if (fh) result.headline = fh;
+                if (fh && !isWeakVacancyHeadline(fh)) result.headline = fh;
               }
               if (Array.isArray(parsedCritic.points) && parsedCritic.points.length === 3) {
                 const repairedPts = parsedCritic.points.map((p) =>
@@ -1119,6 +1134,32 @@ export async function POST(req: NextRequest) {
       } catch {
         // Non-blocking critic fallback — deterministic gates below still protect output
       }
+    }
+
+    // Wave 14C (Pillar 4 live catch): Deduplicate points that verbatim repeat result.dealNote (e.g. "일부 층 명도 소송 진행 중")
+    if (result.points && result.dealNote?.text) {
+      const dealNoteCore = result.dealNote.text.replace(/^참고:\s*/, '').replace(/\s+/g, '');
+      const reserveTexts = (result.pointCandidates || [])
+        .map((c) => c.text)
+        .filter((t) => {
+          const norm = t.replace(/\s+/g, '');
+          return norm && norm !== dealNoteCore && !result.points!.some((p) => p.replace(/\s+/g, '') === norm);
+        });
+      const fallbackConcrete =
+        mergedRawFacts.parkingCount && mergedRawFacts.parkingCount >= 5
+          ? `${mergedRawFacts.parkingType ? `${mergedRawFacts.parkingType} ` : ''}주차 ${mergedRawFacts.parkingCount >= 10 ? 10 : 5}대 이상${mergedRawFacts.hasElevator ? '·승강기 보유' : ' 확보'}`
+          : mergedRawFacts.roadWidthMeters
+            ? `전면 ${mergedRawFacts.roadWidthMeters}m 도로 접면`
+            : '';
+      const nextPts: [string, string, string] = [result.points[0], result.points[1], result.points[2]];
+      for (let i = 0; i < 3; i++) {
+        const ptNorm = nextPts[i].replace(/\s+/g, '');
+        if (ptNorm === dealNoteCore || (dealNoteCore.length >= 8 && ptNorm.includes(dealNoteCore))) {
+          const repl = reserveTexts.shift() || fallbackConcrete;
+          if (repl) nextPts[i] = repl;
+        }
+      }
+      result.points = nextPts;
     }
 
     // Claude T1-04 & T1-05: Self-publish-gate pass so unedited AI drafts & reserve chips

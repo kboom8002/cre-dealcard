@@ -270,6 +270,9 @@ export function resolveEffectiveRentRollStatus(
   if (rawStatus === 'unconfirmed') {
     return 'unconfirmed';
   }
+  if (rawStatus === 'owner_use' || rawStatus === 'owner_occupied' || rawStatus === '자가사용') {
+    return 'owner';
+  }
   // Exact-replay invariant: integrated child rows (e.g. B2 with 0/0 + '통합 포함') MUST
   // evaluate as 'merged_contract' even if serialized with `status: 'occupied'`.
   if (

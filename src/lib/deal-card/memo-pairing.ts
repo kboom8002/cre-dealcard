@@ -3152,7 +3152,7 @@ export function extractCompactVacancyPhrase(text: string, posture?: string): str
     collectedFloorVacancies.push({ floor, partial, wholeExplicit });
   };
   const multiClauseVacRe =
-    /(?<!총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)(?!\s*(?:건물|빌딩|규모|신축|근생|사옥))\s*(?:은|는|이|가|현재)?\s*(통|전부|전체|일부|절반만|절반|반만|반\s*만|부분|후면|전면|앞쪽|뒤쪽|측면|좌측|우측|반\s*층|\d+\s*호)?\s*(?:은|는|이|가|만)?\s*(?:공실|비어)(?!\s*(?:없|아님|않|0|율|여부\s*미확인|미확인))/g;
+    /(?<!총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)(?!\s*(?:건물|빌딩|규모|신축|근생|사옥))\s*(?:은|는|이|가|현재)?\s*(통|전부|전체|일부|절반만|절반은|절반|반만|반\s*만|반은|반\s*은|반쪽|부분|후면|전면|앞쪽|뒤쪽|측면|좌측|우측|반\s*층|\d+\s*호)?\s*(?:은|는|이|가|만)?\s*(?:공실|비어)(?!\s*(?:없|아님|않|0|율|여부\s*미확인|미확인))/g;
   let vm: RegExpExecArray | null;
   while ((vm = multiClauseVacRe.exec(src)) !== null) {
     const qual = (vm[2] || "").trim();
@@ -3182,9 +3182,9 @@ export function extractCompactVacancyPhrase(text: string, posture?: string): str
     const fl = sameFloorSplitVac[1].replace(/\s+/g, "");
     return hasStopOp ? `${fl} 일부 공실·영업 중단` : `${fl} 일부 공실, ${suffix}`;
   }
-  // ChatGPT T1-02 (R5/R6): Only emit "N층 일부 공실" when the partial qualifier directly precedes 공실
+  // ChatGPT T1-02 (R5/R6) & Wave 14C: Match direct OR parenthesized partial vacancy ("4층 반은 공실", "4층 보7천 월290 (반은 공실")
   const partialFloorVac = src.match(
-    /(?<!총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)\s*(?:은|는|이|가|현재)?\s*(?:일부|절반만|절반|반만|반\s*만|부분|후면|전면|앞쪽|뒤쪽|측면|좌측|우측|반\s*층|\d+\s*호)\s*(?:은|는|이|가|만)?\s*(?:공실|비어)(?!\s*(?:없|아님|않))/,
+    /(?<!총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)(?:[^\n;]{0,24}[(\s])?(?:은|는|이|가|현재)?\s*(?:일부|절반만|절반은|절반|반만|반\s*만|반은|반\s*은|반쪽|부분|후면|전면|앞쪽|뒤쪽|측면|좌측|우측|반\s*층|\d+\s*호)\s*(?:은|는|이|가|만)?\s*(?:공실|비어)(?!\s*(?:없|아님|않))/,
   );
   if (partialFloorVac) {
     const fl = partialFloorVac[1].replace(/\s+/g, "");

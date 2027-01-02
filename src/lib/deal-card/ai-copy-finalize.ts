@@ -29,7 +29,10 @@ import {
   sumMemoDepositAndJeonseManwon,
   sumMemoMonthlyRentManwon,
 } from '@/lib/deal-card/memo-pairing';
-import { hasSellerResponsibleHandoverInMemo } from '@/lib/deal-card/llm-memo-facts-reconciler';
+import {
+  hasExplicitNegativeEvictionInMemo,
+  hasSellerResponsibleHandoverInMemo,
+} from '@/lib/deal-card/llm-memo-facts-reconciler';
 import type { DealCardPointAxis } from '@/lib/deal-card/ai-copy-schema';
 
 export interface FinalizeDealCardCopyLineOptions {
@@ -272,6 +275,20 @@ export function finalizeDealCardCopyLine(
       .replace(/신축\s*가능한/g, '신축 검토')
       .replace(/신축\s*가능/g, '신축 검토');
   }
+  // Wave 14C (Pillar 4 live catch): Never allow polarity-inverted "명도 합의" (without "전"/"미") when memo says eviction is unagreed!
+  if (
+    hasExplicitNegativeEvictionInMemo(opts.factContext) &&
+    /(?:전\s*층\s*)?명도\s*합의(?!\s*(?:전|불가|미|안|없|실패))/.test(line)
+  ) {
+    line = line
+      .replace(/[,·]\s*(?:전\s*층\s*)?명도\s*합의(?=\s*$)/g, '')
+      .replace(/(?:전\s*층\s*)?명도\s*합의(?!\s*(?:전|불가|미|안|없|실패))/g, '명도 합의 전')
+      .trim();
+  }
+  // Wave 14C: Strip orphan leading particle fragments left after exact-area removal ("규모의 제3종일반주거지역" -> "제3종일반주거지역")
+  line = line
+    .replace(/^(?:(?:대지|연면적|전용|토지)?\s*(?:규모|면적|평|㎡|대|층|원|만|억)?의|의|및|와|과|로|으로)\s+/u, '')
+    .trim();
   // 근거 없는 평가어('입점 안정성', '사옥 활용 우수') 정화
   line = line
     .replace(/입점\s*안정성(?:\s*확보|\s*우수)?/g, '층별 업종 분산 운영')

@@ -18,9 +18,12 @@ import {
 import { extractPrivateEntitiesDeterministic } from '@/lib/deal-card/private-entity-extractor';
 import {
   ensureMemoLeaseConstraintsInPoints,
+  extractCompactVacancyPhrase,
   sumMemoMonthlyRentManwon,
   sumMemoDepositAndJeonseManwon,
 } from '@/lib/deal-card/memo-pairing';
+import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
+import { resolveEffectiveRentRollStatus } from '@/lib/rent-roll/summarize-contracts';
 import { mergeWorkspaceDealCard } from '@/lib/workspace/summary/get-summary-mergers';
 import {
   buildDealCardFactBook,
@@ -261,6 +264,20 @@ describe('Cycle 1 Wave 13–14 — R9 Closure & Pillars 1–3 Structural Invaria
       const repaired = enforceStudioAiCopyL0(badCopy, { hasUnverifiedTransit: true });
       expect(repaired.text).not.toContain('핵심 입지 요건');
       expect(repaired.text).not.toMatch(/대중교통\s*확인\s*전[^.\n]{0,18}입지/);
+    });
+
+    it('Wave 14C (Pillar 4 live benchmark catches): no polarity-inverting truncation, no orphan 규모의, 반은 공실 partial, owner_use status', () => {
+      const truncated = repairDealCardLine('4층 렌트프리 2028년 2월까지, 전층 명도 합의 전');
+      expect(truncated).not.toMatch(/명도\s*합의(?!\s*전)/);
+      expect(truncated).toContain('2028년 2월까지');
+
+      expect(repairDealCardLine('규모의 제3종일반주거지역')).toBe('제3종일반주거지역');
+      expect(
+        extractCompactVacancyPhrase('4층 반은 공실, 나머지 반은 라온설빛이 보7천 월180', 'income'),
+      ).toContain('4층 일부 공실');
+      expect(
+        resolveEffectiveRentRollStatus({ floor: '3층', status: 'owner_use', depositManwon: 0, monthlyRentManwon: 0 }),
+      ).toBe('owner');
     });
   });
 });

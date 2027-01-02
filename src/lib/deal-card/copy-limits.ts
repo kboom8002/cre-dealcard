@@ -71,9 +71,15 @@ const MONO_STEM_COMPLETION_RULES: ReadonlyArray<{ prevRe: RegExp; stem: string; 
   { prevRe: /(?:입지|가시성|접근성|채광|외관|수익성|효율)$/, stem: '우', full: '우수' },
 ];
 
-const POLARITY_TAIL_NOUNS = new Set(['없음', '무', '불요', '면제', '제로']);
+const POLARITY_TAIL_NOUNS = new Set([
+  '없음', '무', '불요', '면제', '제로',
+  '전', '미합의', '미확정', '미협의', '미정', '불가', '미확인', '제외', '별도', '미만',
+]);
+const ORPHAN_LEADING_FRAGMENT_RE =
+  /^(?:(?:대지|연면적|전용|토지)?\s*(?:규모|면적|평|㎡|대|층|원|만|억)?의|의|및|와|과|로|으로)\s+/u;
 
 function isWhitelistedNoun(token: string): boolean {
+  if (/(?:년|월|일|말)까지$/.test(token)) return true;
   if (NOUN_ENDING_WHITELIST.some((w) => token.endsWith(w))) return true;
   if (
     !token.endsWith('으로') &&
@@ -387,14 +393,28 @@ export function repairDealCardLine(
     }
     while (countDealCardChars(s) > max && tokens.length > 1) {
       const lastTok = tokens[tokens.length - 1];
-      if (POLARITY_TAIL_NOUNS.has(lastTok) && tokens.length >= 3) {
-        // "추가 수선비 없음"에서 "없음"만 잘려 "추가 수선비"로 의미가 역전되지 않도록 부정구 전체를 함께 제거
-        let dropCount = 2;
-        const modifierCandidate = tokens[tokens.length - 3];
-        if (modifierCandidate && /^(?:추가|별도|초기|공실|명도|수선|임차|권리금)$/.test(modifierCandidate) && tokens.length >= 4) {
-          dropCount = 3;
+      if (POLARITY_TAIL_NOUNS.has(lastTok) && tokens.length >= 2) {
+        // Wave 14C (Pillar 4 live catch): Never chop "전" off "전층 명도 합의 전" leaving inverted "전층 명도 합의"!
+        // Drop the entire trailing clause back to the last comma/middledot if present, else drop the whole negated phrase.
+        const commaIdx = tokens.reduce(
+          (acc, tok, i) => (i < tokens.length - 1 && /[,·]$/.test(tok) ? i : acc),
+          -1,
+        );
+        if (commaIdx >= 0 && commaIdx >= 1) {
+          tokens = tokens.slice(0, commaIdx + 1);
+          tokens[tokens.length - 1] = tokens[tokens.length - 1].replace(/[,·]+$/, '');
+        } else {
+          let dropCount = Math.min(tokens.length - 1, 2);
+          const m3 = tokens[tokens.length - 3];
+          const m4 = tokens[tokens.length - 4];
+          if (m3 && /^(?:추가|별도|초기|공실|명도|수선|임차|권리금|인허가|건축허가|합의|협의)$/.test(m3) && tokens.length >= 4) {
+            dropCount = 3;
+            if (m4 && /^(?:전층|전\s*층|일부|신축|임차인)$/.test(m4) && tokens.length >= 5) {
+              dropCount = 4;
+            }
+          }
+          tokens = tokens.slice(0, -dropCount);
         }
-        tokens = tokens.slice(0, -dropCount);
       } else {
         tokens = tokens.slice(0, -1);
       }
@@ -411,7 +431,11 @@ export function repairDealCardLine(
   if ((s.match(/\(/g)?.length ?? 0) > (s.match(/\)/g)?.length ?? 0)) {
     s = stripDanglingTail(s.replace(/\s*\([^)]*$/, ''), max);
   }
-  s = s.replace(/[\s,·]+$/, '').replace(/^[\s,·]+/, '').trim();
+  s = s
+    .replace(/[\s,·]+$/, '')
+    .replace(/^[\s,·]+/, '')
+    .replace(ORPHAN_LEADING_FRAGMENT_RE, '')
+    .trim();
   if (countDealCardChars(s) < 2) {
     return options.fallback && options.fallback !== raw
       ? repairDealCardLine(options.fallback, { max })

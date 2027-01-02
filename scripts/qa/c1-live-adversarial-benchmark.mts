@@ -96,29 +96,42 @@ async function main() {
       '1층 보 5천 / 월 420 카페 운영중',
       '2층 보 4천 / 월 280 병원 임차중',
       '3층 보 1억 / 월 950 사무실 (렌트프리 28년 2월까지)',
-      '4층 보7천 월290 (반은 공실, 나머지 반은 라온설빛이 보3천 월180)',
+      '4층 반은 공실, 나머지 반은 라온설빛이 보7천 월180',
       '5층 전세 3억 / 관리비 월 310 별도',
       '1층 일부 층 명도 소송 진행 중, 사장님 박정호 010-0000-0192',
     ].join('\n');
 
     const t1IncRes = await api.post(`${BASE}/api/broker/deal-card/ai-copy`, {
       data: {
-        mode: 'from_memo',
+        mode: 'both',
         posture: 'income',
-        memo: t1IncomeMemo,
-        address: '서울 서초구 서초동 9875-92',
         region: '서초동',
-        askingPriceManwon: 1_150_000,
-        gfaSqm: 1603.3,
-        landAreaSqm: 469.4,
+        use: '근린생활시설',
+        area: '연면적 400~500평',
+        priceBand: '110억대',
+        isInitialGeneration: true,
+        privateAddressQuery: '서울 서초구 서초동 9875-92',
+        privateMemoForEntityAudit: t1IncomeMemo,
+        facts: {
+          memoSummary: t1IncomeMemo,
+          landPyeong: 142,
+          gfaPyeong: 485,
+          parkingCount: 8,
+          parkingType: '자주식',
+          hasElevator: true,
+          floorsLabel: '지하 1층~지상 5층',
+        },
       },
       timeout: 45_000,
     });
     const t1IncJson = await t1IncRes.json();
-    assertCheck('T1-INC-HTTP', 'P0', t1IncRes.ok(), `status=${t1IncRes.status()}`);
-    const incPoints: string[] = Array.isArray(t1IncJson.points) ? t1IncJson.points : [];
-    const incJoined = `${t1IncJson.headline || ''} ${incPoints.join(' | ')} ${t1IncJson.dealNote || ''}`;
-    const rawEntObj = (t1IncJson.extractedPrivateEntities || {}) as Record<string, unknown>;
+    const t1IncResult = (t1IncJson?.result ?? t1IncJson ?? {}) as Record<string, any>;
+    assertCheck('T1-INC-HTTP', 'P0', t1IncRes.ok(), `status=${t1IncRes.status()}${t1IncRes.ok() ? '' : ` body=${JSON.stringify(t1IncJson).slice(0, 180)}`}`);
+    const incPoints: string[] = Array.isArray(t1IncResult.points) ? t1IncResult.points : [];
+    const incHeadline = String(t1IncResult.headline || '');
+    const incDealNote = String(t1IncResult.dealNote?.text || t1IncResult.dealNote || '');
+    const incJoined = `${incHeadline} ${incPoints.join(' | ')} ${incDealNote}`;
+    const rawEntObj = (t1IncResult.extractedPrivateEntities || t1IncJson.extractedPrivateEntities || {}) as Record<string, unknown>;
     const incAddresses: string[] = [
       ...(Array.isArray(rawEntObj.addresses) ? rawEntObj.addresses.map(String) : []),
       ...(Array.isArray(rawEntObj.roadNames) ? rawEntObj.roadNames.map(String) : []),
@@ -130,7 +143,7 @@ async function main() {
       'T1-INC-ROAD-ADDR-MASK',
       'P0',
       /서초대로\s*9982/.test(incEntValues) && !/9982|9875-92|라온설빛|박정호|010-0000-0192/.test(incJoined),
-      `entities=${incEntValues.slice(0, 140)}`,
+      `entities=${incEntValues.slice(0, 160)}`,
     );
     assertCheck(
       'T1-INC-NO-NOISE-TENANT-CHIPS',
@@ -141,7 +154,9 @@ async function main() {
     assertCheck(
       'T1-INC-BARE-RENT-AND-RF-END',
       'P0',
-      /(?:월(?:세| 임대료)[^|]{0,20}(?:2,?100|2천|2,?000|1,?900|1,?800)|월세\s*2천만원대|월\s*임대료\s*2천만원대)/.test(incJoined) &&
+      /(?:월(?:세| 임대료)[^|]{0,24}1,?800|월세\s*1,?800만원대|월\s*임대료\s*1,?800만원대)/.test(incJoined) &&
+        !/일부\s*공실\s*(?:빌딩|근생)/.test(incHeadline) &&
+        /4층\s*일부\s*공실/.test(incJoined) &&
         /2028년\s*2월까지|28년\s*2월까지|렌트프리/.test(incJoined),
       `joined=${incJoined}`,
     );
@@ -151,7 +166,7 @@ async function main() {
       (incPoints.join(' ').match(/렌트프리/g) || []).length <= 1,
       `points=${JSON.stringify(incPoints)}`,
     );
-    transcriptForJudge.push({ caseName: 'T1_INCOME', memo: t1IncomeMemo, output: { headline: t1IncJson.headline, points: incPoints, dealNote: t1IncJson.dealNote } });
+    transcriptForJudge.push({ caseName: 'T1_INCOME', memo: t1IncomeMemo, output: { headline: incHeadline, points: incPoints, dealNote: incDealNote } });
 
     // ── T1 Case 2: 사옥형 (R9 ChatGPT T1-01/03 + Claude T1-03/04) ──
     const t1OfficeMemo = [
@@ -162,28 +177,47 @@ async function main() {
     ].join('\n');
     const t1OffRes = await api.post(`${BASE}/api/broker/deal-card/ai-copy`, {
       data: {
-        mode: 'from_memo',
+        mode: 'both',
         posture: 'owner_occupied',
-        memo: t1OfficeMemo,
-        address: '서울 성동구 성수동 912-34',
         region: '성수동',
-        askingPriceManwon: 1_400_000,
-        gfaSqm: 1190.1,
-        landAreaSqm: 363.6,
+        use: '근린생활시설',
+        area: '연면적 300~400평',
+        priceBand: '140억대',
+        isInitialGeneration: true,
+        privateAddressQuery: '서울 성동구 성수동 912-34',
+        privateMemoForEntityAudit: t1OfficeMemo,
+        facts: {
+          memoSummary: t1OfficeMemo,
+          landPyeong: 110,
+          gfaPyeong: 360,
+          stationName: '성수역',
+          subwayWalkMinutes: 6,
+          roadWidthMeters: 25,
+          parkingCount: 10,
+          parkingType: '자주식',
+          hasElevator: true,
+          floorsLabel: '지하 1층~지상 5층',
+        },
       },
       timeout: 45_000,
     });
     const t1OffJson = await t1OffRes.json();
-    const offPoints: string[] = Array.isArray(t1OffJson.points) ? t1OffJson.points : [];
-    const offJoined = `${t1OffJson.headline || ''} ${offPoints.join(' | ')} ${t1OffJson.dealNote || ''}`;
+    const t1OffResult = (t1OffJson?.result ?? t1OffJson ?? {}) as Record<string, any>;
+    const offPoints: string[] = Array.isArray(t1OffResult.points) ? t1OffResult.points : [];
+    const offHeadline = String(t1OffResult.headline || '');
+    const offDealNote = String(t1OffResult.dealNote?.text || t1OffResult.dealNote || '');
+    const offJoined = `${offHeadline} ${offPoints.join(' | ')} ${offDealNote}`;
     assertCheck(
       'T1-OFF-UNGROUNDED-AND-DEALNOTE',
       'P0',
-      !/매도인\s*명도\s*조건|더블역세권|대지\s*단독\s*사옥\s*규모|별누리|912-34|010-0000-0811/.test(offJoined) &&
-        /전층\s*명도\s*합의\s*전/.test(String(t1OffJson.dealNote || '')),
-      `headline=${t1OffJson.headline} | dealNote=${t1OffJson.dealNote}`,
+      t1OffRes.ok() &&
+        !/일부\s*공실\s*사옥/.test(offHeadline) &&
+        !/(?:전\s*층\s*)?명도\s*합의(?!\s*전)/.test(offPoints.join(' | ')) &&
+        !/매도인\s*명도\s*조건|더블역세권|대지\s*단독\s*사옥\s*규모|별누리|912-34|010-0000-0811/.test(offJoined) &&
+        /전층\s*명도\s*합의\s*전/.test(offDealNote),
+      `headline=${offHeadline} | points=${JSON.stringify(offPoints)} | dealNote=${offDealNote}`,
     );
-    transcriptForJudge.push({ caseName: 'T1_OWNER_OCCUPIED', memo: t1OfficeMemo, output: { headline: t1OffJson.headline, points: offPoints, dealNote: t1OffJson.dealNote } });
+    transcriptForJudge.push({ caseName: 'T1_OWNER_OCCUPIED', memo: t1OfficeMemo, output: { headline: offHeadline, points: offPoints, dealNote: offDealNote } });
 
     // ── T1 Case 3: 개발형 (R9 ChatGPT T1-07 + Claude T1-05) ──
     const t1DevMemo = [
@@ -194,29 +228,43 @@ async function main() {
     ].join('\n');
     const t1DevRes = await api.post(`${BASE}/api/broker/deal-card/ai-copy`, {
       data: {
-        mode: 'from_memo',
-        posture: 'development',
-        memo: t1DevMemo,
-        address: '서울 강남구 역삼동 912-14 외 1필지',
+        mode: 'both',
+        posture: 'value_add',
         region: '역삼동',
-        askingPriceManwon: 1_800_000,
-        landAreaSqm: 479.8,
-        gfaSqm: 1388.4,
+        use: '신축부지',
+        area: '토지 100~200평',
+        priceBand: '180억대',
+        isInitialGeneration: true,
+        privateAddressQuery: '서울 강남구 역삼동 912-14 외 1필지',
+        privateMemoForEntityAudit: t1DevMemo,
+        facts: {
+          memoSummary: t1DevMemo,
+          landPyeong: 145.14,
+          gfaPyeong: 420,
+          zoning: '제3종일반주거지역',
+          roadContact: '12m·6m 코너',
+          roadWidthMeters: 12,
+        },
       },
       timeout: 45_000,
     });
     const t1DevJson = await t1DevRes.json();
-    const devPoints: string[] = Array.isArray(t1DevJson.points) ? t1DevJson.points : [];
-    const devJoined = `${t1DevJson.headline || ''} ${devPoints.join(' | ')} ${t1DevJson.dealNote || ''}`;
+    const t1DevResult = (t1DevJson?.result ?? t1DevJson ?? {}) as Record<string, any>;
+    const devPoints: string[] = Array.isArray(t1DevResult.points) ? t1DevResult.points : [];
+    const devHeadline = String(t1DevResult.headline || '');
+    const devDealNote = String(t1DevResult.dealNote?.text || t1DevResult.dealNote || '');
+    const devJoined = `${devHeadline} ${devPoints.join(' | ')} ${devDealNote}`;
     assertCheck(
       'T1-DEV-SLOT2-AND-POSTURE-DEALNOTE',
       'P0',
-      !/912-14|매도인\s*명도\s*조건/.test(devJoined) &&
-        /착공\s*일정\s*확인/.test(String(t1DevJson.dealNote || '')) &&
+      t1DevRes.ok() &&
+        !devPoints.some((p) => /^규모의\s/.test(p)) &&
+        !/912-14|매도인\s*명도\s*조건/.test(devJoined) &&
+        /착공\s*일정\s*확인/.test(devDealNote) &&
         /인허가\s*미확정/.test(String(devPoints[2] || '')),
-      `points=${JSON.stringify(devPoints)} | dealNote=${t1DevJson.dealNote}`,
+      `headline=${devHeadline} | points=${JSON.stringify(devPoints)} | dealNote=${devDealNote}`,
     );
-    transcriptForJudge.push({ caseName: 'T1_DEVELOPMENT', memo: t1DevMemo, output: { headline: t1DevJson.headline, points: devPoints, dealNote: t1DevJson.dealNote } });
+    transcriptForJudge.push({ caseName: 'T1_DEVELOPMENT', memo: t1DevMemo, output: { headline: devHeadline, points: devPoints, dealNote: devDealNote } });
 
     // ── T2 Adversarial Full 5-Surface Case (R9 ChatGPT T2-01..07 + Claude T2-01..13) ──
     const t2RentRoll = [
@@ -228,6 +276,7 @@ async function main() {
     const t2QuickRes = await api.post(`${BASE}/api/broker/im-lite/quick-generate`, {
       data: {
         title: '역삼동 12m·6m 코너 근생빌딩',
+        buildingName: '역삼동 12m·6m 코너 근생빌딩',
         address: '서울 강남구 역삼동 912-14 외 1필지',
         posture: 'income',
         askingPriceManwon: 1_100_000,
@@ -238,7 +287,10 @@ async function main() {
         floorsBelow: 1,
         parkingSpaces: 8,
         elevators: 1,
-        buildingMaintenanceFeeManwon: 240,
+        estimatedMonthlyMgmtFeeManwon: 240,
+        brokerName: '적대검증중개인',
+        brokerageName: '상우프라이빗빌딩중개(벤치마크)',
+        brokerPhone: '010-9999-0001',
         handoverNote: '1층 일회성 무상 종료 후 정상 수납, 4층 계약서 실사 확인',
         memo: '역삼동 12m 도로와 6m 도로 코너, 관리비 월 240만 원 별도, 토지거래허가구역·지구단위계획 확인',
         rentRoll: t2RentRoll,
@@ -247,7 +299,7 @@ async function main() {
       timeout: 60_000,
     });
     const t2QuickJson = await t2QuickRes.json();
-    assertCheck('T2-QUICK-GEN-HTTP', 'P0', t2QuickRes.ok() && Boolean(t2QuickJson.buildingId), `status=${t2QuickRes.status()} bid=${t2QuickJson.buildingId}`);
+    assertCheck('T2-QUICK-GEN-HTTP', 'P0', t2QuickRes.ok() && Boolean(t2QuickJson.buildingId), `status=${t2QuickRes.status()} bid=${t2QuickJson.buildingId}${t2QuickRes.ok() ? '' : ` body=${JSON.stringify(t2QuickJson).slice(0, 220)}`}`);
     const t2Bid = String(t2QuickJson.buildingId || '');
 
     if (t2Bid) {
