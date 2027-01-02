@@ -195,6 +195,7 @@ export const DealCardCopyLLMPointCandidateSchema = z.object({
 
 export const DealCardCopyLLMOutputSchema = z.object({
   headline: z.string().trim().min(1).max(80).optional(),
+  headlines: z.array(z.string().trim().min(1).max(80)).max(3).optional(),
   points: z.array(z.string().trim().min(1).max(120)).min(3).optional(),
   alternativePoints: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
   pointCandidates: z.array(DealCardCopyLLMPointCandidateSchema).max(10).optional(),
@@ -224,6 +225,7 @@ export const DealCardCopyStrictOutputSchema = z.object({
   headline: strictHeadlineLine.optional(),
   points: z.tuple([strictLine, strictLine, strictLine]).optional(),
   pointCandidates: z.array(DealCardCopyStrictPointCandidateSchema).min(3).max(8).optional(),
+  dealNote: z.string().max(40).nullable().optional(),
 });
 
 export type DealCardCopyStrictOutput = z.infer<typeof DealCardCopyStrictOutputSchema>;

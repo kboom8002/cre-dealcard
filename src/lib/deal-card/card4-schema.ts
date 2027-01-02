@@ -95,6 +95,9 @@ export const Card4Schema = z.object({
       DealCardPointToneSchema,
     ])
     .optional(),
+  /** Tier-3 중대 거래 조건 조건부 1줄 안내 (Hybrid-Replace: 정적 안내문 치환, §7 One-In One-Out) */
+  dealNote: z.string().max(40).optional(),
+  dealNoteCode: z.string().max(40).optional(),
   provenance: Card4ProvenanceSchema.default({
     points: ['public', 'public', 'public'],
   }),

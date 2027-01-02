@@ -426,27 +426,28 @@ export async function enrichDealCardPublicFacts(params: {
     if (typeof walkMin === 'number' && walkMin > 0 && walkMin <= 15) {
       badgeSet.add('역세권POI');
       facts.subwayWalkMinutes = walkMin;
+      // POI 직선거리 보정 기반이므로 확정 도보분 단정 대신 보수적 '도보 약 N분권'으로 표기
       if (uniqueStationNames.size >= 2 && walkMin <= 8) {
         verifiedCandidates.push({
-          text: `더블 역세권·도보 ${walkMin}분 입지`,
+          text: `복수 역 도보 약 ${walkMin}분권 입지`,
           axis: 'location',
           source: '역세권POI',
         });
       } else if (walkMin <= 4) {
         verifiedCandidates.push({
-          text: `지하철 도보 ${walkMin}분 초역세권`,
+          text: `지하철 도보 약 ${walkMin}분권 입지`,
           axis: 'location',
           source: '역세권POI',
         });
       } else if (walkMin <= 8) {
         verifiedCandidates.push({
-          text: `지하철 도보 ${walkMin}분 역세권`,
+          text: `지하철 도보 약 ${walkMin}분권 역세권`,
           axis: 'location',
           source: '역세권POI',
         });
       } else {
         verifiedCandidates.push({
-          text: `지하철 도보 ${walkMin}분 접근 편리`,
+          text: `지하철 도보 약 ${walkMin}분권 접근`,
           axis: 'location',
           source: '역세권POI',
         });

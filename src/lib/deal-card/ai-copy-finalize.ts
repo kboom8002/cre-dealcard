@@ -9,6 +9,7 @@ import {
   rewriteDealCardBlindPlaceholders,
 } from '@/ai/prompts/broker-deal-card';
 import { humanizeSeniorBrokerTone } from '@/domain/building/mobile-im/broker-sales-tone-lexicon';
+import { compressBrokerSalesLine } from '@/domain/deal-card/style-linter';
 import {
   cleanBlindPoints,
   stripSubjectiveNumericSpin,
@@ -102,9 +103,11 @@ export function finalizeDealCardCopyLine(
       : opts.factContext;
 
   const { cleaned, stripped } = stripUngroundedNumbers(text, augmentedFactContext);
-  let line = humanizeSeniorBrokerTone(
-    rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
-  );
+  let line = compressBrokerSalesLine(
+    humanizeSeniorBrokerTone(
+      rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
+    ),
+  ).text;
   const isGuOrZoneLevel =
     /^(?:도심권|강남권|여의도권|(?:중|서|동|남|북)구|[가-힣]{2,5}구)$/.test(
       effectiveRegion,

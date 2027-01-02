@@ -20,6 +20,7 @@ import {
 } from "./area-band-reconcile";
 import { formatPriceRange, parseKoreanPriceKrw, validateBlindPriceBand } from "./price-band";
 import { cleanBlindPoints, validateBlindPoints } from "./blind-guard";
+import { extractConfirmedOnSiteTenantCategories } from "@/domain/deal-card/tenant-landmark-guard";
 import {
   isDisqualifiedDealCardStrength,
   rewriteDealCardBlindPlaceholders,
@@ -312,23 +313,12 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     .trim()
     .slice(0, 1200);
 
-  // 1층/핵심 업종은 반드시 블라인드 일반 카테고리로만 추출 (프랜차이즈 역추적 차단)
-  // Claude T1-05 (R6) + ChatGPT T1-05 (R7): 1층 조항이 명시된 경우 해당 층 업종만 참조하며,
-  // 원문에 없는 '생활편의' 업종을 상호 추론으로 날조하지 않음
-  const firstFloorClause = text.match(/(?:^|[\n,/·;])\s*(?:지상\s*)?1\s*층[^\n,;]{0,40}/)?.[0] ?? "";
-  const anchorSrc = firstFloorClause || text;
-  if (/스타벅스|투썸플레이스|이디야|블루보틀|할리스|카페|커피|베이커리|빵집/.test(anchorSrc)) {
-    facts.anchorCategory = "카페·식음료";
-  } else if (/병원|의원|메디컬|치과|피부과|정형외과|한의원/.test(anchorSrc)) {
-    facts.anchorCategory = "병의원·의료 업종";
-  } else if (/약국/.test(anchorSrc)) {
-    facts.anchorCategory = "약국·근생";
-  } else if (/국민은행|신한은행|하나은행|우리은행|농협은행|기업은행|은행/.test(anchorSrc)) {
-    facts.anchorCategory = "시중 은행";
-  } else if (/올리브영|다이소|파리바게뜨|뚜레쥬르|서브웨이|맥도날드|버거킹|편의점|프랜차이즈/.test(anchorSrc)) {
-    facts.anchorCategory = "우량 프랜차이즈";
-  } else if (/전시장|쇼룸/.test(anchorSrc)) {
-    facts.anchorCategory = "전시장·쇼룸";
+  // 1층/핵심 업종은 반드시 지명 랜드마크("을지병원 사거리 인근")를 선격리한 뒤
+  // 현재 건물에 실제 입점한 블라인드 일반 카테고리로만 추출한다 (CASE-02 지명 오독 차단).
+  const tenantExtraction = extractConfirmedOnSiteTenantCategories(text);
+  const firstFloorClause = text.match(/(?:^|[\n,/·;])\s*(?:지상\s*)?1\s*(?:층|F)[^\n,;]{0,40}/i)?.[0] ?? "";
+  if (tenantExtraction.primaryAnchorCategory) {
+    facts.anchorCategory = tenantExtraction.primaryAnchorCategory;
   } else if (firstFloorClause && /오피스|사무실/.test(firstFloorClause)) {
     facts.anchorCategory = "오피스 업종";
   }
@@ -1292,6 +1282,17 @@ export function bandPublicSpecClauseForBlindCard(
       c = c.replace(depMatch[0], `보증금 ${formatBandedDeposit(depMan)}`);
     }
   }
+  // 범위형("주차 15~20대") 또는 숫자 탈락 잔여("주차 15~ 확보")를 안전한 블라인드 구간("주차 10대 이상")으로 정규화
+  c = c.replace(
+    /((?:자주식|기계식|자주식·기계식)?\s*주차(?:\s*공간)?)\s*(\d{1,3})\s*~\s*(?:\d{1,3}\s*대?)?/g,
+    (_full, prefix: string, numStr: string) => {
+      const n = parseInt(numStr, 10);
+      const cleanPrefix = prefix.replace(/\s+/g, " ").trim();
+      if (!Number.isFinite(n) || n < 5) return `${cleanPrefix} ${numStr}대`;
+      const step = n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5;
+      return `${cleanPrefix} ${step}대 이상`;
+    },
+  );
   c = c.replace(/((?:자주식|기계식|자주식·기계식)?\s*주차(?:\s*공간)?)\s*(\d{1,3})\s*대(?!\s*(?:이상|내외|수준|규모))/g, (full, prefix: string, numStr: string) => {
     const n = parseInt(numStr, 10);
     if (!Number.isFinite(n) || n < 5) return full;

@@ -1928,7 +1928,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                 className="border-t border-slate-200 px-3 py-2 text-[14px] font-medium text-slate-600 break-keep"
               >
                 <p>
-                  상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.
+                  {card.dealNote || "상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다."}
                 </p>
               </div>
             </div>

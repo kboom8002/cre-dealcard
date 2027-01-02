@@ -302,9 +302,12 @@ export function applyLlmMemoFactsToDealCard(params: {
     const replaceIdx = findLastReplaceableSlot(pts, /보증금|월세|전세|공실/);
     pts[replaceIdx] = repairDealCardLine(demoText);
   }
+  const hasTier3EvictionDealNote =
+    next.dealNoteCode === 'eviction_unagreed' || next.dealNoteCode === 'eviction_lawsuit';
   if (
     llmFacts.constraints.evictionUnagreed &&
     hasExplicitNegativeEvictionInMemo(memo) &&
+    !hasTier3EvictionDealNote &&
     !pts.some((p) => /명도/.test(p))
   ) {
     const evictText = '전층 명도 미합의·입주 협의';

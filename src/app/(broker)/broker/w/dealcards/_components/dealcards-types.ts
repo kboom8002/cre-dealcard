@@ -745,6 +745,15 @@ export async function runHybridMemoGenerationWithMeta(
           ? (aiJson.extractedMemoFacts as LlmMemoStructuredFacts)
           : undefined;
 
+      const nextDealNote =
+        typeof aiJson.result.dealNote === "string" && aiJson.result.dealNote.trim().length > 0
+          ? aiJson.result.dealNote.trim()
+          : undefined;
+      const nextDealNoteCode =
+        typeof aiJson.result.dealNoteCode === "string" && aiJson.result.dealNoteCode.trim().length > 0
+          ? aiJson.result.dealNoteCode.trim()
+          : undefined;
+
       const assembledCard4: Card4Data = {
         ...slotMapped,
         region: resolvedRegion,
@@ -759,6 +768,8 @@ export async function runHybridMemoGenerationWithMeta(
             points: nextPoints,
           }),
         points: nextPoints,
+        ...(nextDealNote ? { dealNote: nextDealNote } : {}),
+        ...(nextDealNoteCode ? { dealNoteCode: nextDealNoteCode } : {}),
         ...(nextPointCandidates && nextPointCandidates.length > 0
           ? { pointCandidates: nextPointCandidates }
           : {}),

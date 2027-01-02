@@ -96,6 +96,8 @@ export const PublicDealCardSchema = z.object({
   }).strict(),
   dealPoints: z.array(z.string()),
   pointProvenance: z.array(z.enum(['public', 'broker', 'ai'])),
+  /** Tier-3 중대 거래 조건 1줄 안내 (있을 때만 정적 안내문 1줄을 치환 노출) */
+  dealNote: z.string().nullable().optional(),
   threeTierSpecs: z.object({
     commonSpecs: z.array(SpecRowSchema),
     buildingSpecs: z.array(SpecRowSchema),
@@ -757,6 +759,15 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     },
     dealPoints,
     pointProvenance,
+    dealNote: (() => {
+      const rawNote = (
+        str((card4 as Record<string, unknown>).dealNote) ||
+        str(asRecord(body.card4).dealNote)
+      ).trim();
+      if (!rawNote) return null;
+      const cleanedNote = clean(rawNote).slice(0, 40).trim();
+      return cleanedNote || null;
+    })(),
     // Tier 2 True-Blind 공개 딜카드 계약: 층수·사용승인·용적률·전면도로폭·정밀 면적/임대료는 공개 티저 DTO에서 제외(IM 전용)
     threeTierSpecs: {
       commonSpecs: [],

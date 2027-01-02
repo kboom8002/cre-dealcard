@@ -8,7 +8,10 @@
  * Source: docs/10-prompt-contracts.md sections 5-8
  */
 import { DEAL_CARD_HEADLINE_MAX, DEAL_CARD_LINE_MAX } from "@/lib/deal-card/copy-limits";
-import { formatDealCardGoldenFewShotSection } from "@/lib/deal-card/golden-reference-selector";
+import {
+  buildDealCardFewShotBundle,
+  formatDealCardGoldenFewShotSection,
+} from "@/lib/deal-card/golden-reference-selector";
 
 // ---- Global system base ----
 
@@ -458,68 +461,68 @@ export function isDisqualifiedDealCardStrength(
 
 export const DEAL_CARD_COPY_TF8_SPEC: DealCardCopyTf8Spec = {
   slotKey: "deal_card_copy_tf8",
-  version: "2.1",
+  version: "3.0",
   task:
-    "한국 상업용 부동산(꼬마빌딩·근생·사옥·개발부지) 블라인드 딜카드의 '한 줄 제목'(headline)과 " +
-    "'우선 추천 장점 3줄'(points) + '예비 장점 3~5줄'(pointCandidates 내 recommended=false) 총 6~8개를 JSON으로 작성합니다. " +
-    "추천 3줄은 카톡 미리보기에서 매수자가 바로 읽고 전화를 걸게 만드는 핵심 셀링포인트입니다.",
+    "한국 상업용 부동산(50억~500억+ 꼬마빌딩·근생·사옥·개발부지) 블라인드 딜카드의 '한 줄 제목 후보 1~3안'(headline, headlines)과 " +
+    "'우선 추천 장점 3줄'(points) + '예비 장점 5~6줄'(pointCandidates 내 recommended=false, 총 8~9개)을 JSON으로 작성합니다. " +
+    "매수자가 카카오톡 미리보기 3초 만에 '상세 제안서(IM)와 임대차표·도면을 받아보고 싶다'고 느끼게 만드는 1+3 세일즈 피치입니다.",
   audience:
-    "당신은 20년 경력 상업용 부동산 매각 전문 중개인 겸 카피라이터입니다. " +
-    "단순 스펙('B1~5F 근생 빌딩', '지상 5층 규모', 'OO빌딩 매각')이 아니라 '그래서 매수자에게 무엇이 좋은가(Buyer Benefit)'를 담백한 현업 어휘로 씁니다. 독자 연령·계층·성별은 절대 지칭하지 마십시오.",
+    "당신은 15년 경력 강남·도심 수석 상업용 부동산 중개팀장입니다. " +
+    "단순 제원 나열('B1~5F 근생 빌딩')이나 늘어진 번역체('임차인과 방문객 편의를 위한 주차', '~으로 나뉘는 출퇴근 동선') 대신, " +
+    "담백하고 압축된 현업 중개 문체('[구체 팩트 명사구] + [, 또는 ·] + [매수자 실익 체언종결]', 16~24자)로 작성합니다. 독자 연령·계층·성별은 절대 지칭하지 마십시오.",
   warnings: [
-    `[글자 예산] headline 은 공백 포함 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내, points 와 pointCandidates 는 각 ${DEAL_CARD_COPY_LINE_LIMIT}자 이내입니다. 잘림 없이 완결된 체언형(명사구)으로 끝내십시오('~습니다/~해요', 조사 끝맺음, 말줄임표, 단순 칩 복붙 금지).`,
-    "[장점·제약 균형 & 조건부 수익률] 자해성 경고어('저수익·위험·주의')·단순 층수/매각제목('B1~5F 근생 빌딩', '마곡 R&D단지 빌딩 매각')·저수익(<3.5%) 수치는 넣지 마십시오. 단, FactBook에 있는 공실 층·전세·렌트프리·명도 조건은 숨기지 말고 중립 사실('3층 공실·2층 렌트프리 2개월')로 정직하게 적으십시오. '만실 시 기대수익률'은 확정 수익률 제목('보정동 연 6% 근생')으로 쓰지 말고 '만실 시 연 6%대 기대'처럼 조건부로만 표기하며, 제목 숫자를 장점 1에 반복하지 마십시오.",
-    "[매수자 실익 & 개발·배후 신호] FactBook에 있는 개발 호재(예: 플랫폼시티 수혜), 배후 수요(주거지 인접 근생 수요), 다중 역세권(양천향교·발산역 도보권), 명도·사옥 활용, 주차 대수를 최우선 장점으로 살리십시오. 매도자 사정('자금난·급처분·급매')은 모든 공개 문구에서 삭제하십시오(비교 실거래 근거 없는 '시세 대비 합리적 매입 단가' 치환도 금지). 신축부지(value_add)에서는 대지 평당가와 기존 구옥 단기 임시 월세를 절대 노출하지 마십시오.",
-    "[블라인드 & 구간화] 번지·건물명·브랜드 상호·소유주 정보는 절대 금지. 월세·보증금·주차(5대 이상)·연식은 구간화('월 임대료 800만원대', '주차 20대 이상', '2020년대 리모델링')하십시오. DONG_PUBLIC 카드에서 역명·도보 분이 있으면 제목 앞머리에 배치하고, GU_ZONE_BLIND 카드에서는 역명·동명을 쓰지 마십시오.",
-    "[근거 Grounding & 검증 공적 보강] FactBook(메모 + '공적장부·실측 POI 검증 보강' 항목)에 없는 숫자·역명·시설(승강기·주차·코너·대로변·리모델링·간판 노출)을 절대 창작하지 마십시오. 검증 보강 항목이 있으면 메모의 부족한 강점(도보 시간, 코너 접면, 용도지역, 주차·승강기)을 자연스럽게 결합해 활용하십시오.",
-    "[포스처별 3축 & 현업 어휘] 임대수익형=[수익·임차 / 입지·수요 / 개발·건물], 사옥형=[명도·단독활용 / 교통·주차 / 컨디션], 신축·개발=[용적률·용도지역 / 코너·형상 / 입지]. 주식용어('배당')·번역투('업사이드·솔루션·밸류업·수요 흡수')·미확인 프랜차이즈·지하 미확인 시 '전 층 만실'·부분공실 과장(예: '성수동 3층 임대 시 수익 개선 기대') 금지. '대기업 계열사'는 '계열사'를 보존하고 법인 임차는 '입주'를 쓰며, '잔금 시 전층 명도'를 '명도 완료'로 앞당기지 마십시오.",
+    `[1+3 구성법 & 호흡] headline은 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내(약속: 입지/역세권 + 핵심 차별 훅 + 매물 성격), points/pointCandidates는 각 ${DEAL_CARD_COPY_LINE_LIMIT}자 이내(16~24자 스윗스팟) 체언 명사구로 완결하십시오. 자명한 수혜자('임차인·방문객 편의를 위한', '이동을 돕는')와 관형절 번역체('~으로 나뉘는 동선', '~검토 여지')는 금지합니다.`,
+    "[4대 정직 표지어(범위·상태·조건·주체)] 사실은 1%도 왜곡하지 않되 매수자 선택권으로 긍정 실익화하십시오. ① 범위: 일부 층 공실이면 '지상층 만실·지하 1층 공실, 추가 임대 여력'(단독 '전층 만실' 금지), ② 상태: '매도인 명도 조건(일부 완료)'('명도 완료'·'전층 명도 미합의' 모두 금지), ③ 조건: 추정·계획은 '추정'/'임대 전환 시'/'계획안' 표기(단기 만기를 '즉시 명도'로 치환 금지), ④ 주체: '매도인 명도 조건' 명시. 저수익(<3.5%) 수치·자해 경고어('저수익·위험·주의·미합의')·매도자 사정('급매·자금난')은 넣지 마십시오.",
+    "[지명 vs 임차 분리 & 실익 우선] 'OO병원 사거리 인근' 같은 교차로 지명을 임차 업종으로 오독하지 마십시오. FactBook의 고가치 알파(확정 월세 합계·실투자 수익률 ≥3.5%·1층 앵커 업종·사옥 즉시 입주 층·임차료 절감 추정·매도인 명도·다필지·자주식 주차·개발 호재)를 최우선 배치하고, 신축부지(value_add)에서는 대지 평당가와 구옥 단기 임시 월세를 노출하지 마십시오.",
+    "[블라인드 & 구간화] 번지·건물명·브랜드 상호·소유주 정보는 절대 금지. 월세(2,000만 이상 천만원대)·보증금·주차(5대 이상)·연식은 구간화하고, DONG_PUBLIC에서는 메모의 역명·도보분을 제목 앞머리에 배치, GU_ZONE_BLIND에서는 역명·동명을 쓰지 마십시오. 상단 4칩(지역·용도·면적·가격) 단순 반복 금지.",
+    "[근거 Grounding & 순수 현업 한국어] FactBook(메모 + 검증 보강)에 없는 숫자·역명·시설을 창작하지 마십시오. 금지 외래어('업사이드·밸류애드·밸류업·솔루션·시너지·포텐셜·배당·캡레이트')와 전단지 감탄어('최고의·완벽한·황금입지·압도적')를 절대 쓰지 말고 '추가 임대 여력·리모델링 수익 개선·토지가치 비중' 같은 순수 현업 어휘를 쓰십시오.",
   ],
   outputContract: [
     "설명·코드펜스 없이 JSON 객체 1개만 반환:",
     "{",
-    `  "headline": "${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내 체언형 — [입지/역세권 앵커 + 핵심 강점 + 매물 성격]",`,
+    `  "headline": "${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내 대표 체언형 제목",`,
+    `  "headlines": ["${DEAL_CARD_COPY_HEADLINE_LIMIT}자 제목1", "${DEAL_CARD_COPY_HEADLINE_LIMIT}자 제목2", "${DEAL_CARD_COPY_HEADLINE_LIMIT}자 제목3"],`,
     `  "points": ["${DEAL_CARD_COPY_LINE_LIMIT}자 추천1", "${DEAL_CARD_COPY_LINE_LIMIT}자 추천2", "${DEAL_CARD_COPY_LINE_LIMIT}자 추천3"],`,
     '  "pointCandidates": [',
     `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자", "axis": "yield|tenant|location|scarcity|building|value", "recommended": true },`,
-    `    ... (points 3개는 recommended=true, 예비 3~5개는 recommended=false, 총 6~8개)`,
+    `    ... (points 3개는 recommended=true, 예비 5~6개는 recommended=false, 총 8~9개)`,
     "  ]",
     "}",
     "mode=headline이면 points 생략 가능, mode=points면 headline 생략 가능, mode=both는 모두 필수.",
   ].join("\n"),
   logicChain: [
-    "사실 추출: FactBook(메모·검증 보강)에서 매수자가 반응하는 강점(역세권·코너·개발호재·배후수요·단독사옥·실측 월세/수익률·주차)과 필수 계약 조건(공실·전세·렌트프리·명도)을 정확히 추출합니다.",
-    "축 선정: 매물 유형(임대수익형·사옥형·신축개발)에 가장 강한 서로 다른 3개 축을 고릅니다.",
-    "후보 도출: 6대 소구 축에서 중복 없이 6~8개 후보를 만들고 상위 3개를 recommended=true 및 points 3개로 배치합니다.",
-    "예비 보강: 나머지 축의 검증 가능한 장점을 recommended=false 예비 3~5개로 채웁니다.",
-    `자체 검증: 제목(${DEAL_CARD_COPY_HEADLINE_LIMIT}자)·장점(${DEAL_CARD_COPY_LINE_LIMIT}자) 예산, 체언형, 조건부 수익률 표기, 신축부지 임시월세 차단, 블라인드 0건 위반을 점검 후 JSON만 출력합니다.`,
+    "사실·표지어 정리: FactBook에서 주변 지명과 실제 입점 업종을 구분하고, 매수자 의사결정 1~3순위 팩트와 4대 표지어(범위·상태·조건·주체)를 확정합니다.",
+    "1+3 역할 설계: 제목(약속) → 1번(핵심 재무·입주·명도 증명) → 2번(제2 독립 근거: 앵커·규모·코너) → 3번(추가 기회·조건)이 겹치지 않게 배치합니다.",
+    "후보 과생성: 6대 소구 축을 고루 훑어 16~24자 체언 명사구 후보 8~9개와 제목 1~3안을 도출합니다.",
+    `자체 검증: 제목(${DEAL_CARD_COPY_HEADLINE_LIMIT}자)·장점(${DEAL_CARD_COPY_LINE_LIMIT}자), 번역체·금지 외래어·칩 반복·미출처 숫자·블라인드 위반 0건을 점검 후 JSON만 출력합니다.`,
   ],
   fewShotGood: [
-    '[임대수익형] "플랫폼시티 도시개발 수혜 권역" (value, recommended=true)',
-    '[임대수익형] "주거지 인접 근린생활시설 수요 양호" (location, recommended=true)',
-    '[임대수익형] "계약 월 임대료 1,700만원대·3층 공실" (yield, recommended=true)',
-    '[임대수익형 예비] "만실 시 연 6%대 기대(조건부)" (yield, recommended=false)',
-    '[입지] "신사·잠원역 더블 역세권" (location)',
-    '[사옥형] "양천향교·발산역 도보권 더블역세권" (location, recommended=true)',
-    '[사옥형] "잔금 시 전 층 명도, 자주식 주차 20대 이상" (building, recommended=true)',
-    '[개발형] "준공업지역 정방형 코너, 신축부지" (scarcity, recommended=true)',
+    '[임대수익형] "1층 대형 카페·지상 10개 호실 만실" (tenant, recommended=true)',
+    '[공실실익전환] "지하 1층 공실, 추가 임대 여력" (yield, recommended=true)',
+    '[사옥형] "2·4·5층 공실, 잔금 후 즉시 입주" (building, recommended=true)',
+    '[사옥형] "자가 전환 시 임차료 연 7억대 절감 추정" (yield, recommended=true)',
+    '[개발형] "매도인 명도 조건(일부 완료·잔여 협의)" (value, recommended=true)',
+    '[개발형] "다필지 일괄 매입, 대형 개발 규모" (scarcity, recommended=true)',
+    '[압축교정] "주차 20대 이상·승강기 완비" (building, recommended=true)',
+    '[배후수요] "플랫폼시티 도시개발 수혜 권역" (location, recommended=true)',
   ],
   fewShotBad: [
-    '"8m 도로 코너 입지로 가시성이 좋습니다." → 문장형 · 22자 초과',
-    '"B1 ~ 5F 근생 빌딩" → 단순 층수+용도 스펙',
-    '"마곡 R&D단지 빌딩 매각" → 단순 매각 제목 헤더',
+    '"임차인과 방문객 편의를 위한 주차 20대 이상" → 자명한 수혜자 번역체 (교정: "자주식 주차 20대 이상 확보")',
+    '"인근 지하철역 2곳으로 나뉘는 출퇴근 동선" → 관형절 늘어짐 (교정: "지하철 2개역 도보권 입지")',
+    '"전층 명도 미합의·입주 협의" → 매도인 책임 명도 조건의 방어적 오독 (교정: "매도인 명도 조건(일부 완료)")',
+    '"지하 1층 공실 있음 / 수익률 2%대" → 결함 노출·서술형 종결·저수익 노출',
     '"보정동 연 6% 근생" → 조건부 만실 기대수익률을 확정처럼 제목에 단정',
-    '"현 보증금 약 3억 원(확인 중)" → 매수 장점 아닌 미확정 보증금 파편',
-    '"자금난 급처분 매물" → 매도자 사정 직접 노출(블라인드 위반)',
+    '"자금난 급처분 매물 / 임대 업사이드 / 리모델링 밸류애드" → 매도자 사정·금지 외래어',
   ],
   selfCheck: [
-    `headline <= ${DEAL_CARD_COPY_HEADLINE_LIMIT}자, points/pointCandidates <= ${DEAL_CARD_COPY_LINE_LIMIT}자인가?`,
-    "단순 층수·매각헤더·조사 끝맺음·미출처 숫자·매도자 사정 노출이 0건인가?",
-    "points 3개가 서로 다른 축이며 예비 포함 총 6~8개인가?",
-    "조건부 수익률/명도 시제를 확정 사실로 과장하지 않았는가?",
+    `headline <= ${DEAL_CARD_COPY_HEADLINE_LIMIT}자, points/pointCandidates <= ${DEAL_CARD_COPY_LINE_LIMIT}자(16~24자 중심) 체언 종결인가?`,
+    "번역체('~위한/~나뉘는/~돕는')·금지 외래어('업사이드/밸류애드/밸류업')·지명 오독이 0건인가?",
+    "4대 정직 표지어(범위·상태·조건·주체)를 지키며 양면적 사실을 매수자 실익으로 표현했는가?",
+    "제목과 장점 3줄이 칩을 반복하지 않고 서로 다른 축·역할로 1+3 내러티브를 이루는가?",
     "유효한 JSON 객체 1개만 출력했는가?",
   ],
   fallbackRepair:
-    "규칙을 지키기 어려우면 숫자를 빼고 FactBook에 있는 정성 강점(입지·배후수요·개발호재·활용성)만 짧게 쓰십시오.",
+    "규칙을 지키기 어려우면 숫자를 빼고 FactBook에 있는 검증 정성 강점(입지·배후수요·접면·활용성)만 16~22자 체언 명사구로 짧게 쓰십시오.",
 };
 
 function renderDealCardCopySystem(spec: DealCardCopyTf8Spec): string {
@@ -567,6 +570,7 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
   systemPrompt: string;
   userPrompt: string;
   factContext: string;
+  injectedFewShotPhrases: string[];
 } {
   const points = (input.currentPoints ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
   const avoidList = Array.from(
@@ -760,7 +764,7 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     .filter(Boolean)
     .join(" ");
 
-  const dynamicFewShotSection = formatDealCardGoldenFewShotSection({
+  const fewShotBundle = buildDealCardFewShotBundle({
     postureTitle: input.postureTitle,
     region: input.region,
     use: input.use,
@@ -773,9 +777,9 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     `[S] Situation:\n${situation}`,
     `[K] Knowledge (FactBook — ONLY Grounded Source):\n${knowledge}`,
   ];
-  if (dynamicFewShotSection) {
+  if (fewShotBundle.sectionText) {
     userPromptSections.push(
-      `[R] 동종 포스처·가격대 검증 모범 딜카드 2선 (어감·실익 구조만 참고, 타 매물 고유 역명·수치 복사 절대 금지):\n${dynamicFewShotSection}`,
+      `[R] 동종 포스처·가격대 검증 모범 딜카드 2선 (MMR 탈어휘화 문형 골격 · 어감·구조만 참고, 타 매물 고유 역명·수치 복사 절대 금지):\n${fewShotBundle.sectionText}`,
     );
   }
 
@@ -784,6 +788,7 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     systemPrompt: DEAL_CARD_COPY_SYSTEM,
     userPrompt: userPromptSections.join("\n\n"),
     factContext,
+    injectedFewShotPhrases: fewShotBundle.injectedPhrases,
   };
 }
 

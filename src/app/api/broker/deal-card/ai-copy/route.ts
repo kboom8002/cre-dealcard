@@ -34,7 +34,6 @@ import {
 import {
   finalizeDealCardCopyLine,
   isPointRedundantWithHeadline,
-  selectNonRedundantDealCardPoints,
 } from '@/lib/deal-card/ai-copy-finalize';
 import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
 import {
@@ -63,6 +62,8 @@ import {
   hasSellerResponsibleHandoverInMemo,
   isCompletionYearNewBuildOnlyMemo,
 } from '@/lib/deal-card/llm-memo-facts-reconciler';
+import { buildDealCardFactBook } from '@/domain/deal-card/fact-frame';
+import { rerankDealCardCombo } from '@/domain/deal-card/combo-reranker';
 import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
 import { getCapRateBenchmark } from '@/domain/ontology/market-defaults';
@@ -477,12 +478,84 @@ export async function POST(req: NextRequest) {
     );
     const result: DealCardAiCopyResponse['result'] = {};
 
-    if (input.mode === 'points' || input.mode === 'both') {
-      const targetCandidateCount = Math.min(8, Math.max(6, input.candidateCount ?? 6));
-      const usedKeys = new Set<string>();
-      const candidatePool: Array<{ text: string; axis: DealCardPointAxis; preferredRec: boolean }> = [];
+    // Wave 1~2 통합 FactBook 동결: 지명/임차 분리 · 7대 서브포스처 · 고위험 추정치 검증 · Tier-3 dealNote 산출
+    const factBookMemoText = rawAuditMemo || String(input.facts?.memoSummary || '');
+    const factBook = buildDealCardFactBook({
+      posture: effectivePosture,
+      region: effectiveRegion,
+      use: effectiveUse,
+      priceBand: input.priceBand,
+      askingPriceKrw: inferredAskKrw,
+      memoText: factBookMemoText,
+      yieldPct:
+        sanitizedFacts && 'yieldPct' in sanitizedFacts && typeof sanitizedFacts.yieldPct === 'number'
+          ? sanitizedFacts.yieldPct
+          : undefined,
+      verifiedPublicFacts: hasVerifiedPublicFacts
+        ? {
+            approvalYear:
+              typeof verifiedPublicFacts.completionYear === 'number'
+                ? verifiedPublicFacts.completionYear
+                : undefined,
+            parkingCount:
+              typeof verifiedPublicFacts.parkingCount === 'number'
+                ? verifiedPublicFacts.parkingCount
+                : undefined,
+            parkingType:
+              verifiedPublicFacts.parkingType === '자주식' || verifiedPublicFacts.parkingType === '기계식'
+                ? verifiedPublicFacts.parkingType
+                : undefined,
+            hasElevator:
+              typeof verifiedPublicFacts.hasElevator === 'boolean'
+                ? verifiedPublicFacts.hasElevator
+                : undefined,
+            subwayWalkMinutes:
+              typeof verifiedPublicFacts.subwayWalkMinutes === 'number'
+                ? verifiedPublicFacts.subwayWalkMinutes
+                : undefined,
+            stationCountNearby:
+              typeof verifiedPublicFacts.stationCountNearby === 'number'
+                ? verifiedPublicFacts.stationCountNearby
+                : undefined,
+            roadContact:
+              typeof verifiedPublicFacts.roadContact === 'string'
+                ? verifiedPublicFacts.roadContact
+                : undefined,
+            zoning:
+              typeof verifiedPublicFacts.zoning === 'string'
+                ? verifiedPublicFacts.zoning
+                : undefined,
+            officialLandCoveragePct:
+              typeof verifiedPublicFacts.officialLandCoveragePct === 'number'
+                ? verifiedPublicFacts.officialLandCoveragePct
+                : undefined,
+          }
+        : undefined,
+    });
 
-      const pushCandidate = (rawText: string | undefined, rawAxis: unknown, preferredRec: boolean) => {
+    if (factBook.dealNote) {
+      result.dealNote = factBook.dealNote.text;
+      result.dealNoteCode = factBook.dealNote.code;
+    }
+
+    let rerankedHeadlineChoice = '';
+
+    if (input.mode === 'points' || input.mode === 'both') {
+      const targetCandidateCount = Math.min(9, Math.max(6, input.candidateCount ?? 8));
+      const usedKeys = new Set<string>();
+      const candidatePool: Array<{
+        text: string;
+        axis: DealCardPointAxis;
+        preferredRec: boolean;
+        source: 'llm' | 'memo' | 'public' | 'fallback';
+      }> = [];
+
+      const pushCandidate = (
+        rawText: string | undefined,
+        rawAxis: unknown,
+        preferredRec: boolean,
+        candSource: 'llm' | 'memo' | 'public' | 'fallback' = 'llm',
+      ) => {
         const finalized = finalizeLine(rawText, false);
         if (!finalized) return;
         const key = finalized.replace(/[\s·,()]+/g, '');
@@ -492,18 +565,18 @@ export async function POST(req: NextRequest) {
         const axis = rawAxis && AXIS_SET.has(String(rawAxis).trim())
           ? normalizePointAxis(rawAxis, idx)
           : inferAxisFromText(finalized, idx);
-        candidatePool.push({ text: finalized, axis, preferredRec });
+        candidatePool.push({ text: finalized, axis, preferredRec, source: candSource });
       };
 
       // 1. LLM pointCandidates & points & alternativePoints 순차 수집
       for (const item of llmOut?.pointCandidates ?? []) {
-        pushCandidate(item.text, item.axis, Boolean(item.recommended));
+        pushCandidate(item.text, item.axis, Boolean(item.recommended), 'llm');
       }
       for (let i = 0; i < (llmOut?.points?.length ?? 0); i++) {
-        pushCandidate(llmOut?.points?.[i], undefined, true);
+        pushCandidate(llmOut?.points?.[i], undefined, true, 'llm');
       }
       for (const alt of llmOut?.alternativePoints ?? []) {
-        pushCandidate(alt, undefined, false);
+        pushCandidate(alt, undefined, false, 'llm');
       }
 
       // 2. FactBook(중개인 메모 근거) 기반 결정적 후보 보충
@@ -681,35 +754,75 @@ export async function POST(req: NextRequest) {
 
       const postureSafeList = safePostureFallbacks[input.posture] ?? safePostureFallbacks.income;
 
-      for (const item of [...factDerivedRaw, ...postureSafeList]) {
+      for (const item of factDerivedRaw) {
         if (candidatePool.length >= targetCandidateCount) break;
-        pushCandidate(item.text, item.axis, false);
+        pushCandidate(item.text, item.axis, false, 'memo');
+      }
+      for (const item of postureSafeList) {
+        if (candidatePool.length >= targetCandidateCount) break;
+        pushCandidate(item.text, item.axis, false, 'fallback');
       }
 
       for (const fallbackText of [...currentRepaired, ...GENERIC_POINT_FALLBACKS]) {
         if (candidatePool.length >= targetCandidateCount) break;
-        pushCandidate(fallbackText, undefined, false);
+        pushCandidate(fallbackText, undefined, false, 'fallback');
       }
 
-      // 3. 제목 선계산 후 제목과 중복되지 않는 서로 다른 축 우선으로 상위 3개 추천 선정
-      const precomputedHeadline =
-        input.mode === 'both'
-          ? finalizeLine(llmOut?.headline, true) || input.currentHeadline || ''
-          : input.currentHeadline || '';
-      const { recommendedList, reserveList } = selectNonRedundantDealCardPoints(
+      // 3. Wave 2 1+3 조합 단위 결정론 리랭커 실행 (제목 후보 1~3안 × 장점 후보 풀 전수 최적화)
+      const headlineCandidatesForRerank: string[] = [];
+      if (input.mode === 'both') {
+        const rawHeads = [llmOut?.headline, ...(llmOut?.headlines ?? [])];
+        for (const rh of rawHeads) {
+          const fh = finalizeLine(rh, true);
+          if (fh && !headlineCandidatesForRerank.includes(fh)) {
+            headlineCandidatesForRerank.push(fh);
+          }
+        }
+      }
+      if (headlineCandidatesForRerank.length === 0 && input.currentHeadline) {
+        headlineCandidatesForRerank.push(input.currentHeadline);
+      }
+
+      const reranked = rerankDealCardCombo({
+        headlineCandidates: headlineCandidatesForRerank,
         candidatePool,
-        precomputedHeadline,
+        factBook,
+        memoText: factBookMemoText,
+        chips: {
+          region: effectiveRegion,
+          use: effectiveUse,
+          area: input.area,
+          priceBand: input.priceBand,
+        },
+        injectedFewShotPhrases: prompt.injectedFewShotPhrases,
+        isRedundantWithHeadline: isPointRedundantWithHeadline,
+      });
+
+      rerankedHeadlineChoice = reranked.selectedHeadline;
+      const recommendedList = reranked.recommendedList;
+      const reserveList = reranked.reserveList;
+      const allowedSlotsMap = new Map(
+        reranked.scoredReserves.map((r) => [r.candidate.text, r.allowedSlots]),
       );
 
       const pts = recommendedList.map((c) => c.text);
       while (pts.length < 3) {
         pts.push(GENERIC_POINT_FALLBACKS[pts.length] ?? '입지·상권 여건 확인 가능');
       }
-      result.points = ensureMemoLeaseConstraintsInPoints(
-        rawAuditMemo || String(input.facts?.memoSummary || ''),
-        [pts[0], pts[1], pts[2]],
-        { posture: input.posture },
-      );
+      // Hybrid-Replace: 명도 소송·명시적 미합의·위반건축물·허가 미취득 등 순수 법적 Tier-3는
+      // result.dealNote로 분리하므로 장점 3줄을 방어 문구로 덮어쓰지 않는다.
+      // (렌트프리·전세 혼재는 월세 문구 자체의 정직성과 dealNote 이중 고지를 모두 유지)
+      const isPureLegalDealNote =
+        factBook.dealNote !== null &&
+        factBook.dealNote.code !== 'rent_free' &&
+        factBook.dealNote.code !== 'jeonse_mixed';
+      result.points = isPureLegalDealNote
+        ? [pts[0], pts[1], pts[2]]
+        : ensureMemoLeaseConstraintsInPoints(
+            factBookMemoText,
+            [pts[0], pts[1], pts[2]],
+            { posture: effectivePosture },
+          );
       // Claude T1-04 (R7): Never label AI/memo-generated draft points as 'broker' ('직접 입력');
       // 'broker' is reserved strictly for points manually edited by the broker in Card4ConfirmCard.
       if (hasVerifiedPublicFacts && result.points) {
@@ -732,6 +845,9 @@ export async function POST(req: NextRequest) {
         text: c.text,
         axis: c.axis,
         recommended: false,
+        ...(allowedSlotsMap.get(c.text)?.length
+          ? { allowedSlots: allowedSlotsMap.get(c.text) }
+          : {}),
       }));
       const existingCandidateKeys = new Set(
         [...recommendedList, ...reserveList].map((c) => c.text.replace(/\s+/g, '')),
@@ -773,7 +889,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (input.mode === 'headline' || input.mode === 'both') {
-      const finalized = finalizeLine(llmOut?.headline, true);
+      const finalized = rerankedHeadlineChoice || finalizeLine(llmOut?.headline, true);
       const isRepeated =
         input.mode === 'headline' &&
         Boolean(finalized) &&
@@ -908,6 +1024,8 @@ export async function POST(req: NextRequest) {
     const body: DealCardAiCopyResponse = {
       ok: true,
       result,
+      subPosture: factBook.subPosture,
+      ...(factBook.editorNotices.length > 0 ? { editorNotices: factBook.editorNotices } : {}),
       source,
       ...(publicEnrichment?.matched
         ? {

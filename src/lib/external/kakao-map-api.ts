@@ -186,7 +186,9 @@ export async function fetchLocationPoi(lat: number, lng: number): Promise<Locati
       if (stations.length > 0) {
         const topStation = stations[0];
         const distanceM = parseKakaoDistanceM(topStation.distance);
-        const walkMinutes = distanceM !== null ? Math.max(1, Math.round(distanceM / 80)) : null;
+        // 직선거리 기반 과장 방지(국토부 표시·광고 고시 정합): 도심 보행 우회계수(×1.3) 반영 후 보수 올림
+        const walkMinutes =
+          distanceM !== null ? Math.max(1, Math.ceil((distanceM * 1.3) / 80)) : null;
         nearestStation = {
           name: String(topStation.place_name),
           lat: parseFloat(topStation.y) || lat,

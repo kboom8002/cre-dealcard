@@ -23,6 +23,7 @@ export const dealCardPointCandidateSchema = z.object({
   text: z.string().min(2).max(DEAL_CARD_LINE_MAX),
   axis: DealCardPointAxisSchema,
   recommended: z.boolean(),
+  allowedSlots: z.array(z.number().int().min(0).max(2)).optional(),
 });
 export type DealCardPointCandidate = z.infer<typeof dealCardPointCandidateSchema>;
 
@@ -89,6 +90,7 @@ export type DealCardAiCopyRequest = z.infer<typeof dealCardAiCopyRequestSchema>;
 
 export const dealCardAiCopyLLMOutputSchema = z.object({
   headline: z.string().trim().min(1).max(80).optional(),
+  headlines: z.array(z.string().trim().min(1).max(80)).max(3).optional(),
   points: z.array(z.string().trim().min(1).max(120)).min(3).optional(),
   alternativePoints: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
   pointCandidates: z
@@ -110,7 +112,14 @@ export interface DealCardAiCopyResponse {
     points?: [string, string, string];
     pointCandidates?: DealCardPointCandidate[];
     pointProvenance?: ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
+    /** Tier-3 중대 거래 조건 1줄 안내 (Hybrid-Replace: 정적 안내문 치환, §7 One-In One-Out) */
+    dealNote?: string | null;
+    dealNoteCode?: string | null;
   };
+  /** 7대 서브포스처 내부 분류 (디버그·텔레메트리) */
+  subPosture?: string;
+  /** 중개사 편집기 전용 안내 (매수자 비노출 — 미검증 산식·역산 수익률 등) */
+  editorNotices?: Array<{ code: string; text: string }>;
   enrichedMeta?: {
     matched: boolean;
     sourceBadges: string[];

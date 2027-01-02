@@ -15,32 +15,32 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/broker/", "/api/", "/admin/", "/search"],
+        disallow: ["/broker/", "/api/", "/admin/", "/search", "/dc/"],
       },
       {
         userAgent: "GPTBot",
         allow: ["/pulse/", "/insight/", "/agora/", "/services/", "/deal/"],
-        disallow: ["/broker/", "/api/", "/admin/", "/search"],
+        disallow: ["/broker/", "/api/", "/admin/", "/search", "/dc/"],
       },
       {
         userAgent: "ClaudeBot",
         allow: ["/pulse/", "/insight/", "/agora/", "/services/", "/deal/"],
-        disallow: ["/broker/", "/api/", "/admin/", "/search"],
+        disallow: ["/broker/", "/api/", "/admin/", "/search", "/dc/"],
       },
       {
         userAgent: "PerplexityBot",
         allow: ["/pulse/", "/insight/", "/agora/", "/services/", "/deal/"],
-        disallow: ["/broker/", "/api/", "/admin/", "/search"],
+        disallow: ["/broker/", "/api/", "/admin/", "/search", "/dc/"],
       },
       {
         userAgent: "Google-Extended",
         allow: ["/pulse/", "/insight/", "/agora/", "/services/", "/deal/"],
-        disallow: ["/broker/", "/api/", "/admin/", "/search"],
+        disallow: ["/broker/", "/api/", "/admin/", "/search", "/dc/"],
       },
       {
         userAgent: "anthropic-ai",
         allow: ["/pulse/", "/insight/", "/agora/", "/services/", "/deal/"],
-        disallow: ["/broker/", "/api/", "/admin/", "/search"],
+        disallow: ["/broker/", "/api/", "/admin/", "/search", "/dc/"],
       },
       {
         userAgent: [
