@@ -1,6 +1,7 @@
 import type { PreparedSlideDeck } from '../../pptx/pptx-renderer';
 import { getEditorialEditionSpec } from '../../pptx/pptx-theme';
 import { formatDateYmdKst } from '../../disclosure-policy';
+import { hasUnresolvedLedgerMismatch } from '../../canonical-im-render-model';
 import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { esc } from './vector-shared';
 
@@ -92,12 +93,14 @@ export function renderCoverSlide(
     const coverEnrich =
       (docBodyForCover?.enrichment as Record<string, any> | undefined) ??
       ((deck.input as any)?.enrichment as Record<string, any> | undefined);
-    const hasVerifiedCoverLedger = Boolean(
-      coverEnrich?.buildingRegister ||
-        (coverEnrich?.landUsePlan && !coverEnrich?.landUsePlan?._isFallback) ||
-        deck.dataMap?.['land']?.hasVerifiedLandLedger === true ||
-        docBodyForCover?.ssot_summary?.building_register_source === 'public_api',
-    );
+    const hasVerifiedCoverLedger =
+      !hasUnresolvedLedgerMismatch(docBodyForCover) &&
+      Boolean(
+        coverEnrich?.buildingRegister ||
+          (coverEnrich?.landUsePlan && !coverEnrich?.landUsePlan?._isFallback) ||
+          deck.dataMap?.['land']?.hasVerifiedLandLedger === true ||
+          docBodyForCover?.ssot_summary?.building_register_source === 'public_api',
+      );
     if (isBlindCover) {
       items.push({ label: '공개 범위', value: '동 단위 비공개' });
       items.push({ label: '열람 안내', value: 'NDA 체결 후 제공' });
@@ -130,8 +133,10 @@ export function renderCoverSlide(
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;">
             ${coverHighlightItems
               .map(
-                (it, idx) =>
-                  `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:9px 11px;${coverHighlightItems.length % 2 === 1 && idx === coverHighlightItems.length - 1 ? 'grid-column:1 / -1;' : ''}"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;word-break:keep-all;">${esc(it.value)}</div></div>`,
+                (it, idx) => {
+                  const isLongStatus = /확인 전|대조 전/.test(it.value);
+                  return `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:9px 11px;${coverHighlightItems.length % 2 === 1 && idx === coverHighlightItems.length - 1 ? 'grid-column:1 / -1;' : ''}"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:${isLongStatus ? '11.5px;letter-spacing:-0.02em;white-space:nowrap' : '13.5px;word-break:keep-all'};font-weight:800;color:#FDE68A;margin-top:2px;">${esc(it.value)}</div></div>`;
+                },
               )
               .join('')}
           </div>

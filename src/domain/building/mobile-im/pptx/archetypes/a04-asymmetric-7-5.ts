@@ -419,14 +419,38 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       // 0-사진 개발형·토지 매물: 03면(위치도)·04면(지적도)과의 도면 중복을 제거하고,
       // 좌측 제원표·가격박스와 상하단(1.50" ~ boxBottom)이 1:1 정렬되는 '부지 · 개발 밀도 요약 + 현장 실사 체크리스트' 배치
       const ssotRight = (input.data.ssot_summary ?? input.data.heroCard ?? {}) as Record<string, any>;
-      const landM2R = Number(ssotRight.land_area_sqm ?? ssotRight.landAreaM2 ?? 0);
-      const landPyR = landM2R > 0 ? Math.round(landM2R / 3.305785) : 0;
-      const gfaM2R = Number(ssotRight.total_gross_area_sqm ?? ssotRight.totalArea ?? 0);
-      const zoningR = String(ssotRight.zoning ?? input.data.zoning ?? '').trim();
+      const leftRowsForRight: Array<[string, string]> = Array.isArray(input.data.left?.rows)
+        ? (input.data.left.rows as Array<[string, string]>)
+        : [];
+      const parseSqmFromLeftRow = (labelRe: RegExp): number => {
+        const hit = leftRowsForRight.find(([k]) => labelRe.test(String(k ?? '')));
+        if (!hit) return 0;
+        const m = String(hit[1] ?? '').match(/([\d,.]+)\s*㎡/);
+        const v = m ? Number(m[1].replace(/,/g, '')) : 0;
+        return Number.isFinite(v) && v > 0 ? v : 0;
+      };
+      const landM2R =
+        Number(ssotRight.land_area_sqm ?? ssotRight.landAreaM2 ?? 0) ||
+        parseSqmFromLeftRow(/대지면적/);
+      const landPyR2Dec =
+        landM2R > 0
+          ? (Math.round((landM2R / 3.305785) * 100) / 100).toLocaleString('ko-KR', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })
+          : '';
+      const gfaM2R =
+        Number(ssotRight.total_gross_area_sqm ?? ssotRight.totalArea ?? 0) ||
+        parseSqmFromLeftRow(/연면적/);
+      const zoningFromLeft =
+        leftRowsForRight.find(([k]) => /용도지역/.test(String(k ?? '')))?.[1] ?? '';
+      const zoningR = String(ssotRight.zoning ?? input.data.zoning ?? zoningFromLeft ?? '').trim();
       const bcrR = Number(ssotRight.bcr_pct ?? 0);
       const farR = Number(ssotRight.far_pct ?? 0);
       const flAboveR = Number(ssotRight.floors_above ?? 0);
       const flBelowR = Number(ssotRight.floors_below ?? 0);
+      const isUnverifiedLedgerRight =
+        Boolean((input.data as any).hasLedgerMismatch) || (input.data as any).hasVerifiedLedger === false;
 
       const postureStrR = String(ssotRight.investment_posture ?? input.data.posture ?? '').toLowerCase();
       const isDevPostureR = /development|value_add/.test(postureStrR);
@@ -449,12 +473,15 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       const summaryTiles: Array<{ label: string; val: string; sub: string }> = [
         {
           label: '대지 규모',
-          val: landPyR > 0 ? `약 ${landPyR.toLocaleString('ko-KR')}평` : '공부 확인',
-          sub: landM2R > 0 ? `${landM2R.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡` : '토지대장 기준',
+          val: landPyR2Dec ? `${landPyR2Dec}평` : '실사 확인',
+          sub:
+            landM2R > 0
+              ? `${landM2R.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡${isUnverifiedLedgerRight ? ' · 대장 대조 전' : ''}`
+              : '토지대장 확인 전',
         },
         {
           label: '용도지역',
-          val: zoningR && !/확인\s*필요/.test(zoningR) ? zoningR.replace(/지역$/, '') : '토지이음 확인',
+          val: zoningR && !/확인\s*필요/.test(zoningR) ? zoningR.replace(/지역$/, '') : '토지이음 확인 전',
           sub: bcrR > 0 && farR > 0 ? `법정 상한 건폐율 ${bcrR}% · 용적률 ${farR}%` : '조례 상한 실사 대조',
         },
         {

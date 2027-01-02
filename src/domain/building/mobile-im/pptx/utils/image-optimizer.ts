@@ -936,10 +936,10 @@ export async function generateStaticMapPlaceholder(
 
           const overlays: Array<{ input: Buffer; left: number; top: number }> = [];
 
-          // 1. 도보 반경 원 (5분=400m가 프레임을 넘으면 3분=240m) — 라벨은 ASCII "Nmin"
+          // 1. 도보 반경 원 (400m가 프레임을 넘으면 240m) — 라벨은 반경 m, 범례 도보 분은 ×1.3 SSOT
           const walk = chooseWalkCircle(metersPerPx, kakaoH);
           if (walk) {
-            overlays.push({ input: buildWalkCircleSvg(kakaoW, kakaoH, cx, cy, walk.radiusPx, walk.minutes, C.brass), left: 0, top: 0 });
+            overlays.push({ input: buildWalkCircleSvg(kakaoW, kakaoH, cx, cy, walk.radiusPx, walk.radiusM, C.brass), left: 0, top: 0 });
           }
 
           // 2. POI 정밀 선별 (포스처/자산유형 맞춤 3~5건) → 번호 마커

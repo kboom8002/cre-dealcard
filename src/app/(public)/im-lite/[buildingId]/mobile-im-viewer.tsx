@@ -38,6 +38,11 @@ import {
   resolveElevatorSpec,
   resolveLedgerVerificationState,
 } from "@/domain/building/tri-state-specs";
+import {
+  hasUnresolvedLedgerMismatch,
+  resolveCanonicalImMgmtFeeManwon,
+} from "@/domain/building/mobile-im/canonical-im-render-model";
+import { walkMinutesOf } from "@/domain/building/mobile-im/pptx/location-poi-selector";
 import { FlatProfileCard } from "@/components/broker/flat-profile-card";
 import { HeroCard } from "./hero-card";
 import { DCFHeatmap } from "./dcf-heatmap";
@@ -1286,10 +1291,53 @@ export function MobileIMViewer({
     : [];
   const stationPoiFallback =
     locationPoiList.find((p) => /(?:역|호선|선)\s*[^\n]*(?:m|도보)/.test(String(p || ""))) || "";
+  const enrichedNearestStationFallback = (() => {
+    const poiObj =
+      (initialDoc as any)?.enrichment?.poi ||
+      (initialDoc as any)?.body?.enrichment?.poi ||
+      (initialDoc as any)?.poiData ||
+      null;
+    const ns = poiObj?.nearestStation;
+    const stName = String(ns?.name || "").trim();
+    const distM = Number(ns?.distanceM ?? 0);
+    if (!stName) return "";
+    // Merge lines from same-name nearby stations (e.g. 합정역 2호선 + 6호선 -> 합정역(2·6호선))
+    const stationsArr: any[] = Array.isArray(poiObj?.stations) ? poiObj.stations : [];
+    const baseName = stName.replace(/\s*\([^)]*\)|\s*\d+호선|\s*경의중앙선|\s*공항철도|\s*신분당선|\s*수인분당선/g, "").trim();
+    const lineTokens = Array.from(
+      new Set(
+        [ns, ...stationsArr]
+          .filter((s) => s && String(s.name || "").includes(baseName))
+          .flatMap((s) => {
+            const raw = `${String(s.name || "")} ${String(s.line || "")}`;
+            return Array.from(raw.matchAll(/(\d+호선|신분당선|수인분당선|경의중앙선|공항철도|우이신설선|신림선)/g)).map(
+              (m) => m[1],
+            );
+          }),
+      ),
+    );
+    const mergedLineStr =
+      lineTokens.length >= 2 && lineTokens.every((l) => /^\d+호선$/.test(l))
+        ? `(${lineTokens.map((l) => l.replace(/호선$/, "")).join("·")}호선)`
+        : lineTokens.length > 0
+          ? `(${lineTokens.join("·")})`
+          : "";
+    const wMin =
+      Number(ns?.walkMinutes) > 0
+        ? Math.round(Number(ns.walkMinutes))
+        : distM > 0
+          ? walkMinutesOf(distM)
+          : 0;
+    const formattedName = mergedLineStr ? `${baseName}${mergedLineStr}` : stName;
+    return wMin > 0
+      ? `${formattedName} 도보 ${wMin}분${distM > 0 ? ` (약 ${Math.round(distM)}m)` : ""}`
+      : formattedName;
+  })();
   const locationTransport =
     memoTransportNote ||
     locationSec?.data?.transportAccessibility ||
     stationPoiFallback ||
+    enrichedNearestStationFallback ||
     "대중교통 확인 전 · 현장 실사 시 확인";
   const locationRoad =
     locationSec?.data?.roadConditions || basicDoc.facts.land.roadConditions;
@@ -2400,7 +2448,7 @@ export function MobileIMViewer({
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {hasVerifiedPublicLedger ? (
+            {hasVerifiedPublicLedger && !hasUnresolvedLedgerMismatch(initialDoc as Record<string, any>) ? (
               <span
                 className="text-sm font-bold text-[#065F46] break-keep"
                 data-testid="public-ledger-verified-badge"
@@ -2416,7 +2464,9 @@ export function MobileIMViewer({
                 className="text-sm font-medium text-[#64748B]"
                 data-testid="public-ledger-pending-badge"
               >
-                중개사 제공 · 공적장부 확인 전
+                {hasUnresolvedLedgerMismatch(initialDoc as Record<string, any>)
+                  ? "중개사 제공 · 공적장부 대조 전"
+                  : "중개사 제공 · 공적장부 확인 전"}
               </span>
             )}
           </div>
@@ -3511,18 +3561,18 @@ export function MobileIMViewer({
                   : Number(r?.maintenanceManwon ?? r?.managementFeeManwon ?? r?.mgmt_fee_manwon ?? 0);
               return acc + (Number.isFinite(fee) && fee > 0 ? fee : 0);
             }, 0);
-            const fallbackBodyMgmt = Number(
-              (initialDoc as Record<string, any> | undefined)?.body?.estimated_monthly_mgmt_fee_manwon ?? 0
+            const canonicalBodyMgmt = resolveCanonicalImMgmtFeeManwon(
+              initialDoc as Record<string, any> | undefined,
             );
             const totalMgmtManwon =
-              rowMgmtManwon > 0 ? rowMgmtManwon : Number.isFinite(fallbackBodyMgmt) && fallbackBodyMgmt > 0 ? fallbackBodyMgmt : 0;
+              rowMgmtManwon > 0 ? rowMgmtManwon : canonicalBodyMgmt;
             return (
               <p className="text-sm font-semibold text-[#475569] tabular-nums -mt-2">
                 {mergedChildCount > 0
                   ? `${rentRows.length}개 호실 · ${contractCount}계약 (통합계약 1건 금액 합산)`
                   : `${rentRows.length}개 호실`}
                 {totalMgmtManwon > 0
-                  ? ` · 월 관리비 합계 ${Number(totalMgmtManwon.toFixed(1)).toLocaleString("ko-KR")}만 원 (월세와 별도)`
+                  ? ` · 관리비 월 ${Number(totalMgmtManwon.toFixed(1)).toLocaleString("ko-KR")}만 원 별도 (월세·수익률 미포함)`
                   : ""}
               </p>
             );
@@ -4558,6 +4608,27 @@ export function MobileIMViewer({
           </div>
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">담당 중개사무소</h2>
+          {(() => {
+            const handoverCond = String(
+              (initialDoc as any)?.handoverNote ||
+                (initialDoc as any)?.body?.handover_note ||
+                (initialDoc as any)?.body?.ssot_summary?.handover_note ||
+                (initialDoc as any)?.ssotSummary?.handover_note ||
+                "",
+            ).trim();
+            if (!handoverCond || /^기존\s*임대차\s*계약\s*승계\s*조건$/.test(handoverCond)) {
+              return null;
+            }
+            return (
+              <div
+                data-testid="mobile-im-contact-handover-condition"
+                className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-sm font-semibold text-amber-950 break-keep"
+              >
+                <span className="font-extrabold text-amber-900 mr-1.5">거래·인도 조건</span>
+                <span>{handoverCond}</span>
+              </div>
+            );
+          })()}
           <AdvisorSignatureCard
             eyebrowLabel="중개사무소 법정 표시사항"
             brokerName={realBrokerAssignee || realBrokerRepresentative || brokerOfficeName || "담당 공인중개사"}

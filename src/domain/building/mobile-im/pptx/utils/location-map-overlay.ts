@@ -320,13 +320,16 @@ export function buildTargetPinSvg(filterId = 'goldhalo', accent = 'B8860B', ink 
   `);
 }
 
-/** 도보 반경 원: 캔버스에 들어가는 가장 큰 분(5 → 3) 선택. 들어가지 않으면 null */
+import { walkMinutesOf } from '../location-poi-selector';
+
+/** 도보 반경 원: 캔버스에 들어가는 가장 큰 반경(400m → 240m) 선택, 도보 분은 ×1.3 우회 계수 SSOT 통일 (Claude T2-09 R9) */
 export function chooseWalkCircle(metersPerPx: number, canvasH: number): { minutes: number; radiusM: number; radiusPx: number } | null {
   if (!(metersPerPx > 0)) return null;
-  for (const minutes of [5, 3]) {
-    const radiusM = minutes * 80;
+  for (const radiusM of [400, 240]) {
     const radiusPx = Math.round(radiusM / metersPerPx);
-    if (radiusPx <= Math.floor(canvasH / 2 - 30)) return { minutes, radiusM, radiusPx };
+    if (radiusPx <= Math.floor(canvasH / 2 - 30)) {
+      return { minutes: walkMinutesOf(radiusM), radiusM, radiusPx };
+    }
   }
   return null;
 }
@@ -338,10 +341,10 @@ const WALK_MIN_LETTER_GLYPHS: Record<'m' | 'i' | 'n', string> = {
 };
 
 /** 도보 반경 원 SVG (폰트 비의존 벡터 스트로크 라벨 "240m" 등, 영문 "3min" 배제 · Rule 66 준수) */
-export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number, cy: number, radiusPx: number, minutes: number, accent = 'B8860B'): Buffer {
+export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number, cy: number, radiusPx: number, minutesOrRadiusM: number, accent = 'B8860B'): Buffer {
   const rgb = [0, 2, 4].map((i) => parseInt(accent.slice(i, i + 2), 16));
-  const safeMin = Math.max(1, Math.min(99, Math.round(minutes)));
-  const radiusM = safeMin * 80;
+  // If >= 50 treat as radiusM directly (240 / 400); otherwise legacy minutes * 80 fallback
+  const radiusM = minutesOrRadiusM >= 50 ? Math.round(minutesOrRadiusM) : Math.max(1, Math.min(99, Math.round(minutesOrRadiusM))) * 80;
   const digits = String(radiusM).split('').map((ch) => Number(ch));
   const scale = 1.05;
   const digitW = 7.5;

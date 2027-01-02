@@ -7,6 +7,7 @@ import { applyBrokerLocation, applyBrokerRentRollPlan, buildBrokerExtrasDataMap,
 import { buildYieldSetFromBody } from '../../yield-set';
 import { resolveAreaInputUnit } from '../../rentroll-meta';
 import { buildRentrollFactsNote } from './rentroll-check-facts';
+import { resolveCanonicalImMgmtFeeManwon } from '../../canonical-im-render-model';
 import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, resolveLeaseOccupancy } from '../../lease-vacancy';
 import type { QuickGenerateRentRollRow } from '@/lib/im-lite/quick-generate/card4-and-markdown-builder';
 type RentRollTableRow = ReadonlyArray<string | number | boolean | null | undefined>;
@@ -284,6 +285,19 @@ export function bindBrokerExtrasLandAndRentRoll(
             ? `${rrData.rentrollFactsNote} · ${parkNote}`
             : parkNote;
         }
+      }
+      // Claude T2-04 (R9): Surface building-level management fee on PPTX & PDF Slide 6 when per-floor mgmt is unsplit
+      const canonicalMgmtManwon = resolveCanonicalImMgmtFeeManwon(input.doc as Record<string, any>);
+      const hasPerFloorMgmt = Array.isArray(input.doc.body?.floor_leases) &&
+        (input.doc.body.floor_leases as Array<Record<string, unknown>>).some((r) => {
+          const m = Number(r?.mgmt_fee_manwon ?? r?.mgmtFeeManwon ?? r?.maintenance_fee_manwon ?? r?.maintenanceManwon ?? 0);
+          return Number.isFinite(m) && m > 0;
+        });
+      if (canonicalMgmtManwon > 0 && !hasPerFloorMgmt) {
+        const mgmtNote = `관리비 월 ${Number(canonicalMgmtManwon.toFixed(1)).toLocaleString('ko-KR')}만 원 별도 (월세·수익률 미포함)`;
+        rrData.rentrollFactsNote = rrData.rentrollFactsNote
+          ? `${rrData.rentrollFactsNote} · ${mgmtNote}`
+          : mgmtNote;
       }
       if (isV25Rr && !rrData.summaryUnitCountLabel && Array.isArray(input.doc.body?.floor_leases)) {
         const leasableRowsForLabel = (input.doc.body.floor_leases as QuickGenerateRentRollRow[]).filter(

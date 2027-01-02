@@ -17,6 +17,19 @@ export const RF_END_DATE_RE =
   /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}\s*월(?:\s*(?:말|초|중순|\d{1,2}\s*일))?\s*(?:까지|종료)?|(?:20)?\d{2}[-./]\d{1,2}[-./]\d{1,2}\s*(?:까지|종료)?)/;
 
 /**
+ * Distinguishes one-time / first-year / fixed-end-date rent-free notes from recurring annual rent-free.
+ */
+export function isOneTimeOrFirstYearRentFreeNote(note: string | null | undefined): boolean {
+  const text = String(note ?? '').trim();
+  if (!text || !RF_CUE_RE.test(text)) return false;
+  if (/(?:매년|매\s*년|연간\s*반복)/.test(text)) return false;
+  if (/(?:최초|첫\s*해|입주\s*첫\s*해|1\s*회(?:성)?|일회성|한시|잔여\s*\d+\s*개월|초기\s*\d+\s*개월)/.test(text)) {
+    return true;
+  }
+  return Boolean(extractRentFreeEndDateLabel(text));
+}
+
+/**
  * Extracts a normalized Korean/ISO end-date label from a rent-free note
  * (handles "2027년 2월 28일 일회성 무상 종료", "27년 4월 30일까지", "2027.02.28", "2월 말까지").
  */

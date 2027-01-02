@@ -32,6 +32,7 @@ import {
   DEFERRED_OR_UNALLOCATED_RENT_FREE_RE,
   extractApplicableNoteRentFreeMonths,
 } from '@/lib/rent-roll/rent-free-guard';
+import { buildCanonicalRentFreeProseClause } from './canonical-im-render-model';
 import {
   extractConfirmedOnSiteTenantCategories,
   resolveDealCardSubPosture,
@@ -1553,14 +1554,19 @@ export function buildDeterministicImPointsFallback(
               ? `${verifiedTenantNames.slice(0, 4).join('·')} 임차인이 입점해 있습니다.`
               : '임대차 명부상 층별 임차인이 기재돼 있습니다.'
           }`;
-    const rfDeductionPart =
-      typeof input.rentFreeAnnualDeductionManwon === 'number' && input.rentFreeAnnualDeductionManwon > 0
-        ? `${anyOneTimeRf ? '첫해 ' : allAnnualRf ? '연 ' : ''}${formatManwonAsEok(input.rentFreeAnnualDeductionManwon)} 차감${anyOneTimeRf ? ' 기준' : ''}`
-        : anyOneTimeRf
-          ? '첫해 일회성 차감 기준'
-          : '';
-    const formatRfEntryLabel = (e: { floor: string; months: number; endDateLabel?: string; isOneTime?: boolean; isAnnual?: boolean }) =>
-      `${e.floor ? `${e.floor} ` : ''}${e.isAnnual ? '연 ' : e.isOneTime ? '1회 ' : ''}${e.months}개월${e.endDateLabel ? `(${e.endDateLabel})` : ''}`;
+    // Pillar 3 (ChatGPT T2-01 & Claude T2-01 R9 P0):
+    // Use Single Source of Render for mixed one-time + annual rent-free highlight prose so
+    // end-date-only one-time rows are never skipped/mislabeled as "연 N개월" and Year 2+ steady-state yield is included.
+    const canonicalRfProse = buildCanonicalRentFreeProseClause({
+      rentRollSummary: input.rentRollSummary,
+      askingPriceManwon: Number(input.askingPriceManwon ?? 0),
+      totalDepositManwon,
+      annualRentManwon,
+      explicitFirstYearDeductionManwon:
+        typeof input.rentFreeAnnualDeductionManwon === 'number' && input.rentFreeAnnualDeductionManwon > 0
+          ? input.rentFreeAnnualDeductionManwon
+          : rentFreeAnnualDeductionManwon,
+    });
     const explicitVacantCount = Number(input.vacantCount ?? 0);
     const vacantFloorInSummary = String(input.rentRollSummary ?? '').match(
       /(지하\s*\d+층|\d+층|B\d+|\d+F)\s*공실/,
@@ -1569,14 +1575,9 @@ export function buildDeterministicImPointsFallback(
       explicitVacantCount > 0
         ? ` (${vacantFloorInSummary ? `${vacantFloorInSummary.replace(/F$/i, '층')} 공실` : `공실 ${explicitVacantCount}개 호실`} 예상 임대료 제외)`
         : '';
-    const rfYieldWord = anyOneTimeRf ? '첫해 ' : '';
     const rfClause =
-      rentFreeAdjustedYieldPct > 0
-        ? rfEntries.length >= 2
-          ? ` ${rfEntries.map(formatRfEntryLabel).join('·')} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rfYieldWord}${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-          : rfSingleEntry && rfMonthsVal > 0
-            ? ` ${formatRfEntryLabel(rfSingleEntry)} 렌트프리${rfDeductionPart ? `(${rfDeductionPart})` : ''} 반영 시 ${rfYieldWord}${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-            : ` ${rfYieldWord}렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+      canonicalRfProse.proseSentence
+        ? canonicalRfProse.proseSentence
         : explicitVacantCount > 0
           ? ` ${vacantFloorInSummary ? `${vacantFloorInSummary.replace(/F$/i, '층')}은` : `공실 ${explicitVacantCount}개 호실은`} 현재 비어 있어 직접 사용하거나 신규 임대를 검토하는 조건입니다.`
           : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.';

@@ -455,7 +455,7 @@ html, body {
 .db-val { text-align: right; font-weight: 800; color: var(--ink); white-space: nowrap; }
 .land-right { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
 .cad-map-box { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #F8FAFC; }
-.cad-map-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cad-map-box img { width: 100%; height: 100%; object-fit: contain; background: #F8FAFC; display: block; }
 .cad-pin {
   position: absolute; transform: translate(-50%, -50%); background: #DC2626; color: #FFF;
   border: 1.5px solid #FFF; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 900;

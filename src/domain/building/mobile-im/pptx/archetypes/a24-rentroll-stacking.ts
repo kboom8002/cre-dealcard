@@ -282,9 +282,18 @@ export function computeRentRollColumnWidths(
       w = Math.max(w, isCurrencyTotalCol ? measured * 1.16 : measured);
     }
     // 한 열(긴 임차인명 등)이 표 폭을 독식하지 않도록 상한. D7: 텍스트 열(임차인·용도·업종·비고)은 0.30, 숫자 열은 0.24
+    // Claude T2-07 (R9): Guarantee floor col >= 0.56in (40pt) and currency cols >= 0.86in (62pt)
+    // so LibreOffice never wraps '합계' into '합/계' or '53,000' into '53,00/0'.
     const cap = (h === '임차인' || h === '용도' || h === '업종' || h === RENTROLL_NOTE_HEADER) ? 0.30 : 0.24;
-    const minW = h === RENTROLL_NOTE_HEADER ? 1.24 : isCurrencyTotalCol ? 0.72 : 0.42;
-    const extraPad = isCurrencyTotalCol ? pad + 0.06 : pad;
+    const minW =
+      h === RENTROLL_NOTE_HEADER
+        ? 1.18
+        : isCurrencyTotalCol
+          ? 0.86
+          : c === 0
+            ? 0.56
+            : 0.46;
+    const extraPad = isCurrencyTotalCol ? pad + 0.08 : c === 0 ? pad + 0.04 : pad;
     return Math.min(totalW * cap, Math.max(minW, w + extraPad));
   });
   const sum = need.reduce((a, b) => a + b, 0);
@@ -555,10 +564,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         ? v.toLocaleString('en-US', { minimumFractionDigits: areaDec, maximumFractionDigits: 2 })
         : formatLeaseAreaValue(v, { decimals: areaDec });
 
+      // Claude T2-06 (R9): Include 자가사용 in unit denominator to match PPTX Slide 7, PDF Slide 6, and Web IM ('확인 6/7호실')
       const unitScopeSummaryRows = summaryRowsSource.filter(
         (r: unknown[]) =>
           !isNonLeasableTableRow(r) &&
-          !/자가사용|비임대|기계실|설비실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
+          !/비임대|기계실|설비실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
       );
       const totalLeasableCnt = Math.max(0, summaryRowsSource.length - effectiveNonLeasable);
       const unconfirmedSummaryCnt = unitScopeSummaryRows.filter(
@@ -1198,10 +1208,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       }
 
       const mappedRow = cellTexts[i].map((text, cIdx) => {
-        let fitted = fitSingleLine(text, usable(colW[cIdx] ?? 0.8), bodyFontSize, Math.min(minCellPt, bodyFontSize), bold);
-        // Claude T2-10 (R8): Never ellipsis-truncate short summary labels like '합계' into '합…'
+        const effectiveRowFontPt = isSummary ? Math.min(bodyFontSize, 10.5) : bodyFontSize;
+        let fitted = fitSingleLine(text, usable(colW[cIdx] ?? 0.8), effectiveRowFontPt, Math.min(minCellPt, effectiveRowFontPt), bold);
+        // Claude T2-10 (R8) & Claude T2-07 (R9): Never ellipsis-truncate short summary labels like '합계' into '합…'
         if (isSummary && cIdx === 0 && fitted.truncated && text.length <= 4) {
-          fitted = { text, fontSize: Math.max(6.5, Math.min(minCellPt, bodyFontSize) - 0.5), truncated: false };
+          fitted = { text, fontSize: Math.max(6.5, Math.min(minCellPt, effectiveRowFontPt) - 0.5), truncated: false };
         }
         const isTextCol = ['임차인', '용도', '업종', RENTROLL_NOTE_HEADER].includes(HEADERS[cIdx]);
         if (fitted.truncated && isTextCol && rowH >= 0.30) {

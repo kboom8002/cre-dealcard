@@ -38,6 +38,7 @@ import {
 } from '@/lib/rent-roll/summarize-contracts';
 import { walkMinutesOf } from '../mobile-im/pptx/location-poi-selector';
 import { getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
+import { hasUnresolvedLedgerMismatch } from '../mobile-im/canonical-im-render-model';
 
 const STUDIO_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isStudioUuid = (val: unknown): val is string =>
@@ -631,14 +632,40 @@ export function buildBasicImSlideDefaults(
             ? imSnapshot.unitPrice.landDisplay
             : `약 ${unitPriceManwon.toLocaleString()}만 원/평`
           : '',
-      rightCallout: invPoints.length > 0
-        ? invPoints.map((p: string) => `• ${formatImPublicTitle(p, dp)}`).join('\n')
-        : (ssot.rights_analysis || '• 상세 임대차·물리 제원은 현장 실사 확인 필요'),
+      rightCallout: (() => {
+        // ChatGPT T2-06 (R9): Slide 3 overview checklist shows physical & lease evidence instead of repeating Slide 2 highlights verbatim
+        const checkLines = [
+          zoningStr ? `• 용도지역·규모: ${zoningStr}${floorsStr ? ` · ${floorsStr}` : ''}` : '',
+          parkElevStr ? `• 설비·주차: ${parkElevStr}` : '',
+          studioVacancySignal ? `• 임대 현황: ${studioVacancySignal}` : '',
+          studioMgmtFeeManwon > 0 ? `• 관리비: 월 ${studioMgmtFeeManwon.toLocaleString('ko-KR')}만 원 별도 (월세 미포함)` : '',
+          handoverNoteStr ? `• 거래·인도 조건: ${handoverNoteStr}` : '',
+        ].filter(Boolean);
+        return checkLines.length > 0
+          ? checkLines.join('\n')
+          : (ssot.rights_analysis || '• 상세 임대차·물리 제원은 현장 실사 확인 필요');
+      })(),
     },
     location: {
       address: addressStr,
       transitInfo: transitStr,
-      roadInfo: ssot.road_condition || enrichment.landUsePlan?.roadCondition || '접면도로 현황 공부 확인 예정',
+      roadInfo: (() => {
+        const rawRoad = String(
+          ssot.road_condition ||
+            enrichment.landUsePlan?.roadCondition ||
+            docBody.basicImDocument?.location?.roadAccess ||
+            '',
+        ).trim();
+        if (rawRoad && !/확인\s*예정|확인\s*필요/.test(rawRoad)) return rawRoad;
+        const rs = String(enrichment.landUsePlan?.roadSide || ssot.road_side || '').trim();
+        if (rs) {
+          if (/^광대/.test(rs)) return `대로변 (${rs})`;
+          if (/중로각지/.test(rs)) return '중로에 접한 각지';
+          if (/^중로/.test(rs)) return `중로 접면 (${rs})`;
+          return rs;
+        }
+        return '접면도로 현황 공부 확인 예정';
+      })(),
       areaInfo: ssot.area_signal ? `${ssot.area_signal} 입지 여건 (현장 확인)` : '인근 상권·배후 현황 확인 전',
       locationCallout:
         brokerExtras.location_note ||
@@ -655,12 +682,39 @@ export function buildBasicImSlideDefaults(
       zoningInfo: zoningStr,
       bcrFar: bcrFarStr,
       officialLandPrice: displayOfficialPrice,
-      nationalLaw: Array.isArray(enrichment.landUsePlan?.nationalLawItems)
-        ? enrichment.landUsePlan.nationalLawItems.join(', ')
-        : (zoningStr || '국토의 계획 및 이용에 관한 법률 지역·지구'),
-      otherLaws: Array.isArray(enrichment.landUsePlan?.otherLawItems)
-        ? enrichment.landUsePlan.otherLawItems.join(', ')
-        : '건축법 · 주차장법 · 하수도법 등 관계 법령 적용',
+      nationalLaw: (() => {
+        const lup = enrichment.landUsePlan as Record<string, any> | undefined;
+        const list: string[] = [
+          ...(Array.isArray(lup?.nationalLawItems) ? lup.nationalLawItems : []),
+          ...(Array.isArray(lup?.nationalLawRegulations) ? lup.nationalLawRegulations : []),
+          ...(Array.isArray(lup?.zones) ? lup.zones : []),
+          ...(Array.isArray(docBody.basicImDocument?.landUse?.nationalLawItems)
+            ? docBody.basicImDocument.landUse.nationalLawItems
+            : []),
+        ]
+          .map((s) => String(s || '').trim())
+          .filter(Boolean);
+        const deduped = Array.from(new Set(list));
+        return deduped.length > 0 ? deduped.join(', ') : (zoningStr || '국토의 계획 및 이용에 관한 법률 지역·지구');
+      })(),
+      otherLaws: (() => {
+        const lup = enrichment.landUsePlan as Record<string, any> | undefined;
+        const list: string[] = [
+          ...(Array.isArray(lup?.otherLawItems) ? lup.otherLawItems : []),
+          ...(Array.isArray(lup?.otherLawRegulations) ? lup.otherLawRegulations : []),
+          ...(Array.isArray(lup?.specialDistricts) ? lup.specialDistricts : []),
+          ...(Array.isArray(lup?.regulations) ? lup.regulations : []),
+          ...(Array.isArray(docBody.basicImDocument?.landUse?.otherLawItems)
+            ? docBody.basicImDocument.landUse.otherLawItems
+            : []),
+        ]
+          .map((s) => String(s || '').trim())
+          .filter(Boolean);
+        const deduped = Array.from(new Set(list));
+        return deduped.length > 0
+          ? deduped.join(', ')
+          : '건축법 · 주차장법 · 하수도법 등 관계 법령 적용';
+      })(),
       landCallout: brokerExtras.regulation_note || ssot.land_use_plan || '',
       cadastralMapImage: dp.hideAddressDetail
         ? ''

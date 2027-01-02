@@ -9,6 +9,7 @@ import { resolveOverviewSpecs, buildOverviewSpecRows, isMissingSpecValue } from 
 import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './broker-memo-facts';
 import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
 import { resolveDataProvenance, SYNTHETIC_BUILDING_SUB_LABEL } from './data-provenance';
+import { hasUnresolvedLedgerMismatch } from '../../canonical-im-render-model';
 import { extractCommonSiteRiskFlags } from '../../viewmodel/posture-v25/fact-guards';
 import {
   formatParkingElevatorSpecRow,
@@ -156,12 +157,22 @@ export function bindBuildingOverviewBasicSpecs(
 
     const isV25Bldg = layoutCtx.isV25;
     const isSyntheticBldg = resolveDataProvenance(enrichment, input.doc.body).isSyntheticBuildingOverview;
+    const hasLedgerMismatch = hasUnresolvedLedgerMismatch(input.doc.body);
+    const hasVerifiedAnyLedger =
+      !hasLedgerMismatch &&
+      Boolean(
+        enrichment?.buildingRegister ||
+          (enrichment?.landUsePlan && !(enrichment.landUsePlan as any)?._isFallback) ||
+          ssot.building_register_source === 'public_api',
+      );
     const bldgLeftSubDefault =
       isV25Bldg && isSyntheticBldg
         ? SYNTHETIC_BUILDING_SUB_LABEL
-        : /미조회/.test(String(input.doc.body?.landUseConfirm?.otherLaws ?? ''))
-          ? '건축물대장 기준 · 용도지역은 토지이용계획확인서 기준'
-          : '건축물대장·토지이용계획확인서 기준';
+        : !hasVerifiedAnyLedger
+          ? '중개인 제공 자료 기준 (공적장부 확인 전)'
+          : /미조회/.test(String(input.doc.body?.landUseConfirm?.otherLaws ?? ''))
+            ? '건축물대장 기준 · 용도지역은 토지이용계획확인서 기준'
+            : '건축물대장·토지이용계획확인서 기준';
     if (!dataMap['building']) {
       // LLM이 building 섹션을 생성하지 않은 경우: 전체 신규 생성
       dataMap['building'] = {
@@ -347,8 +358,17 @@ export function bindBuildingOverviewBasicSpecs(
         rows: enrichedRows,
       };
     }
-    if (isV25Bldg && isSyntheticBldg && dataMap['building']?.left) {
-      dataMap['building'].left.sub = bldgLeftSubDefault;
+    if (dataMap['building']) {
+      if (!dataMap['building'].ssot_summary) {
+        dataMap['building'].ssot_summary = ssot;
+      }
+      (dataMap['building'] as any).hasLedgerMismatch = hasLedgerMismatch;
+      (dataMap['building'] as any).hasVerifiedLedger = hasVerifiedAnyLedger;
+      if ((isV25Bldg && isSyntheticBldg) || !hasVerifiedAnyLedger) {
+        if (dataMap['building'].left) {
+          dataMap['building'].left.sub = bldgLeftSubDefault;
+        }
+      }
     }
   }
 }
