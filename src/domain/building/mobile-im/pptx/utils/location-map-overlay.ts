@@ -367,7 +367,7 @@ export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number,
 
   const innerWalkR = Math.round(radiusPx * 0.6);
   const innerCircleSvg =
-    safeMin === 5 && innerWalkR >= 55
+    radiusM >= 350 && innerWalkR >= 55
       ? `<circle cx="${cx}" cy="${cy}" r="${innerWalkR}" fill="none" stroke="#${accent}" stroke-width="1.1" stroke-dasharray="4,4" stroke-opacity="0.45"/>`
       : '';
 
