@@ -552,6 +552,7 @@ export function countVerifiedStrengthSignals(facts: ExtractedMemoFacts): number 
 
 export interface ExtractedMemoExactDetails {
   exactAddress?: string;
+  roadAddress?: string;
   buildingName?: string;
   askingPriceManwon?: number;
   completionYear?: number;
@@ -638,6 +639,17 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     }
   }
 
+  // Claude T2-09: Always capture explicit road-name address separately even when jibun address is present
+  const inlineRoadM = text.match(
+    /(?:(?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?)\s+)?(?:[가-힣]{1,6}(?:구|군|시)\s+)?([가-힣0-9]{2,12}(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?\s+\d{1,5}(?:-\d{1,5})?)(?=\s|[),./]|$)/,
+  );
+  if (inlineRoadM) {
+    const fullRoadCand = inlineRoadM[0].replace(/\s+/g, " ").trim();
+    if (!/^(?:도로|전면도로|인접도로|진입도로|이면도로|중로|소로|세로)\s+\d/.test(fullRoadCand)) {
+      details.roadAddress = fullRoadCand;
+    }
+  }
+
   // T2-06: Parenthesized multi-lot specs e.g. "강남구 논현동 두 필지(271-43, 271-44)" or "합필(271-43, 271-44)"
   const parenMultiLotMatch = text.match(
     /(?:(?:\d+|두|세|네|다섯|다)\s*필지|합필)\s*\(([^)]+)\)/,
@@ -721,11 +733,27 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
       details.completionDate = `${yr}-${String(mo).padStart(2, "0")}-${String(dy).padStart(2, "0")}`;
     }
   } else {
-    const yearMatch = text.match(/(19\d{2}|20\d{2})\s*년\s*(?:준공|신축급|신축|리모델링|사용승인)/);
-    if (yearMatch) {
-      const yr = parseInt(yearMatch[1], 10);
-      if (yr >= 1960 && yr <= 2035) {
+    const yearMonthMatch =
+      text.match(
+        /(?:사용승인일?|준공일?)\s*[:：]?\s*(19\d{2}|20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*월?/,
+      ) ||
+      text.match(
+        /(19\d{2}|20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*월\s*(?:사용승인|준공)/,
+      );
+    if (yearMonthMatch) {
+      const yr = parseInt(yearMonthMatch[1], 10);
+      const mo = parseInt(yearMonthMatch[2], 10);
+      if (yr >= 1960 && yr <= 2035 && mo >= 1 && mo <= 12) {
         details.completionYear = yr;
+        details.completionDate = `${yr}-${String(mo).padStart(2, "0")}`;
+      }
+    } else {
+      const yearMatch = text.match(/(19\d{2}|20\d{2})\s*년\s*(?:준공|신축급|신축|리모델링|사용승인)/);
+      if (yearMatch) {
+        const yr = parseInt(yearMatch[1], 10);
+        if (yr >= 1960 && yr <= 2035) {
+          details.completionYear = yr;
+        }
       }
     }
   }

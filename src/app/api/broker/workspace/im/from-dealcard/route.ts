@@ -263,6 +263,7 @@ export async function POST(req: NextRequest) {
   // Best-effort server building register + land use lookup when exact address is available
   let ledgerApplied = false;
   let resolvedAddressOut = resolvedExactAddress;
+  let resolvedRoadAddressOut = memoExtracted.roadAddress || "";
   let resolvedPnuOut = resolvedPnuInput;
   let resolvedLat: number | undefined;
   let resolvedLng: number | undefined;
@@ -362,6 +363,9 @@ export async function POST(req: NextRequest) {
         const rawResolvedAddr =
           addrResolved.jibunAddress || addrResolved.roadAddress || resolvedExactAddress;
         resolvedAddressOut = stripTrailingJusoBuildingName(rawResolvedAddr);
+        if (!resolvedRoadAddressOut && addrResolved.roadAddress) {
+          resolvedRoadAddressOut = stripTrailingJusoBuildingName(addrResolved.roadAddress);
+        }
         if (!resolvedPnuOut && addrResolved.pnu) {
           resolvedPnuOut = addrResolved.pnu;
         }
@@ -1001,6 +1005,7 @@ export async function POST(req: NextRequest) {
     buildingId: canonicalBuildingId,
     title: imTitle,
     address: resolvedAddressOut || String(card4.region || ""),
+    ...(resolvedRoadAddressOut ? { roadAddress: resolvedRoadAddressOut } : {}),
     ...(resolvedPnuOut ? { pnu: resolvedPnuOut } : {}),
     ...(extraParcels.length > 1 ? { parcels: extraParcels } : {}),
     ...(typeof resolvedLat === "number" ? { lat: resolvedLat } : {}),

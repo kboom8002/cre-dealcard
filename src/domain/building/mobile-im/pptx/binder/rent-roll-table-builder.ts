@@ -392,7 +392,24 @@ export function bindRentRollTable(
         : isUnconfirmedRow && isRentMissing
           ? '미확인'
           : amountCell(rawRent);
-      const mgmt = isUnconfirmedRow && isMgmtMissing ? '미확인' : amountCell(rawMgmt);
+      const noteForMgmt = String(l.note ?? l.memo ?? '');
+      const isMgmtSeparateUnknown =
+        isMgmtMissing &&
+        !basicParty.isVacant &&
+        !isSelfUseRow &&
+        (/(?:관리비\s*별도|별도\s*관리비|실비\s*정산)/.test(noteForMgmt) ||
+          l.maintenanceInputState === 'separate_unknown' ||
+          l.maintenance_separate_unknown === true);
+      const isMgmtExplicitZero =
+        Boolean(l.maintenanceExplicitZero) ||
+        /관리비\s*(?:없음|0\s*원|포함|무료)/.test(noteForMgmt);
+      const mgmt = isUnconfirmedRow && isMgmtMissing
+        ? '미확인'
+        : isMgmtSeparateUnknown
+          ? '별도(미확인)'
+          : isMgmtMissing && !isMgmtExplicitZero
+            ? '-'
+            : amountCell(rawMgmt);
       const rentN = toAmountNum(rawRent) || 0;
       const mgmtN = toAmountNum(rawMgmt) || 0;
       const totalMonthRaw = isJeonseRow

@@ -48,7 +48,7 @@ const KNOWN_KR_GU_RE =
   /^(?:강남|서초|송파|마포|성동|용산|영등포|강서|강동|강북|광진|동작|관악|은평|노원|도봉|중랑|양천|구로|금천|동대문|서대문|성북|종로|중|동|서|남|북|분당|수정|중원|기흥|수지|처인|원미|소사|오정|덕양|일산동|일산서|장안|권선|팔달|영통|만안|동안|상록|단원|연수|남동|부평|계양|미추홀|해운대|수영|부산진|동래|연제|사하|금정|사상|수성|달서|달성|유성|대덕|청원|상당|서원|흥덕|덕진|완산|동남|서북|성산|의창|마산합포|마산회원|진해|포항남|포항북)구$/;
 
 const NON_ADMIN_FOOD_OR_BRAND_SUFFIX_RE =
-  /(?:스시|사시|택시|전시|입시|낚시|문시|접시|아저씨|냉면|라면|쫄면|소면|당면|밀면|국수면|우동면|짜장면|짬뽕면|비빔면|온면|제면|식면|우동|규동|텐동|카츠동|사케동|호르몬동|문구|가구|공구|완구|침구|청구|식구)$/;
+  /(?:스시|사시|택시|전시|입시|낚시|문시|접시|아저씨|냉면|라면|쫄면|소면|당면|밀면|국수면|우동면|짜장면|짬뽕면|비빔면|온면|제면|식면|우동|규동|텐동|카츠동|사케동|호르몬동|문구|가구|공구|완구|침구|청구|식구|누리|소리|거리|자리|무리|우리|유리|수리|도리|고리|베리|체리|메리|페리|케리|테리|프리|트리|그리|드리|브리|스리|마리)$/;
 
 const ADMIN_REGION_OR_STATION_RE =
   /^[가-힣0-9]+(?:특별시|광역시|시|군|동(?:\d+가)?|읍|면|(?<!(?:베이커|갤러|팩토|로스터|브루어|라이브러|스토리|주얼|악세서|액세서|파티세|인테|패밀|델|크|모|소|두|주|보))리|역)$/;
@@ -390,7 +390,7 @@ export function extractMemoRedactionChips(
       prefix.length >= 2 &&
       !GENERIC_EXISTING_BLDG_RE.test(prefix) &&
       !GENERIC_TENANT_CTX_RE.test(prefix) &&
-      !ADMIN_REGION_OR_STATION_RE.test(prefix)
+      !isAdminRegionOrStationToken(prefix)
     ) {
       pushChip("building", `${prefix} ${facility}`);
     }
@@ -483,10 +483,10 @@ export function buildRedactionChipsWithEntities(
         if (cleaned.replace(/\D/g, "").length < 7) continue;
       } else {
         if (cleaned.length < 2) continue;
-        if (kind === "tenant" && (GENERIC_TENANT_CTX_RE.test(compact) || GENERIC_TENANT_DESC_SUFFIX_RE.test(compact) || ADMIN_REGION_OR_STATION_RE.test(compact))) {
+        if (kind === "tenant" && (GENERIC_TENANT_CTX_RE.test(compact) || GENERIC_TENANT_DESC_SUFFIX_RE.test(compact) || isAdminRegionOrStationToken(compact))) {
           continue;
         }
-        if (kind === "building" && (GENERIC_TENANT_CTX_RE.test(compact) || ADMIN_REGION_OR_STATION_RE.test(compact))) {
+        if (kind === "building" && (GENERIC_TENANT_CTX_RE.test(compact) || isAdminRegionOrStationToken(compact))) {
           continue;
         }
         if (kind === "owner" && GENERIC_TENANT_CTX_RE.test(compact)) {

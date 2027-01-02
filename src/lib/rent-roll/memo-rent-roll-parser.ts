@@ -332,6 +332,9 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
 
   const hasJeonse = /전세/.test(text);
   const hasRentFree = /렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b/i.test(text);
+  const hasGlobalSeparateMgmt =
+    /관리비\s*별도|별도\s*관리비|관리비\s*실비/.test(text) &&
+    !/관리비\s*(?:포함|없음|0\s*원)/.test(text);
 
   // Split into meaningful clauses while preserving parentheses (e.g. "(연 1개월 렌트프리)")
   const normalized = text
@@ -444,7 +447,14 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
             ),
           );
         }
-        if (mgmtMan > 0) noteParts.push(`관리비 월 ${mgmtMan.toLocaleString('ko-KR')}만원 별도`);
+        if (mgmtMan > 0) {
+          noteParts.push(`관리비 월 ${mgmtMan.toLocaleString('ko-KR')}만원 별도`);
+        } else if (
+          /관리비\s*별도|별도\s*관리비|관리비\s*실비/.test(clause) ||
+          (hasGlobalSeparateMgmt && !/관리비\s*(?:포함|없음|0\s*원)/.test(clause))
+        ) {
+          noteParts.push('관리비 별도(미확인)');
+        }
         rows.push({
           id: `memo-lease-${rowSeq++}`,
           floor,

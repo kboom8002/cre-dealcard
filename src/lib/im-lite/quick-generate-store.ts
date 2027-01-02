@@ -775,7 +775,10 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
 
   const classifyOverviewPointLabel = (text: string, idx: number): string => {
     const s = String(text || '');
-    if (/만기|갱신|리스크|위험|공실|명도|철거|확인\s*필요/.test(s)) return '매수 전 확인 사항';
+    if (/만기\s*경과|단기\s*만기|리스크|위험|미확인|미합의|미협의|협의\s*필요|확인\s*필요|부담|미체결|미취득/.test(s)) {
+      return '매수 전 확인 사항';
+    }
+    if (/주차|승강기|엘리베이터|외관|리모델링|준공|규모/.test(s)) return '건물 제원';
     if (/수익률|월세|임대료|보증금|렌트프리|전세|현금흐름/.test(s)) return '임대 수익';
     return idx === 0 ? '핵심 입지' : idx === 1 ? '임대 수익' : '자산 요약';
   };

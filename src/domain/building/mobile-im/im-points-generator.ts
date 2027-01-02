@@ -153,17 +153,47 @@ function sanitizeGeneratedPointsForBlind(
   }));
 }
 
+function classifyImPointTopic(text: string): "spec" | "yield" | "lease" | "location" {
+  const s = String(text || "");
+  if (/수익률|월세|임대료|보증금|렌트프리|무상\s*임대|현금흐름/.test(s)) return "yield";
+  if (/전세|공실|명도|만기|퇴거|승계|철거|인허가|건축허가|토지거래허가/.test(s)) return "lease";
+  if (/주차|승강기|엘리베이터|외관|리모델링|준공|규모|연면적/.test(s)) return "spec";
+  return "location";
+}
+
 function applySeedHeadlinesToFallback(
   fallback: GeneratedImPoint[],
   seedHeadlines: string[],
   tenantPoolObjects: Array<{ tenant_name: string }>,
   isStrictBlind = false,
 ): GeneratedImPoint[] {
+  const usedFallbackIdx = new Set<number>();
   return fallback.map((pt, idx) => {
     const rawSeed = (seedHeadlines[idx] || "").trim();
     if (!rawSeed) return pt;
     if (!isStrictBlind && DEALCARD_VAGUE_TEASER_BAND_RE.test(rawSeed)) {
       return pt;
+    }
+    const seedTopic = classifyImPointTopic(rawSeed);
+    const bodyTopic = classifyImPointTopic(`${pt.title} ${pt.body}`);
+    // Claude T2-05: Keep headline and body on the same topic instead of grafting an unrelated seed headline
+    let matchedPt = pt;
+    if (seedTopic !== bodyTopic) {
+      const altIdx = fallback.findIndex(
+        (cand, ci) =>
+          !usedFallbackIdx.has(ci) &&
+          classifyImPointTopic(`${cand.title} ${cand.body}`) === seedTopic,
+      );
+      if (altIdx >= 0) {
+        matchedPt = fallback[altIdx];
+        usedFallbackIdx.add(altIdx);
+      } else {
+        // No matching fallback body exists for this seed topic; keep fallback title+body coherent together
+        usedFallbackIdx.add(idx);
+        return pt;
+      }
+    } else {
+      usedFallbackIdx.add(idx);
     }
     const polishedSeed = trimImHeadlineSafely(
       polishImCopyWithLexiconSync(rawSeed, {
@@ -173,8 +203,8 @@ function applySeedHeadlinesToFallback(
       28,
     );
     return {
-      title: polishedSeed || pt.title,
-      body: pt.body,
+      title: polishedSeed || matchedPt.title,
+      body: matchedPt.body,
     };
   });
 }
