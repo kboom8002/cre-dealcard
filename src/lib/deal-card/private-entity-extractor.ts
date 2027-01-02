@@ -34,7 +34,7 @@ const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아|제)$/;
 
 const PROTECTED_NOUN_SUFFIX_RE =
-  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도|아틀리에|까페|카페|뷔페|파르페|크레페|라떼)$/;
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|요가|스파|사우나|파스타|피자|플라자|프라자|오페라|카메라|시네마|파르마|스튜디오|오디오|라디오|아보카도|아틀리에|까페|카페|뷔페|파르페|크레페|라떼)$/;
 
 const GENERIC_CRE_ENTITY_RE =
   /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|임차인들|세입자|세입자들|들하고|하고|소유주|소유자|건물주|토지주|주인|매도인|매수인|사장님|대표님|원장님|회장님|직접|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|업무공간|상업공간|사무공간|공용공간|전용공간|주차공간|임대공간|유휴공간|생활공간|휴게공간|수납공간|여유공간|독립공간|복합공간|내부공간|외부공간|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|가까움|인접함|정면|전면|후면|측면|좌측|우측|앞쪽|뒤쪽|안쪽|바깥쪽|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|일부|절반|반만|반은|나머지|일부분|반층|전부|모두|사용중|거주중|입주중|임대중|공실중|운영중|영업중|본사|창고|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
@@ -183,6 +183,9 @@ function sanitizeEntityList(
       const compact = cleaned.replace(/\s+/g, '');
       if (compact.length < 3) continue;
       if (!/(?:대로|로|길)$/.test(compact)) continue;
+      // Claude T1-08 (R10) + IMP-039: Redact local side-streets ('~길', e.g. 연무장길, 테헤란로25길) and numbered road tokens,
+      // while sparing numberless major arterial boulevards ('서초대로', '강남대로').
+      if (!/길$/.test(compact) && !/\d/.test(compact)) continue;
       if (/^(?:도로|전면도로|인접도로|진입도로|이면도로|광대로|중로|소로|세로|대로|차도로|보도로|주도로)$/.test(compact)) continue;
       if (ROAD_CURRENCY_PARTICLE_RE.test(compact)) continue;
     }
@@ -293,9 +296,10 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     if (m[1]) tenants.push(stripKoreanParticlesExtended(m[1]));
   }
 
-  // Derive bare road names from specific road-address tokens (e.g. 연무장길 913 -> 연무장길, 테헤란로25길 37 -> 테헤란로25길)
+  // Derive local side-street ('~길', e.g. 연무장길, 테헤란로25길) names from specific road-address tokens.
+  // Claude T1-08 (R10): Do NOT emit numberless major arterial boulevards (서초대로, 강남대로) into roadNames.
   for (const addr of addresses) {
-    const roadM = addr.match(/^([가-힣]{2,12}(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?)\s+\d{1,5}(?:-\d{1,5})?$/);
+    const roadM = addr.match(/^([가-힣]{2,12}(?:(?:대로|로|길)\s*\d{1,4}(?:번)?길|길))\s+\d{1,5}(?:-\d{1,5})?$/);
     if (roadM && roadM[1]) {
       const bareRoad = roadM[1].replace(/\s+/g, '');
       if (!ROAD_CURRENCY_PARTICLE_RE.test(bareRoad)) {

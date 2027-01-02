@@ -267,7 +267,7 @@ export function finalizeDealCardCopyLine(
   }
   // ChatGPT T1-01: Do not assert "신축 가능" when memo explicitly flags build/permit feasibility as unconfirmed.
   if (
-    /(?:신축|건축|인허가|증축)\s*(?:가능\s*)?여부\s*(?:미확인|미정|불확실)|신축\s*(?:미확인|불확실|불가)|인허가\s*(?:미확정|미정|미확인)/.test(
+    /(?:신축|건축|인허가|증축)\s*(?:가능\s*)?여부\s*(?:미확인|미정|불확실)|신축\s*(?:미확인|불확실|불가)|인허가(?:가|는|도)?\s*(?:아직\s*)?(?:미확정|미정|미확인)/.test(
       opts.factContext,
     )
   ) {
@@ -340,11 +340,15 @@ export function finalizeDealCardCopyLine(
       .replace(/^잔금일(?:부터|과\s*동시에)\s*/g, '')
       .replace(/\s*수령$/g, '');
     if (/계약\s*월세|월\s*임대료|월세/.test(line) && !/무상\s*임대|렌트프리/.test(line)) {
-      const withRf = `${line}, 일부 무상임대`;
+      const withRf = `${line}, 일부 렌트프리`;
       if (Array.from(withRf).length <= DEAL_CARD_LINE_MAX) {
         line = withRf;
       }
     }
+  }
+  // ChatGPT T1-05 (R10): Strip abstract classification prefix '임대수익 구성, ' before concrete lease/rent-free facts
+  if (!opts.isHeadline) {
+    line = line.replace(/^임대수익\s*구성\s*[,·]\s*/, '').trim();
   }
   if (opts.isHeadline) {
     line = line.replace(

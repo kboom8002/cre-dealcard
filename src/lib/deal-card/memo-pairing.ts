@@ -188,8 +188,8 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     }
   }
 
-  const stationWalkMatch = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
-  const walkMatch = text.match(/도보\s*(\d{1,2})\s*분/);
+  const stationWalkMatch = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?(?:도보(?:로)?|걸어서)\s*(\d{1,2})\s*분/);
+  const walkMatch = text.match(/(?:도보(?:로)?|걸어서)\s*(\d{1,2})\s*분/);
   if (stationWalkMatch && !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(stationWalkMatch[1])) {
     facts.stationName = stationWalkMatch[1];
   }
@@ -366,9 +366,10 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.depositSummaryLabel = `현 보증금 약 ${amtKo}(확인 중)`;
   }
 
-  // F-25: Summary monthly management fee from memo (e.g. "월 관리비 수입 124만원")
+  // F-25 + R10 (Claude T2-04 & ChatGPT T2-06): Summary monthly management fee from memo
+  // Supports "월 관리비 수입 124만원", "건물 전체 관리비 월 180 별도", "건물 전체 관리비 월 124만원 별도, 월세에 미포함"
   const mgmtFeeMatch = text.match(
-    /(?:월\s*)?관리비(?:\s*수입|\s*합계)?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*만\s*원?/,
+    /(?:건물\s*전체\s*)?(?:월\s*)?관리비(?:\s*(?:수입|합계|전체))?\s*[:：]?\s*(?:월\s*)?(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*(?:만\s*원?|(?=\s*(?:별도|포함|수준|선|내외|[,/·(\n]|$)))/,
   );
   if (mgmtFeeMatch) {
     const mgmtVal = parseFloat(mgmtFeeMatch[1].replace(/,/g, ""));
@@ -1398,12 +1399,29 @@ export function parseMemoIntoCard4(
     /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|리모델링\s*부지|합필\s*신축|나대지|철거\s*후|재건축\s*부지|부지\s*매각)/.test(
       textForPosture
     );
+  // Claude T2-03/01 (R10): Explicit '임대수익형'/'수익형 빌딩' in memo takes priority over a single owner-occupied floor
+  // (e.g. "임대수익형 ... 1~4층 임대, 5층 소유주 자가사용" must stay income, NOT owner_occupied!).
+  const hasExplicitIncomePosture =
+    /(?:임대\s*수익형|수익형\s*(?:빌딩|건물|매물|근생|투자)|임대\s*수익\s*(?:목적|위주|형))/.test(
+      textForPosture,
+    ) && !/(?:단독\s*사옥|전\s*층\s*사옥|사옥\s*(?:용|형|매입|전용)|본사\s*사옥)/.test(textForPosture);
+  const hasOnlySingleFloorOwnerUse =
+    /(?:지하\s*\d?\s*층|B\d+F?|\d+\s*층)\s*(?:은|는|이|가)?\s*(?:소유주|건물주|주인|매도인)?\s*자가\s*사용/.test(
+      textForPosture,
+    ) &&
+    !/(?:단독\s*사옥|전\s*층\s*(?:사옥|자가\s*사용)|사옥\s*(?:용|형|매입|사용|추천|적합)|본사\s*사옥|직접\s*입주|통임대\s*사옥|잔금\s*시\s*전\s*층\s*(?:명도|인도))/.test(
+      textForPosture,
+    );
   const hasExplicitOwnerOccupied =
     !hasMultiLotDevNewBuild &&
+    !hasExplicitIncomePosture &&
+    !(hasOnlySingleFloorOwnerUse && hasActiveLeaseSignals) &&
     /(?:단독\s*사옥|전\s*층\s*사옥|사옥\s*(?:용|형|매입|사용|추천|적합)|자가\s*사용|본사\s*사옥|직접\s*입주|통임대\s*사옥|잔금\s*시\s*전\s*층\s*(?:명도|인도))/.test(
       textForPosture
     );
-  if (hasExplicitDevSite && !hasExplicitOwnerOccupied) {
+  if (hasExplicitIncomePosture && !hasExplicitDevSite) {
+    posture = "income";
+  } else if (hasExplicitDevSite && !hasExplicitOwnerOccupied) {
     posture = "value_add";
   } else if (hasExplicitOwnerOccupied) {
     posture = "owner_occupied";
@@ -1417,7 +1435,10 @@ export function parseMemoIntoCard4(
     !hasActiveLeaseSignals
   ) {
     posture = "value_add";
-  } else if (/사옥|자가\s*사용|본사|직접\s*입주|통임대\s*사옥/.test(textForPosture)) {
+  } else if (
+    !hasOnlySingleFloorOwnerUse &&
+    /사옥|자가\s*사용|본사|직접\s*입주|통임대\s*사옥/.test(textForPosture)
+  ) {
     posture = "owner_occupied";
   } else if (/임대|수익|월세|만실|보증금|임차/.test(textForPosture)) {
     posture = "income";
@@ -1843,7 +1864,7 @@ export function parseMemoIntoCard4(
   const hasMultiFloorRent =
     rentSumInfo.totalMonthlyRentManwon > 0 &&
     (rentSumInfo.clauseCount >= 2 || rentSumInfo.isExplicitTotal || posture === "income");
-  const stationWalkInMemo = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
+  const stationWalkInMemo = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?(?:도보(?:로)?|걸어서)\s*(\d{1,2})\s*분/);
   const parkingInMemo = text.match(/((?:자주식|기계식)\s*)?주차\s*(?:[:：]?\s*)?(?:약\s*)?(\d{1,3})\s*대/);
   const hasCompletionHandover = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(text);
 
@@ -2017,7 +2038,7 @@ export function parseMemoIntoCard4(
     if (/명도\s*(?:아직\s*안\s*끝|미완료|미합의|일정\s*미정|미정|협의)/.test(text)) {
       devPriority.push("명도 협의 진행 중·일정 확인");
     }
-    if (/인허가\s*(?:미확정|미정|확인\s*필요)/.test(text)) {
+    if (/인허가(?:가|는|도)?\s*(?:아직\s*)?(?:미확정|미정|확인\s*필요)/.test(text)) {
       devPriority.push("신축 인허가 조건 확인 필요");
     }
     const devVac = text.match(
@@ -3429,9 +3450,9 @@ export function ensureMemoLeaseConstraintsInPoints(
   const hasBuyerEvict =
     /명도\s*매수[인자]\s*(?:책임|부담)|매수[인자]\s*명도\s*(?:책임|부담)|매수[인자](?:이|가)\s*(?:해야|부담|책임|진행)/.test(text);
   const hasNoCourtSettlement = /제소전화해\s*미체결/.test(text);
-  const hasNoBuildPermit = /건축허가\s*(?:안\s*받|미취득|미승인|전|없)/.test(text);
+  const hasNoBuildPermit = /건축허가(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*받|미취득|미승인|전|없)/.test(text);
   const hasPermitUnsettled =
-    /인허가\s*(?:미확정|미정|미확인)|건축심의\s*접수\s*전/.test(text);
+    /인허가(?:가|는|도)?\s*(?:아직\s*)?(?:미확정|미정|미확인)|건축심의(?:가|는|도)?\s*접수\s*전/.test(text);
   const hasLandPermitCheck = /토지거래허가(?:구역)?\s*(?:확인|대상|필요)/.test(text);
   const ownerSelfUseUnsettledM = text.match(
     /(\d+\s*[~-]\s*\d+\s*층|\d+\s*층)[^\n,.]{0,28}(?:소유주|건물주)[^\n,.]{0,20}명도\s*(?:시기\s*)?(?:협의\s*중\s*)?미확정/,
@@ -3511,22 +3532,34 @@ export function ensureMemoLeaseConstraintsInPoints(
       if (existingRentIdx < 0) {
         const rfPhraseForRent = hasContractRf ? extractCompactRentFreePhrase(text) : "";
         const rfDurM = rfPhraseForRent.match(/(\d+(?:\.\d+)?개월)/);
-        const rfEndM = rfPhraseForRent.match(/(\((?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지\))/);
+        const rfEndM = rfPhraseForRent.match(/\(((?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지)\)/);
+        const rfFloorM = rfPhraseForRent.match(/((?:지하(?:\d+)?층|\d+층))\s*렌트프리/);
+        const rfFloorLead = rfFloorM ? `${rfFloorM[1]} ` : "";
+        const rfEndFull = rfEndM ? rfEndM[1] : "";
+        const rfEndShort = rfEndFull.replace(/^20(\d{2}년)/, "$1");
         const rfCompactTail = hasContractRf
-          ? rfDurM && rfEndM
-            ? `·렌트프리 ${rfDurM[1]}${rfEndM[1]}`
-            : rfEndM
-              ? `·렌트프리${rfEndM[1]}`
-              : rfDurM
-                ? `·렌트프리 ${rfDurM[1]}`
-                : ", 일부 렌트프리"
+          ? rfEndFull
+            ? `·${rfFloorLead}렌트프리 ${rfEndFull}`
+            : rfDurM
+              ? `·${rfFloorLead}렌트프리 ${rfDurM[1]}`
+              : ", 일부 렌트프리"
           : "";
         const mgmtTail = !hasContractRf && hasSeparateMgmtFee ? "(관리비 별도)" : "";
-        const rentLine = isPostRentFreeContractRent
+        let rentLine = isPostRentFreeContractRent
           ? `렌트프리 후 계약 월세 ${rentBand}`
           : hasContractRf
-            ? `계약 월세 합계 ${rentBand}${rfCompactTail}`
+            ? `계약 월세 ${rentBand}${rfCompactTail}`
             : `계약 월세 합계 ${rentBand}${mgmtTail}`;
+        // Claude T1-02 & ChatGPT T1-02 (R10): Keep monthly-rent + rent-free floor & end-date within 28 chars without truncating end-date
+        if (hasContractRf && rfEndFull && Array.from(rentLine).length > 28) {
+          rentLine = `월세 ${rentBand}·${rfFloorLead}렌트프리 ${rfEndFull}`;
+        }
+        if (hasContractRf && rfEndShort && Array.from(rentLine).length > 28) {
+          rentLine = `월세 ${rentBand}·${rfFloorLead}렌트프리 ${rfEndShort}`;
+        }
+        if (hasContractRf && rfEndShort && Array.from(rentLine).length > 28) {
+          rentLine = `월세 ${rentBand}·렌트프리 ${rfEndShort}`;
+        }
         nextPts[pickReplaceIndex()] = rentLine;
       } else {
         // Reconcile stale/polluted monthly rent band (e.g. 1,900만원대 vs canonical 1,800만원대)
@@ -3713,9 +3746,27 @@ export function ensureMemoLeaseConstraintsInPoints(
     }
   }
 
-  // 5) Deduplicate exact or semantic rent-duplicate points across the 3 slots (Claude T1-01 & T1-03)
+  // 5) Deduplicate exact or semantic rent-duplicate points across the 3 slots (Claude T1-01/03 & ChatGPT T1-02 R10)
+  const memoFactsForBackfill = extractMemoStructuredFacts(text);
+  const memoSpecBackfills: string[] = [];
+  if (memoFactsForBackfill.stationName && memoFactsForBackfill.subwayWalkMinutes) {
+    memoSpecBackfills.push(
+      `${memoFactsForBackfill.stationName} 도보 ${memoFactsForBackfill.subwayWalkMinutes}분${
+        memoFactsForBackfill.completionYear ? `, ${memoFactsForBackfill.completionYear}년 준공` : ""
+      }`,
+    );
+  } else if (memoFactsForBackfill.completionYear) {
+    memoSpecBackfills.push(`${memoFactsForBackfill.completionYear}년 준공 건물 컨디션`);
+  }
+  if (memoFactsForBackfill.parkingCount && memoFactsForBackfill.parkingCount >= 5) {
+    const pBand = memoFactsForBackfill.parkingCount >= 10 ? 10 : 5;
+    memoSpecBackfills.push(
+      `${memoFactsForBackfill.parkingType ? `${memoFactsForBackfill.parkingType} ` : ""}주차 ${pBand}대 이상${memoFactsForBackfill.hasElevator ? "·승강기 보유" : " 확보"}`,
+    );
+  }
   const fallbackPool = [
     ...devPermitBackfill,
+    ...memoSpecBackfills,
     hasBuyerEvict ? "전층 명도 미협의·매수인 부담" : "",
     vacancyPhrase ?? "",
     opts?.posture === "value_add"

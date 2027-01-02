@@ -313,7 +313,7 @@ export function applyLlmMemoFactsToDealCard(params: {
   }
 
   const hasPermitUnconfirmedInMemo =
-    /(?:인허가\s*(?:미확정|미정|미확인|확인\s*필요)|건축\s*허가\s*(?:미취득|미승인|안\s*받|취득\s*전|접수\s*전)|건축\s*심의\s*접수\s*전)/.test(
+    /(?:인허가(?:가|는|도)?\s*(?:아직\s*)?(?:미확정|미정|미확인|확인\s*필요)|건축\s*허가(?:가|는|도)?\s*(?:아직\s*)?(?:미취득|미승인|안\s*받|취득\s*전|접수\s*전)|건축\s*심의(?:가|는|도)?\s*접수\s*전)/.test(
       memo,
     );
   const needsDemolition =

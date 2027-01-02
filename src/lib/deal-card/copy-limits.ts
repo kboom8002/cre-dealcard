@@ -386,6 +386,55 @@ export function repairDealCardLine(
     s = stripDanglingTail(s, max);
   }
 
+  // Claude T1-02/03 (R10): Clause-level drop FIRST (preserving full '2028년 2월까지' / '2027년 9월까지'),
+  // then atomic rent-free end-date preservation before any mid-phrase word chopping.
+  // 1) If line combines two distinct facts via '·' and exceeds max, drop the trailing clause cleanly instead of leaving
+  //    broken fragments like "2층 렌트프리 2027년 9월까지·3층 절반 직접".
+  if (countDealCardChars(s) > max && s.includes('·')) {
+    const parts = s.split('·').map((p) => p.trim()).filter(Boolean);
+    const keepRfEndDate = /(?:렌트프리|무상임대)[^·,\n]{0,16}(?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지/;
+    // If trailing part itself holds the rent-free end date (e.g. "계약 월세 합계 2천만원대·렌트프리(2028년 2월까지)"),
+    // compress leading modifiers first instead of dropping the rent-free end-date clause!
+    const lastPartHasRfEndDate = keepRfEndDate.test(parts[parts.length - 1] || '');
+    if (!lastPartHasRfEndDate) {
+      while (parts.length > 1 && countDealCardChars(parts.join('·')) > max) {
+        const candidate = parts.slice(0, -1).join('·');
+        if (countDealCardChars(candidate) >= 8) {
+          parts.pop();
+        } else {
+          break;
+        }
+      }
+      const rejoined = parts.join('·');
+      if (countDealCardChars(rejoined) <= max && countDealCardChars(rejoined) >= 8) {
+        s = rejoined;
+      }
+    }
+  }
+  // 2) If line holds a rent-free end date (YYYY년 M월까지) and STILL exceeds max, trim verbose leading modifiers FIRST
+  //    (without shortening 2028년 -> 28년 when a trailing comma clause can be cleanly dropped instead).
+  if (
+    countDealCardChars(s) > max &&
+    /(?:렌트프리|무상임대)[^·,\n]{0,16}(?:20)?\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지/.test(s)
+  ) {
+    const leadTrims: Array<[RegExp, string]> = [
+      [/^계약\s*월세\s*합계\s+/, '계약 월세 '],
+      [/^계약\s*월세\s+/, '월세 '],
+      [/^월\s*임대료\s*합계\s+/, '월세 '],
+      [/^임대\s*운영\s*중이며\s*/, ''],
+      [/일부\s*임차층\s+렌트프리/, '일부 렌트프리'],
+      [/\((\d{4}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지)\)/, ' $1'],
+    ];
+    for (const [re, rep] of leadTrims) {
+      if (countDealCardChars(s) <= max) break;
+      s = s.replace(re, rep).replace(/\s+/g, ' ').trim();
+    }
+    // Only compress 2028년 -> 28년 if there is no trailing comma clause to drop cleanly
+    if (countDealCardChars(s) > max && !s.includes(',')) {
+      s = s.replace(/렌트프리\s+20(\d{2}년\s*\d{1,2}월(?:\s*(?:말|\d{1,2}일))?까지)/, '렌트프리 $1');
+    }
+  }
+
   if (countDealCardChars(s) > max) {
     let tokens = stripInnerParticles(s.split(/\s+/).filter(Boolean));
     s = tokens.join(' ');

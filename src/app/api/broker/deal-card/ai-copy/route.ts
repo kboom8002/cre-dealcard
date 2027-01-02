@@ -722,11 +722,11 @@ export async function POST(req: NextRequest) {
               : ([
                   [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미협의|미확정|협의\s*안\s*됨|미정|일정\s*미정|협의\s*필요)/, '명도 협의 필요', 'tenant'],
                 ] as Array<[RegExp, string, DealCardPointAxis]>)),
-            [/건축심의\s*접수\s*전/, '건축심의 접수 전·인허가 미확정', 'value'],
-            [/건축허가\s*(?:안\s*받|미취득|미승인|전|없)/, '건축허가 미취득·인허가 확인', 'value'],
+            [/건축심의(?:가|는|도)?\s*접수\s*전/, '건축심의 접수 전·인허가 미확정', 'value'],
+            [/건축허가(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*받|미취득|미승인|전|없)/, '건축허가 미취득·인허가 확인', 'value'],
             [/토지거래허가(?:구역)?\s*(?:확인|대상|필요)/, '토지거래허가 대상 여부 확인', 'value'],
             [/제소전화해\s*미체결/, '제소전화해 미체결·확인 필요', 'tenant'],
-            [/인허가\s*(?:미확정|미정|확인\s*필요)/, '신축 인허가 미확정·조건 확인', 'value'],
+            [/인허가(?:가|는|도)?\s*(?:아직\s*)?(?:미확정|미정|확인\s*필요)/, '신축 인허가 미확정·조건 확인', 'value'],
             [/철거비\s*매수자\s*부담/, '철거비 매수자 부담', 'value'],
             [/(?:(\d+\s*층|지하)\s*(?:은|는|이|가)?\s*공실)/, '공실 포함·현황 확인 필요', 'tenant'],
             [/전세\s*(?:승계|\d)/, '전세 계약 승계 확인', 'tenant'],
@@ -771,6 +771,22 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Claude T1-06 (R10): Surface grounded station walk ('걸어서 N분' included) + completion year ahead of abstract fillers
+      if (mergedRawFacts.stationName && mergedRawFacts.subwayWalkMinutes) {
+        const compYrPart = mergedRawFacts.completionYear
+          ? `, ${mergedRawFacts.completionYear}년 준공`
+          : '';
+        factDerivedRaw.push({
+          text: `${mergedRawFacts.stationName} 도보 ${mergedRawFacts.subwayWalkMinutes}분${compYrPart}`,
+          axis: 'location',
+        });
+      } else if (mergedRawFacts.completionYear) {
+        factDerivedRaw.push({
+          text: `${mergedRawFacts.completionYear}년 준공 건물 컨디션`,
+          axis: 'building',
+        });
+      }
+
       // 미검증 물리 스펙(통창·석재·승강기·주차·근생·간판·안정적 현금흐름)을 허위로 채우지 않는 중립 문구만 후보 보충에 사용
       const safePostureFallbacks: Record<string, Array<{ text: string; axis: DealCardPointAxis }>> = {
         income: [
@@ -778,8 +794,8 @@ export async function POST(req: NextRequest) {
           { text: '매입·임대 조건 현장 확인', axis: 'tenant' },
           { text: '입지·상권 여건 확인 가능', axis: 'location' },
           { text: '다층 수익형 활용 검토', axis: 'building' },
-          { text: '중장기 토지 보유 검토', axis: 'value' },
           { text: '층별 임대 구성 확인 가능', axis: 'yield' },
+          { text: '현장 실사·임대차 검토 가능', axis: 'value' },
         ],
         owner_occupied: hasRetainedOrPendingHandover
           ? [
@@ -935,6 +951,48 @@ export async function POST(req: NextRequest) {
               }
             }
           }
+        } else {
+          // ChatGPT T1-03 & Claude T1-04 (R10): Single Tier-3 legal condition lives ONLY in Hybrid-Replace dealNote.
+          // Never duplicate the SAME eviction/lawsuit/permit/illegal condition into points[0..2]!
+          const dnCode = factBook.dealNote?.code;
+          const isSameAsDealNote = (line: string): boolean => {
+            if (dnCode === 'eviction_unagreed') {
+              return /명도\s*(?:합의\s*전|협의\s*전|미합의|미협의|미확정)|전층\s*명도/.test(line);
+            }
+            if (dnCode === 'eviction_lawsuit') {
+              return /명도[^\n,.]{0,12}소송|소송\s*진행/.test(line);
+            }
+            if (dnCode === 'permit_pending') {
+              return /인허가\s*(?:미확정|미정|확인)|건축\s*허가\s*(?:미취득|취득\s*전)/.test(line);
+            }
+            if (dnCode === 'illegal_building') {
+              return /위반\s*건축물/.test(line);
+            }
+            return false;
+          };
+          const positiveBackfill = [
+            ...candidatePool.map((c) => finalizeLine(c.text, false)),
+            ...factDerivedRaw.map((c) => finalizeLine(c.text, false)),
+            mergedRawFacts.parkingCount && mergedRawFacts.parkingCount >= 5
+              ? `${mergedRawFacts.parkingType ? `${mergedRawFacts.parkingType} ` : ''}주차 ${mergedRawFacts.parkingCount >= 10 ? 10 : 5}대 이상${mergedRawFacts.hasElevator ? '·승강기 보유' : ' 확보'}`
+              : '',
+            mergedRawFacts.stationName && mergedRawFacts.subwayWalkMinutes
+              ? `${mergedRawFacts.stationName} 도보 ${mergedRawFacts.subwayWalkMinutes}분`
+              : '',
+            mergedRawFacts.completionYear ? `${mergedRawFacts.completionYear}년 준공 건물 컨디션` : '',
+          ].filter(
+            (t) =>
+              Boolean(t) &&
+              !isSameAsDealNote(t) &&
+              !/명도|소송|중장기\s*토지\s*보유/.test(t) &&
+              !nextPts.some((p) => p.replace(/\s+/g, '') === t.replace(/\s+/g, '')),
+          );
+          for (let slotIdx = 0; slotIdx < 3; slotIdx++) {
+            if (isSameAsDealNote(nextPts[slotIdx]) && positiveBackfill.length > 0) {
+              const rep = positiveBackfill.shift()!;
+              nextPts[slotIdx] = rep;
+            }
+          }
         }
         result.points = nextPts;
       } else {
@@ -962,8 +1020,9 @@ export async function POST(req: NextRequest) {
       }
 
       // 검증된 공공데이터 참고 후보는 Top-3 밖의 중개인 선택형 예비 칩(recommended: false)으로만 추가
+      // Claude T1-09 (R10): Enforce locked '렌트프리' terminology on reserve candidates too.
       const finalReserveCandidates: DealCardPointCandidate[] = reserveList.map((c) => ({
-        text: c.text,
+        text: c.text.replace(/무상\s*임대/g, '렌트프리'),
         axis: c.axis,
         recommended: false,
         ...(allowedSlotsMap.get(c.text)?.length
@@ -1249,19 +1308,37 @@ export async function POST(req: NextRequest) {
         typeof result.dealNote === 'string'
           ? result.dealNote.replace(/^참고:\s*/, '').replace(/\s+/g, '')
           : '';
+      const isFinalRentLine = (s: string) =>
+        /(?:계약\s*월세|월\s*임대료|월세\s*합계|월세\s*[\d,천억]+만)/.test(s) && !/전세/.test(s);
+      let seenRentFinal = false;
       for (let i = 0; i < 3; i++) {
+        // Normalize locked terminology + strip abstract prefix
+        dedupedFinal[i] = dedupedFinal[i]
+          .replace(/무상\s*임대/g, '렌트프리')
+          .replace(/^임대수익\s*구성\s*[,·]\s*/, '')
+          .trim();
         const key = dedupedFinal[i].replace(/\s+/g, '');
-        if (!seenFinal.has(key)) {
+        const isRentDup = isFinalRentLine(dedupedFinal[i]) && seenRentFinal;
+        if (!seenFinal.has(key) && !isRentDup) {
           seenFinal.add(key);
+          if (isFinalRentLine(dedupedFinal[i])) seenRentFinal = true;
           continue;
         }
         const replacement = [...reservePool, ...fallbackSpecs].find((cand) => {
-          const ck = cand.replace(/\s+/g, '');
-          return ck && !seenFinal.has(ck) && (!dealNoteCoreForDedup || ck !== dealNoteCoreForDedup);
+          const normCand = cand.replace(/무상\s*임대/g, '렌트프리').replace(/^임대수익\s*구성\s*[,·]\s*/, '').trim();
+          const ck = normCand.replace(/\s+/g, '');
+          return (
+            ck &&
+            !seenFinal.has(ck) &&
+            !(seenRentFinal && isFinalRentLine(normCand)) &&
+            (!dealNoteCoreForDedup || ck !== dealNoteCoreForDedup)
+          );
         });
         if (replacement) {
-          dedupedFinal[i] = replacement;
-          seenFinal.add(replacement.replace(/\s+/g, ''));
+          const cleanRep = replacement.replace(/무상\s*임대/g, '렌트프리').replace(/^임대수익\s*구성\s*[,·]\s*/, '').trim();
+          dedupedFinal[i] = cleanRep;
+          seenFinal.add(cleanRep.replace(/\s+/g, ''));
+          if (isFinalRentLine(cleanRep)) seenRentFinal = true;
         }
       }
       result.points = dedupedFinal;

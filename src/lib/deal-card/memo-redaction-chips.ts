@@ -33,7 +33,7 @@ const GENERIC_ROAD_NOUN_RE =
   /^(?:도로|전면도로|인접도로|진입도로|접면도로|이면도로|광대로|중로|소로|세로|접도로|왕복도로|주도로|차도로|보도로)$/;
 
 const PROTECTED_TENANT_NOUN_SUFFIX_RE =
-  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도|아틀리에|까페|카페|뷔페|파르페|크레페|라떼)$/;
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|요가|스파|사우나|파스타|피자|플라자|프라자|오페라|카메라|시네마|파르마|스튜디오|오디오|라디오|아보카도|아틀리에|까페|카페|뷔페|파르페|크레페|라떼)$/;
 
 const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아|제)$/;
@@ -298,7 +298,7 @@ export function extractMemoRedactionChips(
     if (mExpand && mExpand[0].length <= 24) {
       const cleaned = stripTrailingKoreanParticle(
         mExpand[0]
-          .replace(/(?:이라고|라고|이라는|라는|은|는|이|가|을|를|의|도|에|에서|로|으로|와|과|입점|사용|임차|운영|직영|명의)$/, "")
+          .replace(/(?:입점|사용|임차|운영|직영|명의)$/, "")
           .trim(),
       );
       if (cleaned.length >= kw.length) return cleaned;
@@ -445,6 +445,21 @@ export function extractMemoRedactionChips(
       pushChip("building", bTok);
     }
   }
+  // 5e. Proper compound building names ending with 사옥 (e.g. "루미엘사옥", "별누리브랜드사옥") — exclude generic role nouns
+  const GENERIC_SAOK_RE =
+    /^(?:단독사옥|브랜드사옥|전층사옥|본사사옥|통임대사옥|자가사옥|임대사옥|직영사옥|입주사옥|즉시입주사옥|명도사옥|인도사옥|코너사옥|대형사옥|중소형사옥|소형사옥|사옥형|사옥용|신축사옥|구축사옥|리모델링사옥|복합사옥|도심사옥)$/;
+  const PROPER_SAOK_RE =
+    /(?:^|[\s,(·/:：])([가-힣A-Za-z][가-힣A-Za-z0-9]{1,14}사옥)(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만·,/])|[^\w가-힣]|$)/g;
+  while ((m = PROPER_SAOK_RE.exec(source)) !== null) {
+    const sTok = (m[1] || "").trim();
+    if (
+      sTok.length >= 4 &&
+      !GENERIC_SAOK_RE.test(sTok) &&
+      !GENERIC_TENANT_CTX_RE.test(sTok)
+    ) {
+      pushChip("building", sTok);
+    }
+  }
 
   // 6. Contextual non-dictionary tenant brands in broker memos
   for (const tenantName of extractMemoTenantNames(source)) {
@@ -554,7 +569,14 @@ export function buildRedactionChipsWithEntities(
   };
 
   appendList(extraEntities.addresses, "jibun");
-  appendList(extraEntities.roadNames, "jibun");
+  // Claude T1-08 (R10) + IMP-039: Redact local '~길' streets (연무장길, 테헤란로25길) and numbered roads (서초대로 9982),
+  // NEVER bare major arterial boulevards without numbers (서초대로, 강남대로).
+  const numberedRoadNames = Array.isArray(extraEntities.roadNames)
+    ? extraEntities.roadNames.filter(
+        (r) => typeof r === "string" && (/\d/.test(r) || /길$/.test(r.trim())),
+      )
+    : undefined;
+  appendList(numberedRoadNames, "jibun");
   appendList(extraEntities.ownerContacts, "phone");
   appendList(extraEntities.owners, "owner");
   appendList(extraEntities.buildingNames, "building");
@@ -564,12 +586,22 @@ export function buildRedactionChipsWithEntities(
     .filter((c) => c.kind === "phone")
     .map((c) => c.token.replace(/\D/g, ""))
     .filter((d) => d.length >= 7);
-  return out.filter((c) => {
+  const normDedup = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+  return out.filter((c, idx) => {
     const compact = c.token.replace(/\s+/g, "");
     if (/^\d{2,4}$/.test(compact) && phoneDigits.some((pd) => pd.includes(compact))) {
       return false;
     }
-    return true;
+    // ChatGPT T1-01 & Claude T1-08 (R10): Merge shorter prefix/substring tokens into the longest match of the same kind
+    // (e.g. "온누리봄치" -> "온누리봄치과", "누리빛스포츠" -> "누리빛스포츠센터", "9875-92" -> "서초동 9875-92")
+    const myNorm = normDedup(c.token);
+    return !out.some(
+      (other, otherIdx) =>
+        otherIdx !== idx &&
+        other.kind === c.kind &&
+        normDedup(other.token).length > myNorm.length &&
+        normDedup(other.token).includes(myNorm),
+    );
   });
 }
 
