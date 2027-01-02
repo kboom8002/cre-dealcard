@@ -16,6 +16,8 @@ export interface StudioAiL0GuardContext {
   tone?: 'conservative' | 'balanced' | 'aggressive';
   isBlind?: boolean;
   isAllVacant?: boolean;
+  hasUnconfirmedUnits?: boolean;
+  hasUnverifiedTransit?: boolean;
   hasRetainedLease?: boolean;
   rawBuildingName?: string;
 }
@@ -239,6 +241,25 @@ export function auditStudioAiCopyL0(
       severity: 'P0',
       message: '전 층 공실 자산에 현행 임대 현금흐름 창출 문구 혼입',
       repairHint: '전 층 공실 자산은 즉시 인도·신규 임차/사옥 활용 검토로 서술하세요.',
+    });
+  }
+  if (ctx.hasUnconfirmedUnits && /(?:전\s*층\s*만실|만실\s*운영|만실|가동률\s*100%)/.test(s)) {
+    violations.push({
+      code: 'L0-AI-04',
+      severity: 'P0',
+      message: '미확인 호실이 존재하는 매물에 만실·가동률 100% 단정 표현 사용',
+      repairHint: '미확인 호실이 있으므로 "만실"·"가동률 100%"를 쓰지 말고 확인 호실과 미확인 호실을 구분해 표기하세요.',
+    });
+  }
+  if (
+    ctx.hasUnverifiedTransit &&
+    /(?:주요\s*간선도로\s*및\s*대중교통\s*인접|대중교통\s*및\s*간선도로\s*접근성이\s*확보|역세권\s*입지)/.test(s)
+  ) {
+    violations.push({
+      code: 'L0-AI-04',
+      severity: 'P0',
+      message: '교통·역세권 근거 미확보 매물에 간선도로·대중교통 인접 확정 표현 사용',
+      repairHint: '교통 근거가 없으므로 현장 실사 시 확인 필요로 정직하게 서술하세요.',
     });
   }
 

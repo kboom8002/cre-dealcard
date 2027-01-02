@@ -159,6 +159,21 @@ function resolveStudioGuardContext(
   const hasRetainedLease = Boolean(
     pickStr(overrides.monthlyRentTotal) && !/^0(?:\.0+)?(?:원|만\s*원)?$/.test(pickStr(overrides.monthlyRentTotal)),
   );
+  const rawTransitCheck = pickStr(overrides.transitInfo);
+  const hasUnverifiedTransit =
+    !rawTransitCheck || /확인\s*전|현장\s*실사/.test(rawTransitCheck);
+  const tenantRowsForGuard = Array.isArray(overrides.tenantData)
+    ? overrides.tenantData
+    : Array.isArray(buildingContext.floor_leases)
+      ? buildingContext.floor_leases
+      : [];
+  const hasUnconfirmedUnits =
+    parseStrictFlag(overrides.hasUnconfirmedUnits) ||
+    /미확인/.test(`${occStr} ${vacSigStr}`) ||
+    tenantRowsForGuard.some((r: any) => {
+      const st = String(r?.status ?? r?.lease_state ?? '').trim().toLowerCase();
+      return st === 'unconfirmed' || st === '미확인';
+    });
   return {
     posture,
     dataKey,
@@ -166,6 +181,8 @@ function resolveStudioGuardContext(
     tone,
     isBlind,
     isAllVacant,
+    hasUnconfirmedUnits,
+    hasUnverifiedTransit,
     hasRetainedLease,
     rawBuildingName: buildingName,
   };
@@ -308,6 +325,11 @@ function buildDeterministicRefinement(
   }
 
   if (dataKey === 'location' || fieldKey === 'locationCallout') {
+    if (guardCtx.hasUnverifiedTransit) {
+      return finalize(
+        `${addr} 일대의 대중교통 접근성·도로 접면 및 배후 상권 여건은 공적자료 및 현장 실사를 통해 확인이 필요합니다.`,
+      );
+    }
     if (tone === 'conservative') {
       return finalize(
         `${addr} 일대는 ${transit}을 중심으로 대중교통 및 간선도로 접근성이 확보된 권역이며, 주변 업무·상업시설과의 연계 입지를 갖추고 있습니다.`,
@@ -546,7 +568,7 @@ async function tryRefineWithSotaLlm(params: {
     TONE_GUIDELINES[tone] || TONE_GUIDELINES.balanced,
     ``,
     `[절대 준수 원칙]`,
-    `1. [중개인 현장 팩트 보존]: 중개인이 작성한 현재 초안(currentText)에 구체적 사실(임차 업종·상호, 장기계약 연수, 리모델링 이력, 명도 조건 등)이 있다면 절대 누락하지 말고 핵심 논거로 살려 문장을 다듬으세요.`,
+    `1. [중개인 현장 팩트 보존]: 중개인이 작성한 현재 초안(currentText)에 구체적 사실(임차 업종·상호, 장기계약 연수, 리모델링 이력, 명도 조건·명도 소송, 렌트프리 수익률, ㎡ 소수 둘째 자리 면적 등)이 있다면 절대 누락하거나 소수 첫째 자리로 줄이지 말고 핵심 논거로 살려 문장을 다듬으세요.`,
     `2. [암산·날조 금지]: 제공된 [본건 SSOT 제원]과 [중개인 현재 초안]에 없는 숫자(수익률 %, 금액, 평수, 거리, 연도)나 유명 프랜차이즈 상호(스타벅스, 올리브영 등)는 절대 창작하지 마세요.`,
     `3. [표준 CRE 금융 어휘 & 암묵적 페르소나]: '60대 자산가', '은퇴 부부', '법인 대표 맞춤' 등 노골적 독자 지칭을 금지하고, '세입자'→'임차인', '올수리'→'전면 리모델링', '수익 극대화/확실한 수익'→'수익성 제고/예상 현금흐름' 등 표준 CRE 용어를 사용하세요.`,
     buildImCopyLexiconPromptGuard(),

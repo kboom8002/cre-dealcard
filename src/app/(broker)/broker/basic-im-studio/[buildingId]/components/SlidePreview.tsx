@@ -1492,6 +1492,9 @@ export function SlidePreview({
       (cadastralSrc.startsWith('data:image') || cadastralSrc.startsWith('http') || cadastralSrc.startsWith('/'));
     const landRows = [
       { key: 'landArea', label: '대지면적', val: ov.landArea },
+      ...(ov.parcelListSummary && !isBlindPreview
+        ? [{ key: 'parcelListSummary', label: '구성 필지', val: ov.parcelListSummary }]
+        : []),
       { key: 'landCategory', label: '지목', val: ov.landCategory || '대' },
       { key: 'zoningInfo', label: '용도지역·지구', val: ov.zoningInfo },
       { key: 'bcrFar', label: '건폐율 / 용적률', val: ov.bcrFar },
@@ -1734,18 +1737,34 @@ export function SlidePreview({
         <div className="grid grid-cols-3 gap-2.5">
           {[
             { key: 'depositTotal', label: '총 보증금 합계', val: ov.depositTotal || '-' },
-            { key: 'monthlyRentTotal', label: '월 임대료 합계', val: ov.monthlyRentTotal || '-' },
-            { key: 'occupancyRate', label: '임대 가동률 · 공실현황', val: ov.occupancyRate || ov.vacancySignal || '100%' },
+            {
+              key: 'monthlyRentTotal',
+              label: '월 임대료 합계',
+              val: ov.monthlyRentTotal || '-',
+              sub: typeof ov.mgmtFeeTotal === 'string' && ov.mgmtFeeTotal.trim() ? ov.mgmtFeeTotal.trim() : '',
+            },
+            {
+              key: 'occupancyRate',
+              label: '임대 가동률 · 공실현황',
+              val: ov.occupancyRate || ov.vacancySignal || '확인 중',
+            },
           ].map(m => (
             <div
               key={m.key}
-              className="px-3.5 py-2 rounded-xl border flex items-center justify-between"
+              className="px-3.5 py-2 rounded-xl border flex flex-col justify-center"
               style={{ backgroundColor: `#${tokens.tint}`, borderColor: `#${tokens.line}` }}
             >
-              <span className="text-sm font-bold" style={{ color: `#${tokens.slate}` }}>{m.label}</span>
-              <span className="text-sm font-black text-[#0F172A]">
-                <InlineEditableText fieldKey={m.key} value={String(m.val)} onCommit={handleFieldCommit} />
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold" style={{ color: `#${tokens.slate}` }}>{m.label}</span>
+                <span className="text-sm font-black text-[#0F172A]">
+                  <InlineEditableText fieldKey={m.key} value={String(m.val)} onCommit={handleFieldCommit} />
+                </span>
+              </div>
+              {m.sub ? (
+                <div className="text-sm font-semibold text-[#475569] text-right mt-0.5">
+                  {m.sub}
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
@@ -1759,11 +1778,12 @@ export function SlidePreview({
               style={{ borderColor: `#${tokens.line}`, backgroundColor: `#${tokens.tint}` }}
             >
               <div
+                data-theme-lock="dark"
                 className="px-2.5 py-1.5 text-sm font-extrabold text-white flex items-center justify-between"
                 style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
               >
-                <span>층별 임대 구성</span>
-                <span className="opacity-80">{floorGroupMap.size}개 층</span>
+                <span style={{ color: '#FFFFFF' }}>층별 임대 구성</span>
+                <span style={{ color: '#E2E8F0' }}>{floorGroupMap.size}개 층</span>
               </div>
               {stackingFloors.length > 0 ? (
                 <div className="p-2 space-y-1 flex-1 flex flex-col justify-center">
@@ -1822,7 +1842,16 @@ export function SlidePreview({
             </div>
             {displayLeases.length > 0 ? (
               <div className="divide-y flex-1" style={{ borderColor: `#${tokens.line2}` }}>
-                {displayLeases.map((r: any, idx: number) => (
+                {displayLeases.map((r: any, idx: number) => {
+                  const rowNoteSummary = [
+                    String(r?.note || r?.remarks || r?.memo || '').trim(),
+                    String(r?.expiryDate || r?.expiry_date || r?.lease_end || '').trim()
+                      ? `만기 ${String(r?.expiryDate || r?.expiry_date || r?.lease_end).trim()}`
+                      : '',
+                  ]
+                    .filter((s) => s && s !== '-')
+                    .join(' · ');
+                  return (
                   <div
                     key={idx}
                     className="grid grid-cols-12 px-3 py-1 text-sm items-center"
@@ -1838,12 +1867,19 @@ export function SlidePreview({
                         {r.unitLabel || '-'}
                       </span>
                     )}
-                    <span
-                      className={`${hasUnitColumn ? 'col-span-3' : 'col-span-4'} font-bold truncate`}
-                      style={{ color: r.isVac ? `#${tokens.red}` : r.isUnconfirmed ? '#64748B' : '#0F172A' }}
-                    >
-                      {r.isUnconfirmed ? '미확인' : r.isVac ? '공실' : r.tenant}
-                    </span>
+                    <div className={`${hasUnitColumn ? 'col-span-3' : 'col-span-4'} min-w-0`}>
+                      <span
+                        className="block font-bold truncate"
+                        style={{ color: r.isVac ? `#${tokens.red}` : r.isUnconfirmed ? '#64748B' : '#0F172A' }}
+                      >
+                        {r.isUnconfirmed ? '미확인' : r.isVac ? '공실' : r.tenant}
+                      </span>
+                      {rowNoteSummary ? (
+                        <span className="block text-sm font-medium text-[#92400E] truncate" title={rowNoteSummary}>
+                          {rowNoteSummary}
+                        </span>
+                      ) : null}
+                    </div>
                     <span className="col-span-2 text-right font-mono text-[#334155]">
                       {r.areaPy != null
                         ? isBlindPreview
@@ -1858,7 +1894,8 @@ export function SlidePreview({
                       {r.rentDisplay}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
                 {isMultiRentRollPage && (
                   <div className="px-3 py-1 text-sm font-bold text-[#1E3A8A] bg-[#EFF6FF] flex items-center justify-between">
                     <span>
@@ -1880,26 +1917,28 @@ export function SlidePreview({
           </div>
         </div>
 
-        {/* Bottom Turnaround / Value-Add Strategy Banner */}
-        <div
-          className="px-3.5 py-2 rounded-xl border"
-          style={{ backgroundColor: `#${tokens.accentT}`, borderColor: `#${tokens.accent}` }}
-        >
-          <div className="text-sm font-extrabold" style={{ color: `#${tokens.ink}` }}>
-            <InlineEditableText
-              fieldKey="stabilizedYieldTitle"
-              value={String(ov.stabilizedYieldTitle || '매입 후 임대차 재구성(Value-Add) 전략')}
-              onCommit={handleFieldCommit}
-            />
+        {/* Bottom Turnaround / Value-Add Strategy Banner (hidden when both strategy & notes are empty — Claude T2-14 R8) */}
+        {(String(ov.turnaroundStrategy || '').trim() || String(ov.rentrollNotes || '').trim()) ? (
+          <div
+            className="px-3.5 py-2 rounded-xl border"
+            style={{ backgroundColor: `#${tokens.accentT}`, borderColor: `#${tokens.accent}` }}
+          >
+            <div className="text-sm font-extrabold" style={{ color: `#${tokens.ink}` }}>
+              <InlineEditableText
+                fieldKey="stabilizedYieldTitle"
+                value={String(ov.stabilizedYieldTitle || '매입 후 임대차 재구성(Value-Add) 전략')}
+                onCommit={handleFieldCommit}
+              />
+            </div>
+            <div className="text-sm font-medium text-[#1E293B] truncate mt-0.5">
+              <InlineEditableText
+                fieldKey="turnaroundStrategy"
+                value={String(ov.turnaroundStrategy || ov.rentrollNotes || '')}
+                onCommit={handleFieldCommit}
+              />
+            </div>
           </div>
-          <div className="text-sm font-medium text-[#1E293B] truncate mt-0.5">
-            <InlineEditableText
-              fieldKey="turnaroundStrategy"
-              value={String(ov.turnaroundStrategy || ov.rentrollNotes || '')}
-              onCommit={handleFieldCommit}
-            />
-          </div>
-        </div>
+        ) : null}
       </div>
     );
   };
@@ -1912,7 +1951,7 @@ export function SlidePreview({
     const yieldSpread =
       Number.isFinite(rawStabNum) && Number.isFinite(rawBaseNum) ? rawStabNum - rawBaseNum : 0;
 
-    const roneSeries = enrichment?.regionalLandPriceRates as
+    const roneSeries = (enrichment?.regionalLandPriceRates || ov.regionalLandPriceRates) as
       | {
           regionName?: string;
           points?: Array<{ year: string | number; ratePct: number }>;
@@ -1988,7 +2027,8 @@ export function SlidePreview({
               </div>
               {ov.rentFreeEffectiveYield ? (
                 <div className="text-sm font-bold mt-1" style={{ color: '#FDE68A' }}>
-                  렌트프리 반영 시 {String(ov.rentFreeEffectiveYield)}
+                  {String(ov.rentFreeYieldLabel || '렌트프리 반영 시')} {String(ov.rentFreeEffectiveYield)}
+                  {ov.rentFreeSteadyStateYield ? ` · 2년차부터 ${String(ov.rentFreeSteadyStateYield)}` : ''}
                 </div>
               ) : null}
               <div className="text-sm mt-1" style={{ color: '#E2E8F0' }}>연 임대료 ÷ (매매가 − 보증금)</div>

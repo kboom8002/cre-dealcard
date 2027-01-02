@@ -34,7 +34,10 @@ import { buildYieldSetFromBody } from '../mobile-im/yield-set';
 import { projectImDisplaySnapshot } from '../mobile-im/im-snapshot-projector';
 import {
   computeRentFreeEffectiveYieldSummary,
+  summarizeRentRollContracts,
 } from '@/lib/rent-roll/summarize-contracts';
+import { walkMinutesOf } from '../mobile-im/pptx/location-poi-selector';
+import { getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
 
 const STUDIO_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isStudioUuid = (val: unknown): val is string =>
@@ -248,6 +251,14 @@ export function buildBasicImSlideDefaults(
   const rentFreeEffectiveYield = hasStudioEffectiveRf
     ? `${studioRfSummary.effectiveYieldPct!.toFixed(2)}%`
     : '';
+  const rentFreeYieldLabel = hasStudioEffectiveRf ? studioRfSummary.yieldRowLabel : '';
+  const rentFreeSteadyStateYield =
+    hasStudioEffectiveRf &&
+    studioRfSummary.hasMixedRecurrence &&
+    studioRfSummary.steadyStateYieldPct != null &&
+    Math.abs(studioRfSummary.steadyStateYieldPct - studioRfSummary.effectiveYieldPct!) >= 0.01
+      ? `${studioRfSummary.steadyStateYieldPct.toFixed(2)}%`
+      : '';
 
   const capRateStabilized = fin.stabilizedYield
     ? `${Number(fin.stabilizedYield).toFixed(2)}%`
@@ -268,18 +279,57 @@ export function buildBasicImSlideDefaults(
   const parkElevStr = imSnapshot.parkingElevatorRow ? imSnapshot.parkingElevatorRow[1] : '';
 
   const nearestStation = poi.nearestStation;
+  const hasVerifiedTransit = Boolean(nearestStation?.name || ssot.station_name || ssot.station_walk_min);
   const transitStr = nearestStation?.name
-    ? `${(() => { const ps = parseStationName(nearestStation.name); return formatStationLabel(ps.name, ps.lines); })()} 도보 ${nearestStation.walkMinutes ?? Math.max(1, Math.round((nearestStation.distanceM ?? 400) / 80))}분${nearestStation.distanceM ? ` (약 ${nearestStation.distanceM}m)` : ''}`
+    ? `${(() => { const ps = parseStationName(nearestStation.name); return formatStationLabel(ps.name, ps.lines); })()} 도보 ${nearestStation.walkMinutes ?? walkMinutesOf(nearestStation.distanceM ?? 400)}분${nearestStation.distanceM ? ` (약 ${nearestStation.distanceM}m)` : ''}`
     : (ssot.station_name
       ? `${ssot.station_name} 도보 ${ssot.station_walk_min ?? 5}분`
-      : (ssot.station_walk_min ? `지하철역 도보 ${ssot.station_walk_min}분 역세권` : '주요 간선도로 및 대중교통 인접'));
+      : (ssot.station_walk_min ? `지하철역 도보 ${ssot.station_walk_min}분 역세권` : '대중교통 확인 전 · 현장 실사 시 확인'));
 
   const rawAddressStr = ssot.road_address || ssot.address || docBody.resolved_address || docBody.address || '';
   const rawJibunStr = ssot.jibun_address || enrichment.landUsePlan?.jibunAddress || '';
+  // ChatGPT T2-03 & Claude T2-07 (R8): Preserve multi-lot jibun & individual parcel 2-decimal areas across Studio slides 1·3·4·5
+  const rawParcels: Array<Record<string, any>> = Array.isArray(docBody.parcels) && docBody.parcels.length > 0
+    ? docBody.parcels
+    : Array.isArray(ssot.parcels) && ssot.parcels.length > 0
+      ? ssot.parcels
+      : [];
+  const multiParcelJibunList = rawParcels
+    .map((p) => String(p?.jibun || p?.address || '').trim())
+    .filter(Boolean);
+  const multiParcelDetailSummary = rawParcels.length >= 2
+    ? rawParcels
+        .map((p) => {
+          const jb = String(p?.jibun || p?.address || '').trim();
+          const aSqm = Number(p?.areaM2 ?? p?.areaSqm ?? p?.area_sqm ?? 0);
+          return jb
+            ? aSqm > 0
+              ? `${jb} (${aSqm.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡)`
+              : jb
+            : '';
+        })
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const detailedCoverAddress = (() => {
+    const baseRoad = rawAddressStr.trim();
+    const baseJibun = rawJibunStr.trim();
+    if (multiParcelJibunList.length >= 2) {
+      const lotsText = multiParcelJibunList.join(', ');
+      if (baseRoad && !baseRoad.includes(multiParcelJibunList[1])) {
+        return `${lotsText} (${baseRoad})`;
+      }
+      return lotsText;
+    }
+    if (baseJibun && baseRoad && baseJibun !== baseRoad) {
+      return `${baseJibun} (${baseRoad})`;
+    }
+    return baseJibun || baseRoad;
+  })();
   const addressStr = dp.hideAddressDetail
     ? imSnapshot.addressDisplay || maskImAddressToDong(rawAddressStr || rawJibunStr, dp)
-    : rawAddressStr;
-  const jibunStr = dp.hideAddressDetail ? '' : rawJibunStr;
+    : detailedCoverAddress;
+  const jibunStr = dp.hideAddressDetail ? '' : (multiParcelJibunList.length >= 2 ? multiParcelJibunList.join(', ') : rawJibunStr);
   const publicBuildingName = dp.hideBuildingName
     ? formatImPublicTitle(buildingName, dp)
     : buildingName;
@@ -462,6 +512,57 @@ export function buildBasicImSlideDefaults(
         : officialPriceStr
       : '';
 
+  // ChatGPT T2-05/08 & Claude T2-09/14 (R8): Honest unconfirmed occupancy, mgmt fee, non-duplicated Slide 2 lead, and R-ONE fallback
+  const studioLeaseList = Array.isArray(rawLeases) ? rawLeases : [];
+  const studioLeaseSummary = studioLeaseList.length > 0 ? summarizeRentRollContracts(studioLeaseList) : null;
+  const studioUnconfirmedCount = studioLeaseSummary?.unconfirmedUnitCount ?? 0;
+  const studioConfirmedCount = studioLeaseSummary?.confirmedUnitCount ?? 0;
+  const studioTotalUnits = studioLeaseSummary?.totalUnitCount ?? studioLeaseList.length;
+  const studioMgmtFeeManwon = (() => {
+    const rowSum = studioLeaseList.reduce((acc: number, r: any) => {
+      const m = Number(
+        r?.mgmtFeeManwon ?? r?.mgmt_fee_manwon ?? r?.maintenanceFeeManwon ?? r?.maintenance_fee_manwon ?? 0,
+      );
+      return acc + (Number.isFinite(m) && m > 0 ? m : 0);
+    }, 0);
+    if (rowSum > 0) return Math.round(rowSum * 10) / 10;
+    const est = Number(docBody.estimated_monthly_mgmt_fee_manwon ?? ssot.estimated_monthly_mgmt_fee_manwon ?? 0);
+    return Number.isFinite(est) && est > 0 ? Math.round(est * 10) / 10 : 0;
+  })();
+  const studioOccupancyDisplay =
+    studioUnconfirmedCount > 0
+      ? `확인 ${studioConfirmedCount}/${studioTotalUnits}호실 (미확인 ${studioUnconfirmedCount})`
+      : ssot.occupancy_pct != null
+        ? `${Number(Number(ssot.occupancy_pct).toFixed(1))}%`
+        : ssot.vacancy_pct != null
+          ? `${Number((100 - Number(ssot.vacancy_pct)).toFixed(1))}%`
+          : '확인 중';
+  const studioVacancySignal =
+    studioUnconfirmedCount > 0
+      ? `확인 ${studioConfirmedCount}/${studioTotalUnits}호실 (미확인 ${studioUnconfirmedCount}호실)`
+      : hero.vacancySignal ||
+        ssot.vacancy_signal ||
+        (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '임대 현황 확인 중');
+  const studioConciseLead = (() => {
+    const hookRaw = typeof hero.hookText === 'string' ? hero.hookText.trim() : '';
+    if (hookRaw && hookRaw !== (invPoints[0] || '').trim()) return hookRaw;
+    const summaryBits = [
+      addressStr || publicBuildingName,
+      askEokStr ? `매매 희망가 ${askEokStr}` : '',
+      capRateBase ? `실투자 수익률 ${capRateBase}` : '',
+      rentFreeEffectiveYield
+        ? `${rentFreeYieldLabel || '렌트프리 반영 시'} ${rentFreeEffectiveYield}${rentFreeSteadyStateYield ? ` · 2년차부터 ${rentFreeSteadyStateYield}` : ''}`
+        : '',
+    ].filter(Boolean);
+    return summaryBits.join(' · ') || handoverNoteStr || `${publicBuildingName} 매각 투자 요약`;
+  })();
+  const studioRoneSeries =
+    enrichment.regionalLandPriceRates ??
+    getRegionalLandPriceRateSeries({
+      pnu: ssot.pnu || docBody.pnu || enrichment.landUsePlan?.pnu,
+      address: rawJibunStr || rawAddressStr || ssot.area_signal,
+    });
+
   return {
     cover: {
       title: formatImPublicTitle(
@@ -471,6 +572,7 @@ export function buildBasicImSlideDefaults(
       subtitle: docBody.subtitle || ssot.main_use || ssot.asset_type || '상업용 빌딩 매각 투자설명서',
       askingPrice: askEokStr,
       address: addressStr,
+      ...(multiParcelDetailSummary && !dp.hideAddressDetail ? { parcelListSummary: multiParcelDetailSummary } : {}),
       landArea: displayLandArea,
       grossArea: displayGrossArea,
       date: new Date().toISOString().slice(0, 10),
@@ -482,18 +584,18 @@ export function buildBasicImSlideDefaults(
       officeAddress,
     },
     highlights: {
-      leadSentence: maskStudioProse(
-        hero.hookText || invPoints[0] || handoverNoteStr || `${addressStr || publicBuildingName} 핵심 수익형 빌딩 매각 요약`,
-      ),
+      leadSentence: maskStudioProse(studioConciseLead),
       keyInvestmentPoint: maskStudioProse(invPoints[0] || hero.keyInvestmentPoint || `${transitStr} 입지 및 임대수익 구조`),
       investmentPoint2: maskStudioProse(invPoints[1] || (zoningStr ? `${zoningStr} · 대지 ${landPy ? `${landPy}평` : '-'} / 연면적 ${grossPy ? `${grossPy}평` : '-'}` : '')),
       investmentPoint3: maskStudioProse(invPoints[2] || handoverNoteStr || (capRateBase ? `연 수익률 ${capRateBase} (보증금 제외)${capRateStabilized ? ` → 기대 ${capRateStabilized}` : ''}` : '')),
       askingPrice: askEokStr,
       grossYield: capRateBase,
       capRateBase,
-      ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield } : {}),
+      ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield, rentFreeYieldLabel } : {}),
+      ...(rentFreeSteadyStateYield ? { rentFreeSteadyStateYield } : {}),
       stabilizedYield: capRateStabilized,
-      vacancySignal: hero.vacancySignal || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '임대 현황 확인 중'),
+      vacancySignal: studioVacancySignal,
+      ...(studioUnconfirmedCount > 0 ? { hasUnconfirmedUnits: true } : {}),
       landArea: displayLandArea,
       grossArea: displayGrossArea,
     },
@@ -501,7 +603,8 @@ export function buildBasicImSlideDefaults(
       buildingName: dp.hideBuildingName
         ? publicBuildingName
         : (String(ssot.building_name || '').trim() || buildingName),
-      address: jibunStr && addressStr && jibunStr !== addressStr ? `${addressStr} (${jibunStr})` : addressStr,
+      address: addressStr,
+      ...(multiParcelDetailSummary && !dp.hideAddressDetail ? { parcelListSummary: multiParcelDetailSummary } : {}),
       landArea: displayLandArea,
       grossArea: displayGrossArea,
       archArea: displayArchArea,
@@ -530,19 +633,24 @@ export function buildBasicImSlideDefaults(
           : '',
       rightCallout: invPoints.length > 0
         ? invPoints.map((p: string) => `• ${formatImPublicTitle(p, dp)}`).join('\n')
-        : (ssot.rights_analysis || '• 역세권 가시성 및 임차 수요 구간'),
+        : (ssot.rights_analysis || '• 상세 임대차·물리 제원은 현장 실사 확인 필요'),
     },
     location: {
       address: addressStr,
       transitInfo: transitStr,
       roadInfo: ssot.road_condition || enrichment.landUsePlan?.roadCondition || '접면도로 현황 공부 확인 예정',
-      areaInfo: ssot.area_signal ? `${ssot.area_signal} 핵심 상업·업무 권역` : '역세권 배후 상업·업무 권역',
-      locationCallout: brokerExtras.location_note || `${transitStr} 중심 배후 오피스·주거 수요 입지`,
+      areaInfo: ssot.area_signal ? `${ssot.area_signal} 입지 여건 (현장 확인)` : '인근 상권·배후 현황 확인 전',
+      locationCallout:
+        brokerExtras.location_note ||
+        (hasVerifiedTransit
+          ? `${transitStr} 접근 여건을 바탕으로 인근 배후 수요를 검토할 수 있는 입지입니다.`
+          : '교통 접근성 및 배후 상권은 공적자료 및 현장 실사를 통해 확인이 필요합니다.'),
       mapImageUrl: docBody.mapImageUrl || '',
       coordinates: docBody.coordinates || ssot.coordinates || null,
     },
     land: {
       landArea: displayLandArea,
+      ...(multiParcelDetailSummary && !dp.hideAddressDetail ? { parcelListSummary: multiParcelDetailSummary } : {}),
       landCategory: ssot.land_category || br.jimok || '대',
       zoningInfo: zoningStr,
       bcrFar: bcrFarStr,
@@ -563,9 +671,13 @@ export function buildBasicImSlideDefaults(
     },
     rentroll: {
       monthlyRentTotal: monthlyRentManwon > 0 ? `${monthlyRentManwon.toLocaleString()}만 원/월` : '',
+      ...(studioMgmtFeeManwon > 0
+        ? { mgmtFeeTotal: `관리비 별도 ${studioMgmtFeeManwon.toLocaleString('ko-KR')}만 원/월` }
+        : {}),
       depositTotal: depositManwon > 0 ? `${depositManwon.toLocaleString()}만 원` : '',
-      occupancyRate: ssot.occupancy_pct != null ? `${Number(Number(ssot.occupancy_pct).toFixed(1))}%` : (ssot.vacancy_pct != null ? `${Number((100 - Number(ssot.vacancy_pct)).toFixed(1))}%` : '확인 중'),
-      vacancySignal: ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '층별 임대 현황 참조'),
+      occupancyRate: studioOccupancyDisplay,
+      vacancySignal: studioVacancySignal,
+      ...(studioUnconfirmedCount > 0 ? { hasUnconfirmedUnits: true } : {}),
       turnaroundStrategy: Array.isArray(brokerExtras.post_acquisition_plan)
         ? brokerExtras.post_acquisition_plan.join('\n')
         : (docBody.turnaround_plan?.summary || ''),
@@ -573,7 +685,7 @@ export function buildBasicImSlideDefaults(
         ? `매입 후 전략 — 전환 시 기대수익률 ${capRateStabilized}`
         : '층별 임대차 현황 및 가치 개선 포인트',
       rentrollNotes: docBody.rentroll_notes || '',
-      tenantData: Array.isArray(rawLeases) ? rawLeases : [],
+      tenantData: studioLeaseList,
     },
     yield: {
       askingPrice: askEokStr,
@@ -583,7 +695,9 @@ export function buildBasicImSlideDefaults(
           ? `${formatManwonKoConstitution(annualRentManwon)}/년 (월 ${monthlyRentManwon.toLocaleString('ko-KR')}만 원)`
           : '',
       capRateBase,
-      ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield } : {}),
+      ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield, rentFreeYieldLabel } : {}),
+      ...(rentFreeSteadyStateYield ? { rentFreeSteadyStateYield } : {}),
+      ...(studioRoneSeries ? { regionalLandPriceRates: studioRoneSeries } : {}),
       capRateStabilized,
       pricePerPyeong:
         unitPriceManwon > 0
