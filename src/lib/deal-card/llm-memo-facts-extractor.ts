@@ -12,14 +12,26 @@ import { z } from 'zod';
 import { callLLM } from '@/ai/llm-client';
 import { getModel } from '@/ai/model-selector';
 import { ExtractedPrivateEntitiesSchema } from './private-entity-extractor';
-export {
+import {
   applyLlmMemoFactsToDealCard,
+  hasExplicitNegativeEvictionInMemo,
+  isCompletionYearNewBuildOnlyMemo,
   type LlmMemoConstraints,
   type LlmMemoRentFree,
   type LlmMemoStation,
   type LlmMemoStructuredFacts,
   type LlmMemoVacancy,
 } from './llm-memo-facts-reconciler';
+export {
+  applyLlmMemoFactsToDealCard,
+  hasExplicitNegativeEvictionInMemo,
+  isCompletionYearNewBuildOnlyMemo,
+  type LlmMemoConstraints,
+  type LlmMemoRentFree,
+  type LlmMemoStation,
+  type LlmMemoStructuredFacts,
+  type LlmMemoVacancy,
+};
 
 export const LlmMemoVacancySchema = z.object({
   floor: z.string().trim().min(1).max(20),
@@ -121,13 +133,13 @@ const MEMO_AUDIT_SYSTEM_PROMPT = [
   '   - ownerContacts: 숫자 7자리 이상 전화번호',
   '   - exactAmounts: 층별 정밀 보증금/월세/전세 원문("월 210만원", "전세 8천만원")',
   '2) facts:',
-  '   - posture: 다필지·대지면적·용적률·철거·신축부지면 "value_add"(사옥이라는 단어가 함께 있어도 개발 목적이면 value_add), 사옥 실사용·입주 목적이면 "owner_occupied", 그 외 임대수익이면 "income"',
+  '   - posture: 다필지·대지면적·용적률·철거·신축부지면 "value_add"(사옥이라는 단어가 함께 있어도 개발 목적이면 value_add. 단, "2018년 신축"·"신축 5년차"·"신축급"처럼 이미 지어진 기존 건물의 준공연도 표현은 개발부지가 아니므로 B1~10F 등 층수가 있으면 "income" 또는 "owner_occupied"로 분류), 사옥 실사용·입주 목적이면 "owner_occupied", 그 외 임대수익이면 "income"',
   '   - use: 개발/신축부지는 "신축·개발 부지", 과반 의료가 아니면 "메디컬빌딩" 금지',
   '   - 모든 금액 단위는 만원(1억=10000). explicitTotalDepositManwon은 메모에 총/합/합계 보증금(전세 포함)이 명시됐을 때만 기재(개별 층 합산 금지!).',
   '   - explicitTotalMonthlyRentManwon은 계약 월세 총액(만원), currentMonthlyRentManwon은 렌트프리 등으로 현재 실제 수취하는 월세가 따로 적혀 있을 때만 기재.',
   '   - rentFree: 메모에 없으면 반드시 null. 있으면 {"months":1.5,"recurrence":"annual|first_year|one_time|unspecified","scope":"all|partial|unspecified","stage":"contracted|proposed","endDateText":null}. 공실 신규 임차인에게 제시·협의 중인 조건은 stage:"proposed", 기존 계약 약정은 stage:"contracted".',
   '   - vacancies: "일부/절반/후면/전면/호실 일부"가 있을 때만 "partial_floor", "2층 58평 공실"처럼 해당 층 자체면 "full_floor", 미확인이면 "unconfirmed".',
-  '   - constraints: 원문에 명시된 명도 미합의/철거 예정/철거 미확정/매수인 명도 부담/승계 임차 만기만 true/문자열로 기재.',
+  '   - constraints: evictionUnagreed는 원문에 "미합의/합의 전/협의 안 됨/입주 불가/소송 중" 등 명시적 부정어가 있을 때만 true("매도인 명도 조건", "명도 협의 중 및 완료", "잔금 시 명도", "명도 협의 가능"은 반드시 false!). 철거 예정/철거 미확정/매수인 명도 부담/승계 임차 만기만 원문에 명시된 대로 기재.',
   '   - station: 원문에 "도보" 단어가 명시됐을 때만 hasExplicitWalkWord:true.',
 ].join('\n');
 
@@ -251,7 +263,18 @@ export async function extractDealCardMemoAuditWithLlm(
     const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return null;
     const parsedJson = JSON.parse(jsonMatch[0]) as unknown;
-    return salvageDealCardMemoAuditJson(parsedJson);
+    const salvaged = salvageDealCardMemoAuditJson(parsedJson);
+    if (!salvaged) return null;
+    if (!hasExplicitNegativeEvictionInMemo(source)) {
+      salvaged.facts.constraints.evictionUnagreed = false;
+    }
+    if (salvaged.facts.posture === 'value_add' && isCompletionYearNewBuildOnlyMemo(source)) {
+      salvaged.facts.posture = /사옥|자가\s*사용/.test(source) ? 'owner_occupied' : 'income';
+      if (salvaged.facts.use && /신축|개발/.test(salvaged.facts.use)) {
+        salvaged.facts.use = null;
+      }
+    }
+    return salvaged;
   } catch {
     return null;
   }

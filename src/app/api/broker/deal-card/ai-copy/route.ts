@@ -33,10 +33,14 @@ import {
 } from '@/lib/deal-card/blind-guard';
 import {
   finalizeDealCardCopyLine,
+  isPointRedundantWithHeadline,
   selectNonRedundantDealCardPoints,
 } from '@/lib/deal-card/ai-copy-finalize';
 import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
-import { ensureMemoLeaseConstraintsInPoints } from '@/lib/deal-card/memo-pairing';
+import {
+  bandPublicSpecClauseForBlindCard,
+  ensureMemoLeaseConstraintsInPoints,
+} from '@/lib/deal-card/memo-pairing';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import {
   bandExactAreaTokensInPublicPoint,
@@ -53,6 +57,12 @@ import {
   type DealCardMemoAuditLlm,
   type LlmMemoStructuredFacts,
 } from '@/lib/deal-card/llm-memo-facts-extractor';
+import {
+  formatSellerHandoverBenefitLine,
+  hasExplicitNegativeEvictionInMemo,
+  hasSellerResponsibleHandoverInMemo,
+  isCompletionYearNewBuildOnlyMemo,
+} from '@/lib/deal-card/llm-memo-facts-reconciler';
 import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
 import { getCapRateBenchmark } from '@/domain/ontology/market-defaults';
@@ -227,11 +237,17 @@ export async function POST(req: NextRequest) {
       input.region?.trim() || publicEnrichment?.facts.regionDongLabel || '';
     let effectiveUse = input.use?.trim() || '';
     let effectivePosture = input.posture;
+    const isGenericInputUse =
+      !effectiveUse ||
+      /^(?:임대수익형\s*건물|임대형\s*빌딩|개발·리모델링\s*건물|사옥용\s*건물|상업용\s*빌딩)$/.test(
+        effectiveUse,
+      );
     if (
       llmFacts?.posture === 'value_add' &&
+      !isCompletionYearNewBuildOnlyMemo(rawAuditMemo) &&
       (llmFacts.constraints.demolitionPlanned ||
         llmFacts.constraints.demolitionUnconfirmed ||
-        /(?:신축|철거|재건축|개발\s*(?:용|부지)|나대지)/.test(rawAuditMemo))
+        /(?:신축[·\s/]*개발|신축\s*(?:용\s*)?부지|철거|재건축|개발\s*(?:용|부지)|나대지)/.test(rawAuditMemo))
     ) {
       effectivePosture = 'value_add';
       effectiveUse = '신축·개발 부지';
@@ -241,6 +257,13 @@ export async function POST(req: NextRequest) {
       !(llmFacts.use.includes('메디컬') && !/메디컬\s*빌딩|의원.*과반/.test(rawAuditMemo))
     ) {
       effectiveUse = llmFacts.use.trim();
+    } else if (
+      isGenericInputUse &&
+      effectivePosture !== 'value_add' &&
+      publicEnrichment?.ledgerTrusted &&
+      publicEnrichment.facts.mainUseLabel
+    ) {
+      effectiveUse = publicEnrichment.facts.mainUseLabel;
     }
 
     const regionText = String(effectiveRegion || '');
@@ -274,7 +297,11 @@ export async function POST(req: NextRequest) {
         mergedRawFacts.estimatedDepositManwon = llmFacts.explicitTotalDepositManwon;
       }
       const constraintNotes: string[] = [];
-      if (llmFacts.constraints.evictionUnagreed) constraintNotes.push('전층 명도 미합의');
+      if (llmFacts.constraints.evictionUnagreed && hasExplicitNegativeEvictionInMemo(rawAuditMemo)) {
+        constraintNotes.push('전층 명도 미합의');
+      } else if (hasSellerResponsibleHandoverInMemo(rawAuditMemo)) {
+        constraintNotes.push(formatSellerHandoverBenefitLine(rawAuditMemo));
+      }
       if (llmFacts.constraints.demolitionPlanned) constraintNotes.push('기존 건물 철거 예정');
       if (llmFacts.constraints.demolitionUnconfirmed) constraintNotes.push('명도·철거 일정 미확정');
       if (llmFacts.constraints.buyerEvictionBurden) constraintNotes.push('명도 매수인 부담');
@@ -458,7 +485,7 @@ export async function POST(req: NextRequest) {
       const pushCandidate = (rawText: string | undefined, rawAxis: unknown, preferredRec: boolean) => {
         const finalized = finalizeLine(rawText, false);
         if (!finalized) return;
-        const key = finalized.replace(/\s+/g, '');
+        const key = finalized.replace(/[\s·,()]+/g, '');
         if (usedKeys.has(key)) return;
         usedKeys.add(key);
         const idx = candidatePool.length;
@@ -550,10 +577,22 @@ export async function POST(req: NextRequest) {
       // Extract explicit posture-specific constraints from memo BEFORE neutral fallback fillers
       if (memoSummaryRaw) {
         if (input.posture === 'value_add') {
+          const sellerHandoverSource = rawAuditMemo || memoSummaryRaw;
+          const hasPositiveSellerHandover = hasSellerResponsibleHandoverInMemo(sellerHandoverSource);
+          if (hasPositiveSellerHandover) {
+            factDerivedRaw.push({
+              text: formatSellerHandoverBenefitLine(sellerHandoverSource),
+              axis: 'tenant',
+            });
+          }
           const devConstraintChecks: Array<[RegExp, string, DealCardPointAxis]> = [
             [/명도[^\n,.]{0,24}소송|소송\s*중|명도\s*소송/, '명도 미해결·일부 소송 진행 중', 'tenant'],
             [/명도\s*매수[인자]\s*(?:책임|부담)|매수[인자]\s*명도\s*(?:책임|부담)|매수[인자](?:이|가)\s*(?:해야|부담|책임)/, '명도 미협의·매수인 부담', 'tenant'],
-            [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미협의|미확정|협의\s*안\s*됨|미정|일정\s*미정|협의)/, '명도 협의 필요', 'tenant'],
+            ...(hasPositiveSellerHandover
+              ? []
+              : ([
+                  [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미협의|미확정|협의\s*안\s*됨|미정|일정\s*미정|협의\s*필요)/, '명도 협의 필요', 'tenant'],
+                ] as Array<[RegExp, string, DealCardPointAxis]>)),
             [/건축심의\s*접수\s*전/, '건축심의 접수 전·인허가 미확정', 'value'],
             [/건축허가\s*(?:안\s*받|미취득|미승인|전|없)/, '건축허가 미취득·인허가 확인', 'value'],
             [/토지거래허가(?:구역)?\s*(?:확인|대상|필요)/, '토지거래허가 대상 여부 확인', 'value'],
@@ -675,7 +714,7 @@ export async function POST(req: NextRequest) {
       // 'broker' is reserved strictly for points manually edited by the broker in Card4ConfirmCard.
       if (hasVerifiedPublicFacts && result.points) {
         result.pointProvenance = result.points.map((pt) => {
-          if (/보증금|월세|전세|렌트프리|무상임대|공실|명도|인허가|재계약/.test(pt)) {
+          if (/보증금|월세|월\s*임대료|임대수익|전세|렌트프리|무상임대|공실|명도|인허가|재계약/.test(pt)) {
             return 'ai';
           }
           const groundedInFull = !isDisqualifiedDealCardStrength(pt, prompt.factContext);
@@ -697,11 +736,21 @@ export async function POST(req: NextRequest) {
       const existingCandidateKeys = new Set(
         [...recommendedList, ...reserveList].map((c) => c.text.replace(/\s+/g, '')),
       );
+      const topPtsHasParking = (result.points ?? []).some((p) => /주차/.test(p));
+      const topPtsHasElevator = (result.points ?? []).some((p) => /승강기|엘리베이터/.test(p));
       if (publicEnrichment?.ledgerTrusted) {
         for (const pubCand of publicEnrichment.verifiedCandidates) {
-          const maskedPub = cleanBlindPoints([pubCand.text])[0] || '';
+          const bandedPub = bandPublicSpecClauseForBlindCard(pubCand.text, {
+            isDevSite: isDevSiteAsset,
+          });
+          const maskedPub = cleanBlindPoints([bandedPub])[0] || '';
           const repairedPub = repairDealCardLine(maskedPub);
           if (!repairedPub) continue;
+          const isRedundantParkingOnly =
+            topPtsHasParking && /주차/.test(repairedPub) && !/승강기|코너|역세권/.test(repairedPub);
+          const isRedundantElevatorOnly =
+            topPtsHasElevator && /승강기/.test(repairedPub) && !/주차|코너|역세권/.test(repairedPub);
+          if (isRedundantParkingOnly || isRedundantElevatorOnly) continue;
           const k = repairedPub.replace(/\s+/g, '');
           if (existingCandidateKeys.has(k)) continue;
           existingCandidateKeys.add(k);
@@ -765,6 +814,8 @@ export async function POST(req: NextRequest) {
           priceBand: input.priceBand,
           headline: isHeadlineLine ? candidate : '',
           points: isHeadlineLine ? [] : [candidate],
+          landAreaPyung: typeof mergedRawFacts.landPyeong === 'number' ? mergedRawFacts.landPyeong : null,
+          gfaPyung: typeof mergedRawFacts.gfaPyeong === 'number' ? mergedRawFacts.gfaPyeong : null,
         },
         selfGateOpts,
       );
@@ -780,11 +831,18 @@ export async function POST(req: NextRequest) {
         .map((c) => c.text)
         .filter((t) => isSingleLinePublishSafe(t, false));
       const cleanPts: [string, string, string] = [result.points[0], result.points[1], result.points[2]];
+      const activeHeadlineForDedup = result.headline || '';
       for (let i = 0; i < 3; i++) {
         if (isSingleLinePublishSafe(cleanPts[i], false)) continue;
-        const replacement = safeFallbackPts.find(
-          (cand) => !cleanPts.some((existing, j) => j !== i && existing === cand),
-        );
+        const replacement =
+          safeFallbackPts.find(
+            (cand) =>
+              !cleanPts.some((existing, j) => j !== i && existing === cand) &&
+              !isPointRedundantWithHeadline(activeHeadlineForDedup, cand),
+          ) ??
+          safeFallbackPts.find(
+            (cand) => !cleanPts.some((existing, j) => j !== i && existing === cand),
+          );
         cleanPts[i] = replacement ?? GENERIC_POINT_FALLBACKS[i] ?? '입지·상권 여건 확인 가능';
         warnings.add(WARN_REPAIRED);
       }

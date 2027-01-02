@@ -266,6 +266,13 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.occupancyStatus = `${vacPart}·지상 일부 층 임대 중(추가 임대 시 수익 개선 여력)`;
   } else if (upperHandoverMatch && lowFloorClinicMatch) {
     facts.occupancyStatus = "상층(3~6층) 잔금 시 인도·저층(1~2층) 병의원 임대(월 1,900만원대)";
+  } else if (
+    /(?:매도[인자]\s*(?:책임\s*)?명도(?:\s*조건|\s*진행|\s*가능)?|책임\s*명도\s*조건)/.test(text) &&
+    !/(?:명도[^\n,.]{0,20}(?:미합의|합의\s*전|미협의|협의\s*안\s*됨|미확정|소송|불가)|매수[인자]\s*명도\s*(?:책임|부담))/.test(text)
+  ) {
+    facts.occupancyStatus = /완료\s*상태|일부\s*완료/.test(text)
+      ? "매도인 명도 조건(일부 완료)"
+      : "매도인 책임 명도 조건";
   } else if (/명도\s*협의\s*완료/.test(text)) {
     facts.occupancyStatus = "기존 건물 명도 협의 완료";
   } else if (/전\s*층\s*만실|올\s*만실/.test(textWithoutConditionalOcc)) {
@@ -380,18 +387,23 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     }
   }
 
-  // 다중 역세권(더블/트리플 역세권) 힌트 추출
-  const multiStationRaw = text.match(/([가-힣0-9]{2,6})\s*[·,/]\s*([가-힣0-9]{2,6}역)/);
+  // 다중 역세권(더블/트리플 역세권) 힌트 추출 ('4분, 논현역'처럼 앞 토큰이 도보 분수인 오매칭 차단)
+  const multiStationRaw = text.match(/([가-힣]{2,6}(?:역)?)\s*[·,/]\s*([가-힣0-9]{2,6}역)/);
   const multiStationCountMatch = text.match(/도보권\s*(?:지하철\s*|전철\s*)?(\d+)\s*개(?:\s*역|\s*노선)?/);
   const stationTokens = Array.from(text.matchAll(/([가-힣0-9]{2,6}역)/g))
     .map((m) => m[1])
     .filter((s) => !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(s));
   const uniqueStations = [...new Set(stationTokens)];
-  if (multiStationRaw && !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(multiStationRaw[2])) {
+  const multiStationSuffix = /트리플\s*역세권/.test(text) ? "트리플역세권" : "더블역세권";
+  if (
+    multiStationRaw &&
+    !/분$/.test(multiStationRaw[1]) &&
+    !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(multiStationRaw[2])
+  ) {
     const s1 = multiStationRaw[1].endsWith("역") ? multiStationRaw[1].slice(0, -1) : multiStationRaw[1];
-    facts.multiStationHint = `${s1}·${multiStationRaw[2]} 더블역세권`;
+    facts.multiStationHint = `${s1}·${multiStationRaw[2]} ${multiStationSuffix}`;
   } else if (uniqueStations.length >= 2) {
-    facts.multiStationHint = `${uniqueStations.slice(0, 2).map((s) => s.replace(/역$/, "")).join("·")}역 더블역세권`;
+    facts.multiStationHint = `${uniqueStations.slice(0, 2).map((s) => s.replace(/역$/, "")).join("·")}역 ${multiStationSuffix}`;
   } else if (multiStationCountMatch) {
     const cnt = parseInt(multiStationCountMatch[1], 10);
     if (Number.isFinite(cnt) && cnt >= 2 && cnt <= 5) {
@@ -876,7 +888,7 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     for (const rawLine of cleanedForSummary.split(/\n+/)) {
       const line = rawLine.trim();
       if (!line) continue;
-      if (/(?:^|\s)(?:B\d+|지하\s*\d+\s*층|\d+\s*(?:[~,-]\s*\d+\s*)?층|\d{3,4}\s*호)/.test(line)) {
+      if (/(?:^|\s)(?:B\d+F?|지하\s*\d+\s*(?:층|F\b)|\d+\s*(?:[~,-]\s*\d+\s*)?(?:층|F\b)|\d{3,4}\s*호)/i.test(line)) {
         continue;
       }
       if (/(?:예\s*[:：]|예시|적용\s*시|가정\s*시|렌트프리|무상\s*임대)/.test(line)) {
@@ -1081,7 +1093,7 @@ export function sumMemoDepositAndJeonseManwon(memoText: string): number {
   for (const rawLine of cleanedForSummary.split(/\n+/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    if (/(?:^|\s)(?:B\d+|지하\s*\d+\s*층|\d+\s*(?:[~,-]\s*\d+\s*)?층|\d{3,4}\s*호)/.test(line)) {
+    if (/(?:^|\s)(?:B\d+F?|지하\s*\d+\s*(?:층|F\b)|\d+\s*(?:[~,-]\s*\d+\s*)?(?:층|F\b)|\d{3,4}\s*호)/i.test(line)) {
       continue;
     }
     if (/(?:예\s*[:：]|예시|적용\s*시|가정\s*시|렌트프리|무상\s*임대)/.test(line)) {
@@ -1215,7 +1227,7 @@ export function bandPublicSpecClauseForBlindCard(
       return `${floorLead}보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
     }
   }
-  c = c.replace(/[2-9]\s*필지\s*(?:합산\s*)?/g, "");
+  c = c.replace(/(?:총\s*)?[2-9]\s*필지\s*(?:합산\s*)?/g, "");
   if (isPrime && /(?:1층\s*)?(?:시중\s*)?은행|금융기관/.test(c)) {
     c = c
       .replace(/금융기관·법인\s*임차/g, "금융·기업 법인 임차")
@@ -1351,10 +1363,10 @@ export function parseMemoIntoCard4(
   const text = String(memoText || "").trim();
   if (!text) return baseCard4;
 
-  // 1. 매물 유형(posture) 추정 — "2019년 신축급 / 준신축" 및 "향후 신축/개발 잠재력" 수식어는 중립화
+  // 1. 매물 유형(posture) 추정 — "2018년 신축"(준공연도), "2019년 신축급 / 준신축" 및 "향후 신축/개발 잠재력" 수식어는 중립화
   const textForPosture = text
     .replace(
-      /(?:(?:19|20)\d{2}\s*년\s*)?(?:신축급|준신축|신축\s*(?:첫\s*입주|완료|건물|빌딩)|올\s*신축)/g,
+      /(?:(?:19|20)\d{2}\s*년(?:\s*\d{1,2}\s*월)?\s*(?:신축급|준신축|신축(?:\s*(?:첫\s*입주|완료|건물|빌딩|오피스|근생))?(?!\s*(?:예정|계획|부지|검토)))|(?:신축급|준신축|신축\s*(?:첫\s*입주|완료|건물|빌딩|\d+\s*년차)|올\s*신축))/g,
       "기존건물"
     )
     .replace(
@@ -3205,13 +3217,15 @@ export function ensureMemoLeaseConstraintsInPoints(
   const pickReplaceIndex = (excludeIdx?: number): number => {
     const bareScaleIdx = nextPts.findIndex((p, i) => i !== excludeIdx && /^지하\d+~지상\d+층$/.test(p.trim()));
     if (bareScaleIdx >= 0) return bareScaleIdx;
-    const fillerIdx = nextPts.findIndex(
-      (p, i) =>
+    for (let i = nextPts.length - 1; i >= 0; i--) {
+      if (
         i !== excludeIdx &&
-        !hasProtectedToken(p) &&
-        /(?:수익\s*개선\s*여[력지]|배후\s*(?:상권|업무)|입지·상권\s*여건|중장기\s*토지|병행\s*운영\s*적합|병행\s*활용\s*검토|단계적\s*활용\s*가능성|임차\s*(?:구성|기반)|업종\s*입점|가격\s*경쟁력|주차\s*\d+대|승강기\s*보유)/.test(p),
-    );
-    if (fillerIdx >= 0) return fillerIdx;
+        !hasProtectedToken(nextPts[i]) &&
+        /(?:수익\s*개선\s*여[력지]|배후\s*(?:상권|업무)|입지·상권\s*여건|중장기\s*토지|병행\s*운영\s*적합|병행\s*활용\s*검토|단계적\s*활용\s*가능성|임차\s*(?:구성|기반)|업종\s*입점|가격\s*경쟁력|주차\s*\d+대|승강기\s*보유)/.test(nextPts[i])
+      ) {
+        return i;
+      }
+    }
     for (let i = nextPts.length - 1; i >= 0; i--) {
       if (i !== excludeIdx && !hasProtectedToken(nextPts[i])) return i;
     }
@@ -3346,11 +3360,16 @@ export function ensureMemoLeaseConstraintsInPoints(
 
   // 2) Unsettled handover / eviction / demolition / litigation / permit constraints
   // (ChatGPT T1-02/03 R7 & Claude T1-01/02/03 R7)
+  const hasSellerResponsibleHandoverOnly =
+    /(?:매도[인자]\s*(?:책임\s*)?명도(?:\s*조건|\s*진행|\s*가능)?|책임\s*명도\s*조건)/.test(text) &&
+    !/(?:명도[^\n,.]{0,20}(?:미합의|합의\s*전|미협의|협의\s*안\s*됨|미확정|소송|불가|아직\s*안\s*끝)|매수[인자]\s*명도\s*(?:책임|부담)|잔금일\s*전체\s*입주\s*불가)/.test(text);
   const hasEvictLitigation =
     /(?:명도[^\n,.]{0,24}소송|소송\s*중|명도\s*소송)/.test(text);
   const hasFullEvictUnsettled =
+    !hasSellerResponsibleHandoverOnly &&
     /전\s*층\s*명도\s*(?:시기\s*)?(?:협의\s*중\s*)?(?:미합의|합의\s*전|미협의|미확정)|잔금\s*(?:시|때)\s*전\s*층\s*명도\s*(?:미합의|미확정|미협의)|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정|명도\s*(?:시기\s*)?(?:협의\s*중\s*)?(?:미합의|합의\s*전|미협의|미확정|협의\s*안\s*됨|협의\s*전)/.test(text);
   const hasDevEvictNeeded =
+    !hasSellerResponsibleHandoverOnly &&
     /철거\s*전\s*명도\s*협의|명도\s*협의\s*필요|명도\s*아직\s*안\s*끝|명도\s*협의\s*안\s*됨|명도\s*미협의|임차인\s*명도\s*미확정/.test(text);
   const hasDevDemoUnsettled =
     opts?.posture === "value_add" &&
@@ -3493,9 +3512,14 @@ export function ensureMemoLeaseConstraintsInPoints(
         : vacancyPhrase;
     const normVac = combinedVacPhrase.replace(/\s+/g, "");
     const alreadyExactSame = nextPts.some((p) => p.replace(/\s+/g, "") === normVac);
+    const alreadyCoversOwnerImmediateEntry =
+      opts?.posture === "owner_occupied" &&
+      !renewalTag &&
+      /즉시\s*입주\s*가능/.test(text) &&
+      nextPts.some((p) => /즉시\s*입주/.test(p));
     const existingVacIdx = nextPts.findIndex((p) => /공실|영업\s*중단/.test(p));
     const isMultiFloorVac = /전체·\d+층|층·\d+층/.test(vacancyPhrase);
-    if (existingVacIdx < 0 && !alreadyExactSame) {
+    if (existingVacIdx < 0 && !alreadyExactSame && !alreadyCoversOwnerImmediateEntry) {
       nextPts[pickReplaceIndex()] = combinedVacPhrase;
     } else if (
       existingVacIdx >= 0 &&
@@ -3524,6 +3548,19 @@ export function ensureMemoLeaseConstraintsInPoints(
       !/(?:지하\s*\d?\s*층|B\d+F?|\d+\s*층)\s*(?:앞쪽|뒤쪽|전면|후면|좌측|우측|일부|절반)[^\n;]{0,70}?(?:뒤쪽|앞쪽|후면|전면|우측|좌측|나머지|일부|절반)\s*(?:은|는|이|가)?\s*(?:공실|비어)/.test(text)
     ) {
       nextPts[existingVacIdx] = nextPts[existingVacIdx].replace(/일부\s*공실/g, "공실");
+    } else if (
+      existingVacIdx >= 0 &&
+      opts?.posture === "income" &&
+      !renewalTag &&
+      /공실$/.test(nextPts[existingVacIdx].trim()) &&
+      !/(?:임대\s*여력|수익\s*개선|입주|전환|영업\s*중단)/.test(nextPts[existingVacIdx])
+    ) {
+      const upgraded = nextPts[existingVacIdx]
+        .replace(/지상층\s*만실[·,\s]+지하\s*(\d+)\s*층\s*공실$/, "지상 만실·지하$1층 공실(임대 여력)")
+        .replace(/([1-9]층|지하\s*\d?\s*층|B\d+F?)\s*공실$/, "$1 공실(임대 여력)");
+      if (upgraded.length <= 28) {
+        nextPts[existingVacIdx] = upgraded;
+      }
     }
   } else if (renewalTag && !nextPts.some((p) => /재계약\s*(?:미확정|미정|협의)/.test(p))) {
     nextPts[pickReplaceIndex()] = renewalTag;

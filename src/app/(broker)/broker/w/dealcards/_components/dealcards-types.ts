@@ -9,6 +9,7 @@ import { resolveCanonicalDealSummary } from "@/lib/deal-card/canonical-summary";
 import {
   extractAddressQueryFromMemo,
   extractMemoStructuredFacts,
+  formatBlindAreaBand,
   parseMemoIntoCard4,
   reconcileCard4WithLinkedIm,
   type LinkedImSpecSummary,
@@ -617,22 +618,39 @@ export async function runHybridMemoGenerationWithMeta(
               ? "신축·개발 부지"
               : "상업용 빌딩"
             : "임대형 빌딩";
-      const resolvedUse = slotMapped.use || neutralPostureUse;
+      const isGenericFallbackUse =
+        !slotMapped.use ||
+        /^(?:임대수익형\s*건물|임대형\s*빌딩|개발·리모델링\s*건물|사옥용\s*건물|상업용\s*빌딩)$/.test(
+          slotMapped.use.trim(),
+        );
+      const resolvedUse =
+        !isGenericFallbackUse
+          ? slotMapped.use
+          : slotMapped.posture !== "value_add" && enrichedMeta?.mainUseLabel
+            ? enrichedMeta.mainUseLabel
+            : slotMapped.use || neutralPostureUse;
       const memoDefersAreaToLedger =
         /(?:면적|대지|연면적)[^\n.]{0,12}(?:대장\s*확인|확인\s*요|미정|별도\s*문의)/.test(rawMemoText);
       const resolvedGfaPyung = slotMapped.gfaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.gfaPyeong);
       const resolvedLandPyung = slotMapped.landAreaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.landPyeong);
-      const resolvedArea =
-        slotMapped.area ||
-        (memoDefersAreaToLedger
-          ? ""
-          : slotMapped.posture === "value_add" && resolvedLandPyung
-            ? `토지면적 ${Math.round(resolvedLandPyung)}평`
-            : resolvedGfaPyung
-              ? `연면적 ${Math.round(resolvedGfaPyung)}평`
-              : resolvedLandPyung
-                ? `토지면적 ${Math.round(resolvedLandPyung)}평`
-                : slotMapped.area);
+      const shouldUpgradeLandBandToGfaBand =
+        slotMapped.posture !== "value_add" &&
+        !slotMapped.gfaPyung &&
+        !memoDefersAreaToLedger &&
+        typeof resolvedGfaPyung === "number" &&
+        resolvedGfaPyung > 0;
+      const resolvedArea = shouldUpgradeLandBandToGfaBand
+        ? formatBlindAreaBand("연면적", resolvedGfaPyung!)
+        : slotMapped.area ||
+          (memoDefersAreaToLedger
+            ? ""
+            : slotMapped.posture === "value_add" && resolvedLandPyung
+              ? formatBlindAreaBand("토지", resolvedLandPyung)
+              : resolvedGfaPyung
+                ? formatBlindAreaBand("연면적", resolvedGfaPyung)
+                : resolvedLandPyung
+                  ? formatBlindAreaBand("토지", resolvedLandPyung)
+                  : slotMapped.area);
 
       const factContext = [
         resolvedRegion,

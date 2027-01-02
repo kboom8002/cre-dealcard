@@ -4,8 +4,7 @@
  * Zero `@/ai/*` or Node built-in imports so Client Components can import safely under Turbopack.
  */
 import type { Card4Data } from './card4-schema';
-import { resolveCard4AreaLabel } from './card4-schema';
-import { formatBandedDeposit, formatBandedMonthlyRent } from './memo-pairing';
+import { formatBandedDeposit, formatBandedMonthlyRent, formatBlindAreaBand } from './memo-pairing';
 import { repairDealCardLine } from './copy-limits';
 
 export interface LlmMemoVacancy {
@@ -57,6 +56,64 @@ export interface LlmMemoStructuredFacts {
 const SQM_PER_PYEONG = 3.305785;
 
 /**
+ * True ONLY when the broker's memo explicitly flags unsettled/blocked eviction or buyer eviction burden.
+ * Prevents positive/neutral seller handover clauses (e.g. "매도인 명도 조건 - 현재 임차인 명도 협의 중 및 완료 상태")
+ * from being misclassified as "전층 명도 미합의".
+ */
+export function hasExplicitNegativeEvictionInMemo(memo: string): boolean {
+  const text = String(memo || '');
+  return /(?:명도[^\n,.]{0,20}(?:미합의|합의\s*전|미협의|협의\s*안\s*됨|미확정|소송|불가|아직\s*안\s*끝|매수[인자]\s*(?:부담|책임))|매수[인자]\s*명도\s*(?:책임|부담)|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정)/.test(
+    text,
+  );
+}
+
+/**
+ * True when the memo states a seller-responsible handover condition ("매도인 명도 조건", "매도인 책임 명도")
+ * without explicit negative unsettled blockers.
+ */
+export function hasSellerResponsibleHandoverInMemo(memo: string): boolean {
+  const text = String(memo || '');
+  if (hasExplicitNegativeEvictionInMemo(text)) return false;
+  return /(?:매도[인자]\s*(?:책임\s*)?명도(?:\s*조건|\s*진행|\s*가능)?|책임\s*명도\s*조건)/.test(text);
+}
+
+export function formatSellerHandoverBenefitLine(memo: string): string {
+  const text = String(memo || '');
+  return /완료\s*상태|일부\s*완료/.test(text)
+    ? '매도인 명도 조건(일부 완료)'
+    : '매도인 책임 명도 조건';
+}
+
+export function isCompletionYearNewBuildOnlyMemo(memo: string): boolean {
+  const text = String(memo || '');
+  const hasCompletionNewBuild =
+    /(?:19|20)\d{2}\s*년(?:\s*\d{1,2}\s*월)?\s*신축(?!\s*(?:예정|계획|부지|검토))/.test(text);
+  const hasDevSiteCue =
+    /(?:신축[·\s/]*개발|신축\s*(?:용\s*)?부지|철거\s*(?:후|예정|전제|미확정)|재건축|개발\s*(?:용|부지)|나대지|합필\s*신축|스태킹\s*플랜|매도[인자]\s*(?:책임\s*)?명도)/.test(
+      text,
+    );
+  return hasCompletionNewBuild && !hasDevSiteCue;
+}
+
+function findLastReplaceableSlot(
+  pts: readonly [string, string, string],
+  protectedPattern: RegExp,
+): number {
+  for (let i = 2; i >= 0; i--) {
+    if (
+      !protectedPattern.test(pts[i]) &&
+      /(?:검토|배후|여건|활용|가능성|수요\s*형성|현장\s*확인)/.test(pts[i])
+    ) {
+      return i;
+    }
+  }
+  for (let i = 2; i >= 0; i--) {
+    if (!protectedPattern.test(pts[i])) return i;
+  }
+  return 2;
+}
+
+/**
  * Pure deterministic reconciler: applies validated LLM structured facts onto regex-parsed `Card4Data`
  * with fail-closed grounding guards (never trusts hallucinated numbers or dev->income downgrades).
  */
@@ -76,12 +133,14 @@ export function applyLlmMemoFactsToDealCard(params: {
   };
 
   // 1) Posture & Use: protect dev/demolition sites from being labeled "사옥용" or "임대형 빌딩"
-  // Guard against "신축 3년차" / "신축 빌딩" false positives by requiring dev/demolition site cues.
+  // Guard against "2018년 신축" / "신축 3년차" / "신축 빌딩" false positives by requiring dev/demolition site cues.
   const hasExplicitDevSiteCue =
-    /(?:신축[·\s/]*개발|신축\s*(?:용\s*)?부지|철거\s*(?:후|예정|전제|미확정)|재건축\s*부지|개발\s*(?:용|부지)|나대지|합필\s*신축)/.test(
+    /(?:신축[·\s/]*개발|신축\s*(?:용\s*)?부지|철거\s*(?:후|예정|전제|미확정)|재건축\s*부지|개발\s*(?:용|부지)|나대지|합필\s*신축|신축\s*후\s*임대)/.test(
       memo,
     );
+  const completionYearNewBuildOnly = isCompletionYearNewBuildOnlyMemo(memo);
   const isDevSiteMemo =
+    !completionYearNewBuildOnly &&
     (llmFacts.posture === 'value_add' || slotMapped.posture === 'value_add') &&
     (llmFacts.constraints.demolitionPlanned ||
       llmFacts.constraints.demolitionUnconfirmed ||
@@ -89,6 +148,16 @@ export function applyLlmMemoFactsToDealCard(params: {
   if (isDevSiteMemo) {
     next.posture = 'value_add';
     next.use = '신축·개발 부지';
+  } else if (completionYearNewBuildOnly && next.posture === 'value_add') {
+    next.posture = /사옥|자가\s*사용/.test(memo) ? 'owner_occupied' : 'income';
+    if (!next.use || /개발·리모델링|신축/.test(next.use)) {
+      next.use =
+        llmFacts.use && !/신축|개발/.test(llmFacts.use)
+          ? llmFacts.use.trim()
+          : next.posture === 'owner_occupied'
+            ? '사옥형 빌딩'
+            : '임대형 빌딩';
+    }
   } else if (llmFacts.posture === 'owner_occupied' && slotMapped.posture !== 'value_add') {
     next.posture = 'owner_occupied';
   } else if (
@@ -100,6 +169,7 @@ export function applyLlmMemoFactsToDealCard(params: {
   }
 
   // 2) Land / GFA areas (fail-closed: memo must contain area cue + digits; never match "평균 3년")
+  // Always format with blind area bands so exact pyeong ("토지 157평") never leaks onto the public card.
   const hasAreaCue = hasDigits && /(?:대지|연면적|\d\s*(?:평|㎡|m²|m2))/i.test(memo);
   if (hasAreaCue) {
     const preserveBandPrecision = (rawPy: number): number => {
@@ -133,18 +203,17 @@ export function applyLlmMemoFactsToDealCard(params: {
       next.gfaPyung = gfaPy;
       areaChanged = true;
     }
+    const currentHasExactUnbandedArea =
+      Boolean(next.area) &&
+      /^(?:토지(?:면적)?|대지(?:면적)?|연면적)\s*[\d,.]+\s*평$/.test(String(next.area || '').trim());
     if (next.posture === 'value_add' && next.landAreaPyung && next.landAreaPyung > 0) {
-      next.area = resolveCard4AreaLabel({
-        posture: 'value_add',
-        landAreaPyung: next.landAreaPyung,
-        gfaPyung: next.gfaPyung,
-      });
-    } else if (next.gfaPyung && next.gfaPyung > 0 && (!next.area || areaChanged)) {
-      next.area = resolveCard4AreaLabel({
-        posture: next.posture,
-        landAreaPyung: next.landAreaPyung,
-        gfaPyung: next.gfaPyung,
-      });
+      if (!next.area || areaChanged || currentHasExactUnbandedArea) {
+        next.area = formatBlindAreaBand('토지', next.landAreaPyung);
+      }
+    } else if (next.gfaPyung && next.gfaPyung > 0 && (!next.area || areaChanged || currentHasExactUnbandedArea)) {
+      next.area = formatBlindAreaBand('연면적', next.gfaPyung);
+    } else if (next.landAreaPyung && next.landAreaPyung > 0 && (!next.area || currentHasExactUnbandedArea)) {
+      next.area = formatBlindAreaBand('토지', next.landAreaPyung);
     }
   }
 
@@ -205,8 +274,8 @@ export function applyLlmMemoFactsToDealCard(params: {
       const fallbackIdx =
         dupVacIdx >= 0
           ? dupVacIdx
-          : pts.findIndex((p) => !/보증금|전세|월세|명도|철거/.test(p));
-      pts[fallbackIdx >= 0 ? fallbackIdx : 2] = repairDealCardLine(
+          : findLastReplaceableSlot(pts, /보증금|전세|월세|명도|철거/);
+      pts[fallbackIdx] = repairDealCardLine(
         llmFacts.currentMonthlyRentManwon === 0
           ? `현재 월세 무상(${rfLabel})`
           : rfLabel,
@@ -229,14 +298,25 @@ export function applyLlmMemoFactsToDealCard(params: {
   if (needsDemolition && !pts.some((p) => /철거/.test(p))) {
     const demoText = llmFacts.constraints.demolitionUnconfirmed
       ? '명도·철거 일정 미확정'
-      : '기존 건물 철거 예정';
-    const replaceIdx = pts.findIndex((p) => !/보증금|월세|전세|공실/.test(p));
-    pts[replaceIdx >= 0 ? replaceIdx : 0] = repairDealCardLine(demoText);
+      : '기존 건물 철거 예정·신축 용이';
+    const replaceIdx = findLastReplaceableSlot(pts, /보증금|월세|전세|공실/);
+    pts[replaceIdx] = repairDealCardLine(demoText);
   }
-  if (llmFacts.constraints.evictionUnagreed && !pts.some((p) => /명도/.test(p))) {
+  if (
+    llmFacts.constraints.evictionUnagreed &&
+    hasExplicitNegativeEvictionInMemo(memo) &&
+    !pts.some((p) => /명도/.test(p))
+  ) {
     const evictText = '전층 명도 미합의·입주 협의';
-    const replaceIdx = pts.findIndex((p) => !/보증금|월세|철거|공실/.test(p));
-    pts[replaceIdx >= 0 ? replaceIdx : 1] = repairDealCardLine(evictText);
+    const replaceIdx = findLastReplaceableSlot(pts, /보증금|월세|철거|공실/);
+    pts[replaceIdx] = repairDealCardLine(evictText);
+  } else if (
+    hasSellerResponsibleHandoverInMemo(memo) &&
+    !pts.some((p) => /명도/.test(p))
+  ) {
+    const benefitText = formatSellerHandoverBenefitLine(memo);
+    const replaceIdx = findLastReplaceableSlot(pts, /보증금|월세|역세권|도보|용적률/);
+    pts[replaceIdx] = repairDealCardLine(benefitText);
   }
 
   if (

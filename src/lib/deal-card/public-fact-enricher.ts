@@ -268,15 +268,16 @@ export async function enrichDealCardPublicFacts(params: {
       if (yr >= 1960 && yr <= currentYear + 1) {
         facts.completionYear = yr;
         const age = currentYear - yr;
+        const decadeLabel = `${Math.floor(yr / 10) * 10}년대`;
         if (age <= 5) {
           verifiedCandidates.push({
-            text: `${yr}년 준공 신축급 컨디션`,
+            text: `${decadeLabel} 준공 신축급 컨디션`,
             axis: 'building',
             source: '건축물대장',
           });
         } else if (age <= 10) {
           verifiedCandidates.push({
-            text: `${yr}년 준공 내외관 깔끔`,
+            text: `${decadeLabel} 준공 내외관 깔끔`,
             axis: 'building',
             source: '건축물대장',
           });
@@ -311,15 +312,23 @@ export async function enrichDealCardPublicFacts(params: {
       } else if (mechParking > 0 && selfParking === 0) {
         facts.parkingType = '기계식';
       }
+      const parkingBandLabel =
+        totalParking >= 20
+          ? `${Math.floor(totalParking / 10) * 10}대 이상`
+          : totalParking >= 10
+            ? '10대 이상'
+            : totalParking >= 5
+              ? '5대 이상'
+              : `${totalParking}대`;
       if (facts.parkingType === '자주식' && totalParking >= 3) {
         verifiedCandidates.push({
-          text: `자주식 주차 ${totalParking}대 확보`,
+          text: `자주식 주차 ${parkingBandLabel} 확보`,
           axis: 'building',
           source: '건축물대장',
         });
       } else if (totalParking >= 4) {
         verifiedCandidates.push({
-          text: `전용 주차 ${totalParking}대 확보`,
+          text: `전용 주차 ${parkingBandLabel} 확보`,
           axis: 'building',
           source: '건축물대장',
         });
