@@ -551,12 +551,14 @@ export async function POST(req: NextRequest) {
       if (memoSummaryRaw) {
         if (input.posture === 'value_add') {
           const devConstraintChecks: Array<[RegExp, string, DealCardPointAxis]> = [
+            [/명도[^\n,.]{0,24}소송|소송\s*중|명도\s*소송/, '명도 미해결·일부 소송 진행 중', 'tenant'],
             [/명도\s*매수[인자]\s*(?:책임|부담)|매수[인자]\s*명도\s*(?:책임|부담)|매수[인자](?:이|가)\s*(?:해야|부담|책임)/, '명도 미협의·매수인 부담', 'tenant'],
-            [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미협의|협의\s*안\s*됨|미정|일정\s*미정|협의)/, '명도 협의 필요', 'tenant'],
+            [/명도\s*(?:아직\s*안\s*끝|미완료|미합의|미협의|미확정|협의\s*안\s*됨|미정|일정\s*미정|협의)/, '명도 협의 필요', 'tenant'],
+            [/건축심의\s*접수\s*전/, '건축심의 접수 전·인허가 미확정', 'value'],
             [/건축허가\s*(?:안\s*받|미취득|미승인|전|없)/, '건축허가 미취득·인허가 확인', 'value'],
             [/토지거래허가(?:구역)?\s*(?:확인|대상|필요)/, '토지거래허가 대상 여부 확인', 'value'],
             [/제소전화해\s*미체결/, '제소전화해 미체결·확인 필요', 'tenant'],
-            [/인허가\s*(?:미확정|미정|확인\s*필요)/, '신축 인허가 조건 확인', 'value'],
+            [/인허가\s*(?:미확정|미정|확인\s*필요)/, '신축 인허가 미확정·조건 확인', 'value'],
             [/철거비\s*매수자\s*부담/, '철거비 매수자 부담', 'value'],
             [/(?:(\d+\s*층|지하)\s*(?:은|는|이|가)?\s*공실)/, '공실 포함·현황 확인 필요', 'tenant'],
             [/전세\s*(?:승계|\d)/, '전세 계약 승계 확인', 'tenant'],
@@ -574,8 +576,13 @@ export async function POST(req: NextRequest) {
             }
           }
         } else if (input.posture === 'owner_occupied') {
-          if (/전\s*층\s*명도\s*(?:미합의|합의\s*전)|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정/.test(memoSummaryRaw)) {
-            factDerivedRaw.push({ text: '전층 명도 미합의·입주 협의', axis: 'tenant' });
+          if (/전\s*층\s*명도\s*(?:시기\s*)?(?:협의\s*중\s*)?(?:미합의|합의\s*전|미확정)|잔금\s*(?:시|때)\s*전\s*층\s*명도\s*미확정|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정|명도\s*시기\s*(?:협의\s*중\s*)?미확정/.test(memoSummaryRaw)) {
+            factDerivedRaw.push({
+              text: /미확정/.test(memoSummaryRaw)
+                ? '전층 명도 미확정·입주일 협의'
+                : '전층 명도 미합의·입주 협의',
+              axis: 'tenant',
+            });
           }
           const succMatch = memoSummaryRaw.match(/(\d+\s*층)[^\n,.]{0,20}(20\d{2})\s*년[^\n,.]{0,12}승계/);
           if (succMatch) {
@@ -664,10 +671,12 @@ export async function POST(req: NextRequest) {
         [pts[0], pts[1], pts[2]],
         { posture: input.posture },
       );
+      // Claude T1-04 (R7): Never label AI/memo-generated draft points as 'broker' ('직접 입력');
+      // 'broker' is reserved strictly for points manually edited by the broker in Card4ConfirmCard.
       if (hasVerifiedPublicFacts && result.points) {
         result.pointProvenance = result.points.map((pt) => {
-          if (/보증금|월세|전세|렌트프리|무상임대|공실|명도/.test(pt)) {
-            return 'broker';
+          if (/보증금|월세|전세|렌트프리|무상임대|공실|명도|인허가|재계약/.test(pt)) {
+            return 'ai';
           }
           const groundedInFull = !isDisqualifiedDealCardStrength(pt, prompt.factContext);
           const strippedInMemoOnly =
@@ -676,9 +685,7 @@ export async function POST(req: NextRequest) {
           return groundedInFull && (strippedInMemoOnly || disqualifiedInMemoOnly) ? 'public' : 'ai';
         }) as ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
       } else {
-        result.pointProvenance = result.points.map((pt) =>
-          /보증금|월세|전세|렌트프리|무상임대|공실|명도/.test(pt) ? 'broker' : 'ai',
-        ) as ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
+        result.pointProvenance = ['ai', 'ai', 'ai'];
       }
 
       // 검증된 공공데이터 참고 후보는 Top-3 밖의 중개인 선택형 예비 칩(recommended: false)으로만 추가

@@ -96,7 +96,12 @@ export function DealCardLineText({
         splitParts[1].length <= 16 &&
         !splitParts[1].includes(', '),
     );
-  const headingBalanceClass = useClauseSplit ? '' : 'text-balance';
+  const useDotPhraseSplit =
+    !useClauseSplit && as === 'p' && value.includes('·') && value.length >= 12;
+  const dotParts = useDotPhraseSplit
+    ? value.split(/(?<=·)/).filter(Boolean)
+    : null;
+  const headingBalanceClass = useClauseSplit || useDotPhraseSplit ? '' : 'text-balance';
   return (
     <Tag
       data-testid={testId}
@@ -113,6 +118,14 @@ export function DealCardLineText({
           <span className="inline-block">
             {renderSegmentWithEmphasis(splitParts[1], highlightFinancialTokens)}
           </span>
+        </>
+      ) : useDotPhraseSplit && dotParts ? (
+        <>
+          {dotParts.map((seg, i) => (
+            <span key={i} className="inline-block">
+              {renderSegmentWithEmphasis(seg, highlightFinancialTokens)}
+            </span>
+          ))}
         </>
       ) : (
         renderSegmentWithEmphasis(value, highlightFinancialTokens)

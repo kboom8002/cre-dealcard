@@ -81,7 +81,7 @@ export function getFieldStrengthTagsForPosture(
     /명도\s*(?:가능|완료|합의|수월|예정)/.test(text) &&
     !/명도\s*(?:미합의|협의\s*필요|미완료)|잔여\s*임차|승계/.test(text);
   const hasDelayedOrUnagreedEvict =
-    /잔금\s*후\s*\d+\s*개월|명도\s*(?:미합의|미협의|안\s*됨|협의\s*필요|미완료)|전\s*층\s*명도\s*(?:미합의|합의\s*전)|전체\s*입주\s*불가/.test(
+    /잔금\s*후\s*\d+\s*개월|명도[^\n,.]{0,16}(?:미합의|미협의|미확정|미정|안\s*됨|협의\s*(?:중|필요)|미완료|소송|버티)|전\s*층\s*명도\s*(?:미합의|합의\s*전|미확정)|전체\s*입주\s*불가/.test(
       text,
     );
   const hasRetainedLowFloorTenant =

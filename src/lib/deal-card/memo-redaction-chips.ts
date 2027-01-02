@@ -33,7 +33,7 @@ const GENERIC_ROAD_NOUN_RE =
   /^(?:도로|전면도로|인접도로|진입도로|접면도로|이면도로|광대로|중로|소로|세로|접도로|왕복도로|주도로|차도로|보도로)$/;
 
 const PROTECTED_TENANT_NOUN_SUFFIX_RE =
-  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라)$/;
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도)$/;
 
 const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아|제)$/;
@@ -141,16 +141,26 @@ export function extractMemoTenantNames(source: string): string[] {
 
   // Pattern C: floor + optional particle + optional directional qualifier + (㈜)brand + optional particle/short clause + lease/operation context
   const FLOOR_TENANT_RE =
-    /(?:^|[\n,/·;(\s])(?:지하(?:\s*\d+)?(?:층)?(?:은|는|에는|에)?|B\d+(?:F|층)?(?:은|는|에는|에)?|\d+(?:\s*[~-]\s*\d+)?(?:층|F)(?:은|는|에는|에)?)\s+(?:(?:앞쪽|뒤쪽|전면|후면|좌측|우측|안쪽|바깥쪽|일부)\s+)?((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?=\s*(?:(?:에서|에게|이랑|측이|측은|이|가|은|는|의|도)?[^\n,;/]{0,24})?(?:보증금|임대보증금|보\s*\d|월세|월\s*\d|전세|관리비|영업|운영|사용|쓰고|입점|임차|직영|계약|렌트프리|무상\s*임대|첫해|매년|명도|만기|퇴거|승계))/g;
+    /(?:^|[\n,/·;(\s])(?:지하(?:\s*\d+)?(?:층)?(?:은|는|에는|에)?|B\d+(?:F|층)?(?:은|는|에는|에)?|\d+(?:\s*[~-]\s*\d+)?(?:층|F)(?:은|는|에는|에)?)\s+(?:(?:앞쪽|뒤쪽|전면|후면|좌측|우측|안쪽|바깥쪽|일부)\s+)?((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?=\s*(?:(?:에서|에게|이랑|측이|측은|이|가|은|는|의|도|와|과)?[^\n,;/]{0,24})?(?:보증금|임대보증금|보\s*\d|월세|월\s*\d|전세|관리비|영업|운영|사용|쓰고|입점|임차|직영|계약|렌트프리|무상\s*임대|첫해|매년|명도|만기|퇴거|승계|소송|버티|합의))/g;
   while ((m = FLOOR_TENANT_RE.exec(text)) !== null) {
     addCandidate(m[1] || "");
   }
 
-  // Pattern D: standalone (㈜)brand + particle + operation/lease verb (catches "모루베이커리에서 운영", "해든스튜디오의 보증금", "새봄공방도 전세")
+  // Pattern D: standalone (㈜)brand + particle + operation/lease verb (catches "모루베이커리에서 운영", "별하태권도와 명도 소송 중")
   const VERB_TENANT_RE =
-    /(?:^|[\n,/·;(\s])((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?:에서|에게|이랑|이|가|은|는|의|도)\s*(?:운영|영업|사용|쓰고|입점|입주|임차|직영|보증금|월세|전세|렌트프리|명도|퇴거|승계|계약)/g;
+    /(?:^|[\n,/·;(\s])((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?:에서|에게|이랑|이|가|은|는|의|도|와|과)\s*(?:운영|영업|사용|쓰고|입점|입주|임차|직영|보증금|월세|전세|렌트프리|명도|퇴거|승계|계약|소송|버티)/g;
   while ((m = VERB_TENANT_RE.exec(text)) !== null) {
     addCandidate(m[1] || "");
+  }
+
+  // Pattern D2 (Claude T1-06 R7): named shop/studio compounds with distinctive retail suffix (e.g. 청솔결헬스, 마루당구장, 별하태권도)
+  const NAMED_SHOP_SUFFIX_RE =
+    /(?:^|[\n,/·;(\s])([가-힣A-Za-z][가-힣A-Za-z0-9]{1,12}(?:헬스|당구장|태권도|필라테스|베이커리|제과|공방|스튜디오|합주실|분식|인쇄|치과|약국|의원|세무회계|법무법인))(?=(?:에서|에게|이랑|이|가|은|는|의|도|와|과)?(?:[\s,./()·;\n]|$))/g;
+  while ((m = NAMED_SHOP_SUFFIX_RE.exec(text)) !== null) {
+    const cand = (m[1] || "").trim();
+    if (cand.length >= 4 && !/^(?:병의원|생활편의|근린생활|전문직)/.test(cand)) {
+      addCandidate(cand);
+    }
   }
 
   // Pattern E: explicit corporate mark "(㈜|(주)|주식회사) <name>"
@@ -327,7 +337,7 @@ export function extractMemoRedactionChips(
   const OWNER_CORP_SUFFIX_SRC =
     "(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|컴퍼니|코퍼레이션|투자|디앤씨|디엔씨|프롭티|리츠|재단)";
   const OWNER_NAME_RE =
-    /(?:주인|소유주|건물주|토지주|지주|임대인|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣A-Za-z0-9]{2,15}(?:\s*(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|원장|회장|대표|사장|여사|선생|씨|님))?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|소유|보유|명의|측|은|는|이|가|와|과|의|$|\n))/g;
+    /(?:주인|소유주|소유자|건물주|토지주|지주|임대인|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣A-Za-z0-9]{2,15}(?:\s*(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|원장|회장|대표|사장|여사|선생|씨|님))?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|소유|보유|명의|측|은|는|이|가|와|과|의|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
     const rawTrim = (m[1] || "").trim();
     const withoutHonorific = rawTrim
@@ -361,12 +371,25 @@ export function extractMemoRedactionChips(
     }
   }
   const OWNER_BEFORE_ROLE_RE =
-    /([가-힣]{2,4}(?:원장|회장|대표|사장|여사|선생))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5])/g;
+    /([가-힣]{2,4}(?:원장|회장|대표|사장|여사|선생|씨))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5]|소유|보유|명의|건물주|토지주|연락처)/g;
   while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
     const rawName = (m[1] || "").trim();
-    const stripped = rawName.replace(/(?:원장|회장|대표|사장|여사|선생)$/, "").trim();
+    const stripped = rawName.replace(/(?:원장|회장|대표|사장|여사|선생|씨)$/, "").trim();
     const nameTok = stripped.length >= 2 ? stripped : rawName;
     if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) pushChip("owner", nameTok);
+  }
+  const OWNER_BARE_BEFORE_VERB_RE =
+    /(?:^|[\s,(·/:：])([가-힣]{2,4})\s+(?:소유|보유|명의|건물주|토지주|임대인|매도인)(?=\s|[,/·.\n]|$)/g;
+  while ((m = OWNER_BARE_BEFORE_VERB_RE.exec(source)) !== null) {
+    const nameTok = (m[1] || "").trim();
+    if (
+      nameTok.length >= 2 &&
+      !OWNER_STOP_RE.test(nameTok) &&
+      !GENERIC_TENANT_CTX_RE.test(nameTok) &&
+      !isAdminRegionOrStationToken(nameTok)
+    ) {
+      pushChip("owner", nameTok);
+    }
   }
 
   // 5b. Existing building name before "건물 있음/철거" or "철거 후" (e.g. "금화장여관 건물 있음")
@@ -381,6 +404,7 @@ export function extractMemoRedactionChips(
     }
   }
   // 5c. Spaced proper building/facility name (e.g. "별하온 스포츠센터", "해온누리 스포츠센터는")
+  // Claude T1-08 (R7): Exclude floor prefixes ("B1 스포츠센터", "지하 스포츠센터", "1층 스포츠센터")
   const SPACED_FACILITY_BLDG_RE =
     /(?:^|[\s,(·/:：])([가-힣A-Za-z0-9]{2,12})\s+(스포츠센터|피트니스센터|메디컬센터|브랜드사옥|비즈니스센터)(?=(?:이라고|라고|은|는|이|가|을|를|의|에서|로|으로|와|과|도)?(?:[\s,(·/.]|$))/g;
   while ((m = SPACED_FACILITY_BLDG_RE.exec(source)) !== null) {
@@ -388,6 +412,8 @@ export function extractMemoRedactionChips(
     const facility = (m[2] || "").trim();
     if (
       prefix.length >= 2 &&
+      !/^B?\d+(?:\s*[~,-]\s*B?\d+)?(?:F|층)?$/i.test(prefix) &&
+      !/^(?:지하(?:\d+층?)?|지상(?:\d+층?)?|전층|옥상|루프탑)$/i.test(prefix) &&
       !GENERIC_EXISTING_BLDG_RE.test(prefix) &&
       !GENERIC_TENANT_CTX_RE.test(prefix) &&
       !isAdminRegionOrStationToken(prefix)

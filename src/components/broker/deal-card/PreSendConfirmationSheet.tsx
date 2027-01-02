@@ -1654,40 +1654,54 @@ export function PreSendConfirmationSheet({
             )}
 
             {!isAllValid && !hasStatutoryBlock && (
-              <div
-                role="alert"
-                data-testid="presend-footer-block-reason"
-                className="rounded-lg border border-rose-500/70 bg-rose-950/80 px-3 py-2 text-sm font-bold text-rose-100 break-keep flex flex-wrap items-center justify-between gap-2"
-              >
-                <span>
-                  {hasSaveFailed
-                    ? '⚠ 저장이 완료되지 않아 공유 버튼이 잠겼습니다.'
-                    : hasBlindViolation
-                    ? '⚠ 이대로 보내면 위치가 드러날 수 있어 공유 버튼이 잠겼습니다.'
-                    : missingRequired.length > 0
-                    ? `⚠ 필수 항목(${missingRequired.join(', ')})을 입력해 주세요.`
-                    : hasAreaBlock
-                    ? '⚠ 연결된 제안서(IM)와 면적 구간이 다릅니다.'
-                    : '⚠ 위 안내 항목을 먼저 확인해 주세요.'}
-                </span>
-                {hasSaveFailed ? (
-                  <button
-                    type="button"
-                    onClick={handleRetrySave}
-                    className="min-h-[44px] px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer shrink-0"
-                  >
-                    다시 저장
-                  </button>
-                ) : hasBlindViolation && onAutoMask ? (
-                  <button
-                    type="button"
-                    onClick={onAutoMask}
-                    className="min-h-[44px] px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer shrink-0"
-                  >
-                    안전한 문구로 바꾸기
-                  </button>
-                ) : null}
-              </div>
+              saveStepState === 'flushing' &&
+              !hasSaveFailed &&
+              !hasBlindViolation &&
+              missingRequired.length === 0 &&
+              !hasAreaBlock ? (
+                <div
+                  role="status"
+                  data-testid="presend-footer-saving"
+                  className="rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-2 text-sm font-bold text-slate-200 break-keep"
+                >
+                  저장 중…
+                </div>
+              ) : (
+                <div
+                  role="alert"
+                  data-testid="presend-footer-block-reason"
+                  className="rounded-lg border border-rose-500/70 bg-rose-950/80 px-3 py-2 text-sm font-bold text-rose-100 break-keep flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span>
+                    {hasSaveFailed
+                      ? '⚠ 저장이 완료되지 않아 공유 버튼이 잠겼습니다.'
+                      : hasBlindViolation
+                      ? '⚠ 이대로 보내면 위치가 드러날 수 있어 공유 버튼이 잠겼습니다.'
+                      : missingRequired.length > 0
+                      ? `⚠ 필수 항목(${missingRequired.join(', ')})을 입력해 주세요.`
+                      : hasAreaBlock
+                      ? '⚠ 연결된 제안서(IM)와 면적 구간이 다릅니다.'
+                      : '⚠ 위 안내 항목을 먼저 확인해 주세요.'}
+                  </span>
+                  {hasSaveFailed ? (
+                    <button
+                      type="button"
+                      onClick={handleRetrySave}
+                      className="min-h-[44px] px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer shrink-0"
+                    >
+                      다시 저장
+                    </button>
+                  ) : hasBlindViolation && onAutoMask ? (
+                    <button
+                      type="button"
+                      onClick={onAutoMask}
+                      className="min-h-[44px] px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer shrink-0"
+                    >
+                      안전한 문구로 바꾸기
+                    </button>
+                  ) : null}
+                </div>
+              )
             )}
 
             <button
