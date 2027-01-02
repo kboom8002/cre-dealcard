@@ -376,8 +376,8 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
         : stationWalkPhrase
           ? `${stationWalkPhrase} 통근 입지 — 지하철 도보권에 위치해 임직원 출퇴근과 외부 고객 내방 동선이 편리합니다.`
           : effectiveParking > 0
-            ? `차량 ${effectiveParking}대 주차 설비 확보 — ${derivedRegion} 업무 권역에서 사옥 차량 ${effectiveParking}대를 수용할 주차 공간을 갖췄습니다.`
-            : `${derivedRegion} 법인 사옥 입지 — 주요 간선도로와 대중교통 접근이 원활한 업무 권역에 자리하고 있습니다.`;
+            ? `차량 ${effectiveParking}대 주차 설비 확보 — ${derivedRegion} 소재 건물로 사옥 차량 ${effectiveParking}대를 수용할 주차 공간을 갖췄습니다.`
+            : `${derivedRegion} 사옥 검토 건물 — 교통·접근성 및 현장 제원은 실사 시 확인합니다.`;
     synthesizedPoints = [ownerPt1, ownerPt2, ownerPt3];
   } else {
     // 임대수익형 (income / core_income)
@@ -409,16 +409,52 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
         const months = Number(
           row?.rentFreeMonthsPerYear ?? row?.rentFreeMonths ?? row?.rent_free_months ?? 1,
         );
+        const safeMonths = Number.isFinite(months) && months > 0 ? months : 1;
         const rent = Number(row?.monthlyRentManwon ?? row?.rent_manwon ?? 0);
+        const noteStr = `${String(row?.note ?? '')} ${String(row?.memo ?? '')}`;
+        const explicitRec = String(row?.rentFreeRecurrence ?? row?.rent_free_recurrence ?? '').trim();
+        const endM = noteStr.match(
+          /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/,
+        );
+        const isOneTime =
+          explicitRec === 'first_year' ||
+          explicitRec === 'one_time' ||
+          Boolean(endM) ||
+          /최초|첫해|입주\s*첫해|일회성|1회성|1회/.test(noteStr);
+        const isAnnual =
+          !isOneTime &&
+          (explicitRec === 'annual' ||
+            /매년|(?:^|[\s(·,/])연\s*\d/.test(noteStr) ||
+            Number(row?.rentFreeMonthsPerYear ?? 0) > 0 ||
+            (!noteStr.trim() && !explicitRec));
+        const endDateLabel = endM?.[1] ? endM[1].replace(/\s+/g, ' ').trim() : undefined;
+        const ded = (Number.isFinite(rent) && rent > 0 ? rent : 0) * safeMonths;
         return {
           floor,
-          months: Number.isFinite(months) && months > 0 ? months : 1,
-          annualDeduction: (Number.isFinite(rent) && rent > 0 ? rent : 0) * (Number.isFinite(months) && months > 0 ? months : 1),
+          months: safeMonths,
+          isOneTime,
+          isAnnual,
+          endDateLabel,
+          firstYearDeduction: ded,
+          steadyStateDeduction: isOneTime && !isAnnual ? 0 : ded,
         };
       });
-      const totalRfDeduction = rfDetails.reduce((sum, d) => sum + d.annualDeduction, 0);
+      const totalRfDeduction = rfDetails.reduce((sum, d) => sum + d.firstYearDeduction, 0);
+      const steadyRfDeduction = rfDetails.reduce((sum, d) => sum + d.steadyStateDeduction, 0);
+      const hasAnyOneTime = rfDetails.some((d) => d.isOneTime);
+      const hasAnyAnnual = rfDetails.some((d) => d.isAnnual);
+      const hasMixedRf = hasAnyOneTime && hasAnyAnnual;
       const rfTermsLabel = rfDetails
-        .map((d) => `${d.floor ? `${d.floor} ` : ''}연 ${d.months}개월`)
+        .map((d) => {
+          const flPrefix = d.floor ? `${d.floor} ` : '';
+          if (d.isAnnual) return `${flPrefix}연 ${d.months}개월`;
+          if (d.isOneTime) {
+            return d.endDateLabel
+              ? `${flPrefix}1회 ${d.months}개월(${d.endDateLabel})`
+              : `${flPrefix}첫해 ${d.months}개월`;
+          }
+          return `${flPrefix}${d.months}개월`;
+        })
         .join('·');
       const netInvManwon = Math.max(0, priceNum - effectiveDepositManwon);
       const netEqYield =
@@ -429,10 +465,24 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
         netInvManwon > 0 && effectiveMonthlyRentManwon > 0 && totalRfDeduction > 0
           ? ((effectiveMonthlyRentManwon * 12 - totalRfDeduction) / netInvManwon) * 100
           : 0;
+      const steadyStateYield =
+        hasMixedRf && netInvManwon > 0 && effectiveMonthlyRentManwon > 0
+          ? ((effectiveMonthlyRentManwon * 12 - steadyRfDeduction) / netInvManwon) * 100
+          : 0;
+      const dedLabel = hasAnyOneTime
+        ? `첫해 ${totalRfDeduction.toLocaleString('ko-KR')}만 원 차감`
+        : hasAnyAnnual
+          ? `연 ${totalRfDeduction.toLocaleString('ko-KR')}만 원 차감`
+          : `${totalRfDeduction.toLocaleString('ko-KR')}만 원 차감`;
+      const yieldResultClause = hasAnyOneTime
+        ? steadyStateYield > 0
+          ? `첫해 렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%, 2년차부터 ${steadyStateYield.toFixed(2)}%입니다.`
+          : `첫해 렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%입니다.`
+        : `렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%입니다.`;
       incPt2 =
         netEqYield > 0 && rfAdjYield > 0
-          ? `실투자 수익률 ${netEqYield.toFixed(2)}% 현금흐름 — ${rfTermsLabel} 렌트프리(연 ${totalRfDeduction.toLocaleString('ko-KR')}만 원 차감)를 반영하면 렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%입니다.`
-          : `${usesLabel || '현행 임차'} 운영 및 렌트프리 조건 — ${rfTermsLabel} 렌트프리 약정이 포함되어 있어 연간 실수입 산정 시 함께 반영합니다.`;
+          ? `실투자 수익률 ${netEqYield.toFixed(2)}% 현금흐름 — ${rfTermsLabel} 렌트프리(${dedLabel})를 반영하면 ${yieldResultClause}`
+          : `${usesLabel || '현행 임차'} 운영 및 렌트프리 조건 — ${rfTermsLabel} 렌트프리 약정이 포함되어 있어 실수입 산정 시 함께 반영합니다.`;
     } else if (usesLabel) {
       incPt2 = hasVacantFloor
         ? `${usesLabel} 임차 운영 중 — 공실 호실에 신규 임차인을 유치하면 월 임대수입과 실투자 수익률을 추가로 높일 수 있습니다.`
@@ -1038,16 +1088,13 @@ export function buildSsotSummaryAndPptxSections(params: {
                     ? ` (도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분)`
                     : ''
                 } 역세권 입지입니다.`
-              : `- **대중교통 접근성**: 주요 간선도로 및 대중교통 노선 연계 입지입니다.`;
+              : `- **대중교통 접근성**: 대중교통 확인 전 · 현장 실사 시 확인`;
         const cleanRoadSuffix =
           resolvedRoadAddress && resolvedRoadAddress !== cleanAddress && !cleanAddress.includes(resolvedRoadAddress)
             ? ` (${resolvedRoadAddress})`
             : '';
-        const commercialTail = isOwnerSec
-          ? '업무·편의 인프라가 형성되어 있습니다.'
-          : isDevSec
-            ? '유동 동선과 도로 접면을 갖춘 상업·업무 입지입니다.'
-            : '근린생활·업무 임차 수요가 형성된 입지입니다.';
+        void isOwnerSec;
+        void isDevSec;
         const hinterlandLine = (() => {
           const restCnt = Number(liveLocationPoi?.poiCounts?.restaurant || 0);
           const cafeCnt = Number(liveLocationPoi?.poiCounts?.cafe || 0);
@@ -1062,7 +1109,7 @@ export function buildSsotSummaryAndPptxSections(params: {
             const busSuffix = busCnt > 0 ? `, 버스정류장 ${busCnt.toLocaleString('ko-KR')}개소` : '';
             return `- **주변 환경**: 반경 500m 내 ${parts.join('·')} 등 총 ${totalCommercial.toLocaleString('ko-KR')}곳${busSuffix ? `${busSuffix}가` : '이'} 분포해 있습니다.`;
           }
-          return `- **주변 환경**: 업무·상업 배후 여건이 결합된 권역으로 ${commercialTail}`;
+          return `- **주변 환경**: 주변 상권·배후 현황 확인 전 · 현장 실사 시 확인`;
         })();
         return [
           transitLine,

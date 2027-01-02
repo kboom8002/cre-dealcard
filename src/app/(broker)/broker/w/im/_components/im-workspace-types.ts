@@ -1556,6 +1556,10 @@ export function buildBasicImSlides(params: {
   const hasEnteredActiveLeases = Boolean(rrSum && rrSum.activeLeaseContractCount > 0);
   const omitEmptyLeaseAndYieldSlides =
     (isOwnerOccupiedDeck || isDevelopmentDeck) && !hasEnteredActiveLeases;
+  // Claude T2-08 (R7): Match deck-sequencer.ts — owner_occupied omits Yield slide (07) unless expectedRentRoll exists (8 slides total)
+  const omitYieldSlide =
+    omitEmptyLeaseAndYieldSlides ||
+    (isOwnerOccupiedDeck && expectedRentRollLength === 0);
 
   const formatSqmComma = (rawSqm: string): string => {
     const clean = String(rawSqm || "").replace(/,/g, "").trim();
@@ -1620,7 +1624,7 @@ export function buildBasicImSlides(params: {
             : "신축 개발 검토"
         : yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
     : hasSlideRentFreeEffective
-      ? `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""} · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
+      ? `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""} · ${slideRfSummary!.yieldRowLabel} ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
       : expectedYieldPct > 0
         ? `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""} → 기대 ${expectedYieldPct.toFixed(2)}%`
         : `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""}`;
@@ -1745,7 +1749,7 @@ export function buildBasicImSlides(params: {
           },
         ]
       : []),
-    ...(omitEmptyLeaseAndYieldSlides
+    ...(omitYieldSlide
       ? []
       : [
           {
@@ -1763,7 +1767,7 @@ export function buildBasicImSlides(params: {
             metric: !effectiveYieldComputable
               ? yieldBlockReason || "계산 대기"
               : hasSlideRentFreeEffective
-                ? `실투자 ${calculatedYield.toFixed(2)}% · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
+                ? `실투자 ${calculatedYield.toFixed(2)}% · ${slideRfSummary!.yieldRowLabel} ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
                 : expectedYieldPct > 0
                   ? `실투자 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
                   : `실투자 ${calculatedYield.toFixed(2)}%`,
@@ -1859,9 +1863,7 @@ export function buildBasicImSlides(params: {
               ? allCaptions.length > 0
                 ? `첨부 사진 ${photoEntries.length}장 (${allCaptions.join(", ")})`
                 : `첨부 사진 ${photoEntries.length}장`
-              : resolvedSlidePolicy.hideAddressDetail
-                ? "현장 실사 체크리스트 (사진 미등록) · 위치도 자동 배치"
-                : "현장 실사 체크리스트 (사진 미등록) · 외관 사진 및 지적도",
+              : "현장 실사 체크리스트 (사진 미등록)",
           metric:
             photoEntries.length > 0
               ? `사진 ${photoEntries.length}장`

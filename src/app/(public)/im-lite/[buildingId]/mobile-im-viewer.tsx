@@ -3113,24 +3113,26 @@ export function MobileIMViewer({
                 </strong>
               </div>
             )}
-            {landZoning && !/확인\s*(?:필요|중|예정)|미확인|^-$/.test(String(landZoning).trim()) && (
-              <div className="p-3 bg-[#FAF9F5] rounded-lg">
-                <span className="text-sm font-semibold text-[#64748B] block">용도지역</span>
-                <strong className="text-base text-[#0F172A]">
-                  {(() => {
-                    const conflictObj =
-                      (initialDoc as any)?.ledgerConflictCandidate ||
-                      (initialDoc as any)?.body?.ledgerConflictCandidate ||
-                      (ssotData as any)?.ledgerConflictCandidate;
-                    const hasZoningConflict = Boolean(conflictObj?.zoningDistrict);
-                    if (hasZoningConflict && !/공부\s*대조/.test(String(landZoning))) {
-                      return `${landZoning} (메모 기준 · 공부 대조 확인 필요)`;
-                    }
-                    return landZoning;
-                  })()}
-                </strong>
-              </div>
-            )}
+            <div className="p-3 bg-[#FAF9F5] rounded-lg">
+              <span className="text-sm font-semibold text-[#64748B] block">용도지역</span>
+              <strong className="text-base text-[#0F172A]">
+                {(() => {
+                  const cleanZ = String(landZoning || "").trim();
+                  if (!cleanZ || /확인\s*(?:필요|중|예정)|미확인|^-$/.test(cleanZ)) {
+                    return "공적장부 확인 필요";
+                  }
+                  const conflictObj =
+                    (initialDoc as any)?.ledgerConflictCandidate ||
+                    (initialDoc as any)?.body?.ledgerConflictCandidate ||
+                    (ssotData as any)?.ledgerConflictCandidate;
+                  const hasZoningConflict = Boolean(conflictObj?.zoningDistrict);
+                  if (hasZoningConflict && !/공부\s*대조/.test(cleanZ)) {
+                    return `${cleanZ} (메모 기준 · 공부 대조 확인 필요)`;
+                  }
+                  return cleanZ;
+                })()}
+              </strong>
+            </div>
             {(multiParcels.length >= 2
               ? landCategoryLabel
               : landTerrainShape && !/확인\s*(?:필요|중|예정)|미확인|^-$/.test(String(landTerrainShape).trim())) && (
@@ -3558,7 +3560,7 @@ export function MobileIMViewer({
                 return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
               };
               const rawUseLabel = isUnconfirmedRow
-                ? "확인 중"
+                ? "미확인"
                 : rawRowStatus === "vacant"
                 ? "공실"
                 : rawRowStatus === "owner"
@@ -3588,16 +3590,16 @@ export function MobileIMViewer({
               const depCellText = isMergedChildRow
                 ? "-"
                 : isUnconfirmedRow
-                  ? "확인 중"
+                  ? "미확인"
                   : rawRowStatus === "vacant" || (rawRowStatus === "owner" && depManwon === 0)
                     ? "-"
                     : !hasExplicitDep
-                      ? "확인 중"
+                      ? "미확인"
                       : formatRowManwonKo(depManwon);
               const rentCellText = isMergedChildRow
                 ? "B1에 금액합산"
                 : isUnconfirmedRow
-                  ? "확인 중"
+                  ? "미확인"
                   : rawRowStatus === "vacant" || (rawRowStatus === "owner" && rentManwon === 0)
                     ? "-"
                     : isJeonseRow
@@ -3631,13 +3633,15 @@ export function MobileIMViewer({
                         rfNoteStr.match(/(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트프리|무상\s*임대)/);
                       return m ? Number(m[1]) : 0;
                     })();
-              const rfEndM = rfNoteStr.match(/((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)/);
+              const rfEndM = rfNoteStr.match(
+                /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/,
+              );
               const rfExplicitRec = String(r.rentFreeRecurrence ?? r.rent_free_recurrence ?? "").trim();
               const rfIsOneTime =
                 rfExplicitRec === "first_year" ||
                 rfExplicitRec === "one_time" ||
                 Boolean(rfEndM) ||
-                /최초|첫해|입주\s*첫해|일회성|1회성/.test(rfNoteStr);
+                /최초|첫해|입주\s*첫해|일회성|1회성|1회/.test(rfNoteStr);
               const rfIsAnnual =
                 !rfIsOneTime &&
                 (rfExplicitRec === "annual" || /매년|(?:^|[\s(·,/])연\s*\d/.test(rfNoteStr));
@@ -3647,10 +3651,12 @@ export function MobileIMViewer({
                     ? `매년 ${rfVal}개월 렌트프리`
                     : rfIsOneTime
                       ? rfEndM?.[1]
-                        ? `렌트프리 ${rfVal}개월(${rfEndM[1].replace(/\s+/g, " ").trim()})`
+                        ? `렌트프리 ${rfVal}개월(${rfEndM[1].replace(/\s+/g, " ").trim()} · 1회)`
                         : `첫해 ${rfVal}개월 렌트프리`
                       : `렌트프리 ${rfVal}개월`
-                  : "";
+                  : rfEndM?.[1] && /렌트\s*프리|무상\s*임대/.test(rfNoteStr)
+                    ? `렌트프리(${rfEndM[1].replace(/\s+/g, " ").trim()} · 1회)`
+                    : "";
               const isCollapsedOnScreen = idx >= 10 && !showAllRentRows;
               return {
                 floorLabel,
@@ -3810,6 +3816,19 @@ export function MobileIMViewer({
               </p>
             )}
 
+          {rentRows.some((r: any) =>
+            /관리비\s*별도|별도\(미확인\)/.test(
+              `${String(r?.note || "")} ${String(r?.remark || "")} ${String(r?.memo || "")}`,
+            ),
+          ) && (
+            <p
+              data-testid="mobile-im-separate-mgmt-note"
+              className="text-sm font-semibold text-[#475569] break-keep"
+            >
+              ※ 비고(공통): 관리비 별도(금액 미확인)
+            </p>
+          )}
+
           {(rentrollSec?.data?.rentFreeSummary ||
             basicDoc.facts.rent.rentFreeSummary ||
             rentRows.some(
@@ -3848,13 +3867,17 @@ export function MobileIMViewer({
                 : nominalAnnualMan;
             const hasExactAnnualDiff =
               nominalAnnualMan > 0 && effAnnualMan > 0 && nominalAnnualMan > effAnnualMan;
+            const steadyYieldNote =
+              rfCompare.hasMixedRecurrence && rfCompare.steadyStateYieldNetOfDeposit != null
+                ? ` · 2년차부터 ${rfCompare.steadyStateYieldNetOfDeposit.toFixed(2)}%`
+                : "";
             return (
               <p
                 data-testid="mobile-im-rentfree-note"
                 className="rounded-lg border border-slate-200 border-l-[3px] border-l-[#0F172A] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] break-keep tabular-nums"
               >
                 {hasExactAnnualDiff
-                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → ${rfCompare.isOneTimeOrFirstYear ? "첫해 일회성 렌트프리 반영 시" : "렌트프리 반영 시"} ${fmtAnnualMan(effAnnualMan)}`
+                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → ${rfCompare.isOneTimeOrFirstYear ? "첫해 렌트프리 반영 시" : "렌트프리 반영 시"} ${fmtAnnualMan(effAnnualMan)}${rfCompare.effectiveYieldNetOfDeposit != null ? ` (${rfCompare.effectiveYieldNetOfDeposit.toFixed(2)}%)` : ""}${steadyYieldNote}`
                   : "※ 렌트프리 약정 기간을 반영하면 해당 기간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
               </p>
             );
@@ -4335,6 +4358,19 @@ export function MobileIMViewer({
             </table>
           </div>
 
+          {rentRows.some((r: any) =>
+            /관리비\s*별도|별도\(미확인\)/.test(
+              `${String(r?.note || "")} ${String(r?.remark || "")} ${String(r?.memo || "")}`,
+            ),
+          ) && (
+            <p
+              data-testid="mobile-im-separate-mgmt-note"
+              className="text-sm font-semibold text-[#475569] break-keep"
+            >
+              ※ 비고(공통): 관리비 별도(금액 미확인)
+            </p>
+          )}
+
           {(rentrollSec?.data?.rentFreeSummary ||
             basicDoc.facts.rent.rentFreeSummary ||
             rentRows.some(
@@ -4373,13 +4409,17 @@ export function MobileIMViewer({
                 : nominalAnnualMan;
             const hasExactAnnualDiff =
               nominalAnnualMan > 0 && effAnnualMan > 0 && nominalAnnualMan > effAnnualMan;
+            const steadyYieldNote =
+              rfCompare.hasMixedRecurrence && rfCompare.steadyStateYieldNetOfDeposit != null
+                ? ` · 2년차부터 ${rfCompare.steadyStateYieldNetOfDeposit.toFixed(2)}%`
+                : "";
             return (
               <p
                 data-testid="mobile-im-rentfree-note"
                 className="rounded-lg border border-slate-200 border-l-[3px] border-l-[#0F172A] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] break-keep tabular-nums"
               >
                 {hasExactAnnualDiff
-                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → ${rfCompare.isOneTimeOrFirstYear ? "첫해 일회성 렌트프리 반영 시" : "렌트프리 반영 시"} ${fmtAnnualMan(effAnnualMan)}`
+                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → ${rfCompare.isOneTimeOrFirstYear ? "첫해 렌트프리 반영 시" : "렌트프리 반영 시"} ${fmtAnnualMan(effAnnualMan)}${rfCompare.effectiveYieldNetOfDeposit != null ? ` (${rfCompare.effectiveYieldNetOfDeposit.toFixed(2)}%)` : ""}${steadyYieldNote}`
                   : "※ 렌트프리 약정 기간을 반영하면 해당 기간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
               </p>
             );

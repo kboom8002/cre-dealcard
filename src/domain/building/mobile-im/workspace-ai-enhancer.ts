@@ -1245,18 +1245,22 @@ export function buildDeterministicImPointsFallback(
                 ? `${stationText} · 주차 ${input.parkingSpaces}대`
                 : stationText
                   ? `${stationText} 역세권 통근 입지`
-                  : `${regionLabel} 교통·주차 여건`,
-            body: `${
-              stationText
-                ? /(?:도보|역세권)/.test(stationText)
-                  ? stationText
-                  : `${stationText} 도보권`
-                : `${regionLabel} 주요 교통축`
-            }${
-              input.parkingSpaces
-                ? `이며 차량 ${input.parkingSpaces}대 주차 설비를 갖춘 통근 입지입니다.`
-                : `에 위치해 임직원 출퇴근과 방문객 이동이 편리한 입지입니다.`
-            }`,
+                  : input.parkingSpaces
+                    ? `주차 ${input.parkingSpaces}대${input.elevators ? ` · 승강기 ${input.elevators}대` : ' 설비 확보'}`
+                    : `${regionLabel} 교통·주차 여건 확인`,
+            body: stationText
+              ? `${
+                  /(?:도보|역세권)/.test(stationText)
+                    ? stationText
+                    : `${stationText} 도보권`
+                }${
+                  input.parkingSpaces
+                    ? `이며 차량 ${input.parkingSpaces}대 주차 설비를 갖춘 통근 입지입니다.`
+                    : `에 위치해 임직원 출퇴근과 방문객 이동이 편리한 입지입니다.`
+                }`
+              : input.parkingSpaces
+                ? `차량 ${input.parkingSpaces}대 주차 설비${input.elevators ? `와 승강기 ${input.elevators}대` : ''}를 갖춘 건물입니다. 대중교통 접근성은 현장 실사 시 확인합니다.`
+                : `${regionLabel} 소재 건물로 대중교통 접근성과 주차 여건은 현장 실사 시 확인합니다.`,
           },
     ];
   } else if (canonicalPosture === 'development') {
@@ -1387,10 +1391,12 @@ export function buildDeterministicImPointsFallback(
       const segMonthsMatch = seg.match(
         /(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월/,
       );
-      const endDateM = seg.match(/(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*·\s*[^)]*)?(?:\s*\))?/);
+      const endDateM = seg.match(
+        /(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)(?:\s*·\s*[^)]*)?(?:\s*\))?/,
+      );
       const mVal = Number(segMonthsMatch?.[1] || segMonthsMatch?.[2] || 0);
       if (mVal > 0) {
-        const isOneTime = Boolean(endDateM) || /최초|첫해|입주\s*첫해|일회성|1회성/.test(seg);
+        const isOneTime = Boolean(endDateM) || /최초|첫해|입주\s*첫해|일회성|1회성|1회/.test(seg);
         const isAnnual = !isOneTime && /매년|(?:^|[\s(·,/])연\s*\d/.test(seg);
         rfEntries.push({
           floor: (segFloorMatch?.[1] || '').trim(),
@@ -1468,12 +1474,12 @@ export function buildDeterministicImPointsFallback(
         ? `${stationText ? `${stationText} 거리의 ` : `${regionLabel}의 `}${parkHighlight}${gfaClause}근린생활시설 빌딩입니다.`
         : `${stationText ? '역세권에 자리한 ' : `${regionLabel}의 `}${gfaClause}빌딩이며, ${
             verifiedTenantNames.length > 0
-              ? `${verifiedTenantNames.slice(0, 4).join('·')} 업종이 임대차 명부에 기재돼 있습니다.`
+              ? `${verifiedTenantNames.slice(0, 4).join('·')} 임차인이 입점해 있습니다.`
               : '임대차 명부상 층별 임차인이 기재돼 있습니다.'
           }`;
     const rfDeductionPart =
       typeof input.rentFreeAnnualDeductionManwon === 'number' && input.rentFreeAnnualDeductionManwon > 0
-        ? `${anyOneTimeRf ? '첫해 일회성 ' : allAnnualRf ? '연 ' : ''}${formatManwonAsEok(input.rentFreeAnnualDeductionManwon)} 차감${anyOneTimeRf ? ' 기준' : ''}`
+        ? `${anyOneTimeRf ? '첫해 ' : allAnnualRf ? '연 ' : ''}${formatManwonAsEok(input.rentFreeAnnualDeductionManwon)} 차감${anyOneTimeRf ? ' 기준' : ''}`
         : anyOneTimeRf
           ? '첫해 일회성 차감 기준'
           : '';

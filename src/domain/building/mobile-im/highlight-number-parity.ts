@@ -80,6 +80,9 @@ export interface LiveImNumericFacts {
   landAreaSqm?: number;
   rentFreeAnnualDeductionManwon?: number;
   rentFreeAdjustedYieldPct?: number;
+  rentFreeIsOneTimeOrFirstYear?: boolean;
+  rentFreeHasMixedRecurrence?: boolean;
+  steadyStateYieldPct?: number;
   capRatePct?: number;
   expectedYieldPct?: number;
   expectedRentManwon?: number;
@@ -862,6 +865,24 @@ export function refineHighlightTextWithLiveFacts<T extends ImHighlightTextShape>
 
 const STALE_PENDING_RENT_RE =
   /월\s*임대료\s*0\s*원|임대료\s*0\s*원|산출\s*대기|임대\s*수익\s*미적용/;
+const MISLABELED_ONETIME_RF_ANNUAL_DEDUCTION_RE =
+  /(?:렌트\s*프리|무상\s*임대)[^.\n]{0,48}연\s*[\d,]+\s*만\s*원\s*차감|연\s*[\d,]+\s*만\s*원\s*차감[^.\n]{0,48}(?:렌트\s*프리|무상\s*임대)/;
+const MISLABELED_ONETIME_RF_ANNUAL_TERM_RE =
+  /(?:층|F)\s*연\s*\d+\s*개월[^.\n]{0,24}(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)\s*연\s*\d+\s*개월/;
+
+function hasMislabeledOneTimeRentFree(
+  joined: string,
+  facts: LiveImNumericFacts,
+): boolean {
+  if (!facts.rentFreeIsOneTimeOrFirstYear || !((facts.rentFreeAnnualDeductionManwon ?? 0) > 0)) {
+    return false;
+  }
+  if (MISLABELED_ONETIME_RF_ANNUAL_DEDUCTION_RE.test(joined)) return true;
+  if (!facts.rentFreeHasMixedRecurrence && MISLABELED_ONETIME_RF_ANNUAL_TERM_RE.test(joined)) {
+    return true;
+  }
+  return false;
+}
 
 function formatManwonKoBrief(manwon: number): string {
   const m = Math.round(manwon);
@@ -889,6 +910,7 @@ export function hasStaleFinancialHighlight(
   for (const h of highlights) {
     const joined = `${h.headline || ""} ${h.brief || ""}`;
     if (STALE_PENDING_RENT_RE.test(joined)) return true;
+    if (hasMislabeledOneTimeRentFree(joined, facts)) return true;
     const scan = detectStaleHighlightNumbers(h, facts);
     if (
       scan.unresolvedStale &&
@@ -937,9 +959,18 @@ export function refreshStaleFinancialHighlights<T extends ImHighlightTextShape>(
     const joined = `${h.headline || ""} ${h.brief || ""}`;
     if (STALE_PENDING_RENT_RE.test(joined)) {
       const nextHeadline = `보증금 ${depTxt} · 월 임대료 ${rentTxt}`;
+      const steadyClause =
+        facts.rentFreeIsOneTimeOrFirstYear &&
+        facts.steadyStateYieldPct &&
+        facts.steadyStateYieldPct > 0 &&
+        Math.abs(facts.steadyStateYieldPct - rfYield) >= 0.005
+          ? `, 2년차부터 ${facts.steadyStateYieldPct.toFixed(2)}%`
+          : "";
       const rfClause =
         rfDed > 0 && rfYield > 0
-          ? `, 렌트프리 ${formatManwonKoBrief(rfDed)} 차감 반영 시 ${rfYield.toFixed(2)}%`
+          ? facts.rentFreeIsOneTimeOrFirstYear
+            ? `, 첫해 렌트프리 ${formatManwonKoBrief(rfDed)} 차감 반영 시 ${rfYield.toFixed(2)}%${steadyClause}`
+            : `, 렌트프리 ${formatManwonKoBrief(rfDed)} 차감 반영 시 ${rfYield.toFixed(2)}%`
           : "";
       const nextBrief =
         netInvTxt && yieldVal > 0
@@ -952,10 +983,35 @@ export function refreshStaleFinancialHighlights<T extends ImHighlightTextShape>(
         brief: nextBrief,
       };
     }
-    const scan = detectStaleHighlightNumbers(h, facts);
-    if (scan.unresolvedStale) {
-      return refineHighlightTextWithLiveFacts(h, facts);
+    let nextCard = h;
+    if (hasMislabeledOneTimeRentFree(joined, facts)) {
+      const fixOneTimeWording = (raw: string): string => {
+        let out = raw.replace(
+          /연\s*([\d,]+\s*만\s*원\s*차감)/g,
+          "첫해 $1",
+        );
+        if (!facts.rentFreeHasMixedRecurrence) {
+          out = out
+            .replace(/((?:층|F)\s*)연\s*(\d+\s*개월)/g, "$1첫해 $2")
+            .replace(/(렌트\s*프리|무상\s*임대)\s*연\s*(\d+\s*개월)/g, "$1 첫해 $2");
+        }
+        out = out.replace(
+          /(?<!첫해\s)(렌트\s*프리\s*반영\s*시)/g,
+          "첫해 $1",
+        );
+        return out;
+      };
+      nextCard = {
+        ...nextCard,
+        staleAcknowledgement: undefined,
+        headline: fixOneTimeWording(nextCard.headline || ""),
+        brief: fixOneTimeWording(nextCard.brief || ""),
+      };
     }
-    return h;
+    const scan = detectStaleHighlightNumbers(nextCard, facts);
+    if (scan.unresolvedStale) {
+      return refineHighlightTextWithLiveFacts(nextCard, facts);
+    }
+    return nextCard;
   });
 }

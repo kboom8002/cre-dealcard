@@ -2772,6 +2772,21 @@ function ImWorkspaceInner() {
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.buildingId && UUID_REGEX.test(data.buildingId)) {
+        const syncedServerHighlights: ImAxiosHighlight[] | null =
+          Array.isArray(data?.axiosHighlights) && data.axiosHighlights.length > 0
+            ? data.axiosHighlights.slice(0, 3).map((h: any, idx: number) => ({
+                headline: String(h?.headline ?? "").trim(),
+                brief: String(h?.brief ?? "").trim(),
+                tone:
+                  h?.tone === "sky" || h?.tone === "mint"
+                    ? h.tone
+                    : idx === 1
+                      ? "sky"
+                      : idx === 2
+                        ? "mint"
+                        : "amber",
+              }))
+            : null;
         syncCurrentItemPatch(
           {
             buildingId: data.buildingId,
@@ -2780,11 +2795,15 @@ function ImWorkspaceInner() {
             ...(typeof data.lat === "number" && Number.isFinite(data.lat) ? { lat: data.lat } : {}),
             ...(typeof data.lng === "number" && Number.isFinite(data.lng) ? { lng: data.lng } : {}),
             ...(Array.isArray(data.parcels) && data.parcels.length > 0 ? { parcels: data.parcels } : {}),
+            ...(syncedServerHighlights ? { axiosHighlights: syncedServerHighlights } : {}),
             isDirty: false,
           },
           targetId
         );
         if (selectedIdRef.current === targetId) {
+          if (syncedServerHighlights) {
+            setAxiosHighlights(syncedServerHighlights);
+          }
           setBottomSheetBuildingId(data.buildingId);
           setIsBottomSheetOpen(true);
         }
@@ -3028,12 +3047,28 @@ function ImWorkspaceInner() {
             ? data.documentId
             : existingDocId;
         const persistedAsDraft = shouldPreservePublished || data?.publishStatus === "draft";
+        const syncedServerHighlights: ImAxiosHighlight[] | null =
+          Array.isArray(data?.axiosHighlights) && data.axiosHighlights.length > 0
+            ? data.axiosHighlights.slice(0, 3).map((h: any, idx: number) => ({
+                headline: String(h?.headline ?? "").trim(),
+                brief: String(h?.brief ?? "").trim(),
+                tone:
+                  h?.tone === "sky" || h?.tone === "mint"
+                    ? h.tone
+                    : idx === 1
+                      ? "sky"
+                      : idx === 2
+                        ? "mint"
+                        : "amber",
+              }))
+            : null;
         const provisionPatch: Partial<ImListItem> = {
           buildingId: targetBid,
           ...(typeof data.pnu === "string" && data.pnu.trim() ? { pnu: data.pnu.trim() } : {}),
           ...(typeof data.lat === "number" && Number.isFinite(data.lat) ? { lat: data.lat } : {}),
           ...(typeof data.lng === "number" && Number.isFinite(data.lng) ? { lng: data.lng } : {}),
           ...(Array.isArray(data.parcels) && data.parcels.length > 0 ? { parcels: data.parcels } : {}),
+          ...(syncedServerHighlights ? { axiosHighlights: syncedServerHighlights } : {}),
           ...(shouldPreservePublished
             ? {
                 ...(targetDocId ? { draftDocumentId: targetDocId } : {}),
@@ -3075,6 +3110,9 @@ function ImWorkspaceInner() {
           replaceBuildingQueryUrl(targetBid, true);
         }
         syncCurrentItemPatch(provisionPatch, targetId);
+        if (selectedIdRef.current === targetId && syncedServerHighlights) {
+          setAxiosHighlights(syncedServerHighlights);
+        }
         lastPublishGraceUntilRef.current = Date.now() + 4000;
         autosave.markClean(stripVolatileAutosaveFields(nextCleanItem));
         return { buildingId: targetBid, documentId: targetDocId };
@@ -3665,6 +3703,21 @@ function ImWorkspaceInner() {
           pendingUrlBuildingIdRef.current = nextUrlBldId;
           setMissingTargetBuildingId((prev) => (prev === null ? prev : null));
         }
+        const syncedPublishHighlights: ImAxiosHighlight[] =
+          Array.isArray(data?.axiosHighlights) && data.axiosHighlights.length > 0
+            ? data.axiosHighlights.slice(0, 3).map((h: any, idx: number) => ({
+                headline: String(h?.headline ?? "").trim(),
+                brief: String(h?.brief ?? "").trim(),
+                tone:
+                  h?.tone === "sky" || h?.tone === "mint"
+                    ? h.tone
+                    : idx === 1
+                      ? "sky"
+                      : idx === 2
+                        ? "mint"
+                        : "amber",
+              }))
+            : reqHighlights;
         setItems((prev) => {
           const nextItems = prev.map((it) =>
             it.id === targetId
@@ -3711,7 +3764,7 @@ function ImWorkspaceInner() {
                   brokerageName: reqBrokerageName,
                   brokerPhone: reqBrokerPhone,
                   brokerExtrasForm: reqExtrasForm,
-                  axiosHighlights: reqHighlights,
+                  axiosHighlights: syncedPublishHighlights,
                   disclosurePolicy,
                   ...(nextBaseline ? { publishedBaseline: nextBaseline } : {}),
                   isDirty: false,
@@ -3744,6 +3797,9 @@ function ImWorkspaceInner() {
           });
         }
         if (isCurrentTarget) {
+          if (Array.isArray(data?.axiosHighlights) && data.axiosHighlights.length > 0) {
+            setAxiosHighlights(syncedPublishHighlights);
+          }
           if (!cleanReqTitle) {
             setImTitle(resolvedTitle);
           }

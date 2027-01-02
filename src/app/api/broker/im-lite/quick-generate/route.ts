@@ -19,6 +19,7 @@ import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
 import { extractSellerContactFromMemo, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 import { extractApplicableNoteRentFreeMonths } from '@/lib/rent-roll/rent-free-guard';
+import { computeRentFreeEffectiveYieldSummary } from '@/lib/rent-roll/summarize-contracts';
 import {
   computeRentFreeAdjustedYieldPct,
   hasStaleFinancialHighlight,
@@ -636,17 +637,25 @@ export async function POST(req: NextRequest) {
     : Array.isArray(body.axios_highlights)
       ? body.axios_highlights
       : null;
-  const rfDeductionSumForParity = safeRentRollWithAreas.reduce((acc: number, r: any) => {
-    const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
-    const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
-    if (rent > 0 && rfM > 0 && rfM < 12) return acc + rent * rfM;
-    const noteMonths = extractApplicableNoteRentFreeMonths(
-      String(r?.note ?? ''),
-      String(r?.floor ?? ''),
-    );
-    if (rent > 0 && noteMonths > 0 && noteMonths < 12) return acc + rent * noteMonths;
-    return acc;
-  }, 0);
+  const rfSummaryForParity = computeRentFreeEffectiveYieldSummary(
+    safeRentRollWithAreas,
+    priceNum > 0 ? priceNum : 0,
+    effectiveDepositManwon > 0 ? effectiveDepositManwon : 0,
+  );
+  const rfDeductionSumForParity =
+    rfSummaryForParity.firstYearDeductionManwon > 0
+      ? rfSummaryForParity.firstYearDeductionManwon
+      : safeRentRollWithAreas.reduce((acc: number, r: any) => {
+          const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
+          const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
+          if (rent > 0 && rfM > 0 && rfM < 12) return acc + rent * rfM;
+          const noteMonths = extractApplicableNoteRentFreeMonths(
+            String(r?.note ?? ''),
+            String(r?.floor ?? ''),
+          );
+          if (rent > 0 && noteMonths > 0 && noteMonths < 12) return acc + rent * noteMonths;
+          return acc;
+        }, 0);
   const liveFactsForHighlightParity = {
     askingPriceManwon: priceNum > 0 ? priceNum : 0,
     totalDepositManwon: effectiveDepositManwon > 0 ? effectiveDepositManwon : 0,
@@ -658,12 +667,17 @@ export async function POST(req: NextRequest) {
     gfaSqm: effectiveGfaSqm > 0 ? effectiveGfaSqm : undefined,
     landAreaSqm: effectiveLandSqm > 0 ? effectiveLandSqm : undefined,
     rentFreeAnnualDeductionManwon: rfDeductionSumForParity > 0 ? rfDeductionSumForParity : undefined,
-    rentFreeAdjustedYieldPct: computeRentFreeAdjustedYieldPct({
-      askingPriceManwon: priceNum,
-      totalDepositManwon: effectiveDepositManwon,
-      totalRentManwon: effectiveMonthlyRentManwon,
-      rentFreeAnnualDeductionManwon: rfDeductionSumForParity,
-    }),
+    rentFreeAdjustedYieldPct:
+      rfSummaryForParity.effectiveYieldPct ??
+      computeRentFreeAdjustedYieldPct({
+        askingPriceManwon: priceNum,
+        totalDepositManwon: effectiveDepositManwon,
+        totalRentManwon: effectiveMonthlyRentManwon,
+        rentFreeAnnualDeductionManwon: rfDeductionSumForParity,
+      }),
+    rentFreeIsOneTimeOrFirstYear: rfSummaryForParity.isOneTimeOrFirstYear,
+    rentFreeHasMixedRecurrence: rfSummaryForParity.hasMixedRecurrence,
+    steadyStateYieldPct: rfSummaryForParity.steadyStateYieldPct ?? undefined,
   };
   const submittedAxiosObjects = Array.isArray(rawSubmittedAxios)
     ? rawSubmittedAxios
@@ -1560,6 +1574,9 @@ export async function POST(req: NextRequest) {
       : {}),
     ...(Array.isArray(resolvedParcels) && resolvedParcels.length > 0
       ? { parcels: resolvedParcels }
+      : {}),
+    ...(Array.isArray(normalizedAxiosHighlights) && normalizedAxiosHighlights.length > 0
+      ? { axiosHighlights: normalizedAxiosHighlights }
       : {}),
     publishStatus: effectiveStatus,
     status: 'succeeded',

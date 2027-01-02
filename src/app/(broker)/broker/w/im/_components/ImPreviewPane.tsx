@@ -513,7 +513,11 @@ export function ImPreviewPane({
                       )}
                       {hasRentFreeEffectiveDiff && (
                         <span className="block text-[#475569] font-medium whitespace-nowrap">
-                          {`렌트프리 반영 시 ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}%`}
+                          {`${rentFreeSummary.yieldRowLabel} ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}%${
+                            rentFreeSummary.hasMixedRecurrence && rentFreeSummary.steadyStateYieldPct != null
+                              ? ` · 2년차부터 ${rentFreeSummary.steadyStateYieldPct.toFixed(2)}%`
+                              : ""
+                          }`}
                         </span>
                       )}
                     </>
@@ -967,6 +971,31 @@ export function ImPreviewPane({
                                   : rowSt === "merged_contract"
                                     ? `${maskImTenantDisplay(r, resolvedDisclosure)} (통합계약)`
                                     : maskImTenantDisplay(r, resolvedDisclosure)}
+                            {(() => {
+                              const n = String(r.note || "");
+                              const endM = n.match(
+                                /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/,
+                              );
+                              const mos = Number(r.rentFreeMonths ?? 0);
+                              const hasRf = mos > 0 || /렌트\s*프리|무상\s*임대/.test(n);
+                              if (!hasRf || rowSt === "vacant" || rowSt === "unconfirmed") return null;
+                              const isOne = Boolean(endM) || /최초|첫해|일회성|1회성|1회/.test(n);
+                              const isAnn = !isOne && /매년|(?:^|[\s(·,/])연\s*\d/.test(n);
+                              const rfTxt = isAnn
+                                ? `매년 ${mos}개월 RF`
+                                : endM?.[1]
+                                  ? `${mos > 0 ? `${mos}개월 ` : ""}RF(${endM[1].trim()} · 1회)`
+                                  : isOne && mos > 0
+                                    ? `첫해 ${mos}개월 RF`
+                                    : mos > 0
+                                      ? `RF ${mos}개월`
+                                      : "RF 조건";
+                              return (
+                                <span className="ml-1 inline-block rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-sm font-semibold text-amber-950">
+                                  {rfTxt}
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="py-1.5 px-2 text-right font-mono text-slate-900">
                             {rowSt === "unconfirmed"
@@ -1112,15 +1141,26 @@ export function ImPreviewPane({
                   </span>
                 </div>
                 {hasRentFreeEffectiveDiff && (
-                  <div
-                    data-testid="im-preview-effective-rentfree-yield-row"
-                    className="flex justify-between font-bold text-[#047857]"
-                  >
-                    <span>{rentFreeSummary.yieldRowLabel}</span>
-                    <span className="tabular-nums whitespace-nowrap">
-                      {rentFreeSummary.effectiveYieldPct!.toFixed(2)}%
-                    </span>
-                  </div>
+                  <>
+                    <div
+                      data-testid="im-preview-effective-rentfree-yield-row"
+                      className="flex justify-between font-bold text-[#047857]"
+                    >
+                      <span>{rentFreeSummary.yieldRowLabel}</span>
+                      <span className="tabular-nums whitespace-nowrap">
+                        {rentFreeSummary.effectiveYieldPct!.toFixed(2)}%
+                      </span>
+                    </div>
+                    {rentFreeSummary.hasMixedRecurrence &&
+                      rentFreeSummary.steadyStateYieldPct != null && (
+                        <div className="flex justify-between text-slate-700 font-semibold">
+                          <span>2년차부터 (반복 렌트프리만 반영)</span>
+                          <span className="tabular-nums whitespace-nowrap">
+                            {rentFreeSummary.steadyStateYieldPct.toFixed(2)}%
+                          </span>
+                        </div>
+                      )}
+                  </>
                 )}
                 {(() => {
                   const grossYieldPct =
