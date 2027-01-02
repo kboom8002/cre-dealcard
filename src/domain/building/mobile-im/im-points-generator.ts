@@ -699,6 +699,21 @@ export async function generateImPointsWithSsotFallback(
       if (titleExplicitLeaseRisk && !bodyHasLeaseRiskAnchor) {
         return null;
       }
+      // ChatGPT T2-10 (R10): Do not pair a '전세·직접 사용' title with a pure '명도 소송' body that ignores both facts.
+      if (
+        /전세/.test(candidateTitleNorm) &&
+        !/명도|소송/.test(candidateTitleNorm) &&
+        !/전세|보증금/.test(candidateBodyNorm)
+      ) {
+        return null;
+      }
+      if (
+        /(?:직접\s*사용|자가\s*사용)/.test(candidateTitleNorm) &&
+        !/명도|소송/.test(candidateTitleNorm) &&
+        !/(?:직접\s*사용|자가\s*사용|사옥|실사용)/.test(candidateBodyNorm)
+      ) {
+        return null;
+      }
       const titleFloorM = candidateTitleNorm.match(/^(지하\s*\d+층|B\d+F?|\d+층)\b/);
       if (titleFloorM) {
         const tfNorm = titleFloorM[1].replace(/\s+/g, "").replace(/F$/i, "층");

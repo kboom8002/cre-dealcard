@@ -91,10 +91,18 @@ function mapDealCardPostureToIm(
   ctx?: { memoText?: string; use?: string; hasActiveLeases?: boolean },
 ): string {
   const norm = String(raw || "").trim().toLowerCase();
+  const memo = String(ctx?.memoText || "");
+  // Claude T2-03/01 (R10): Explicit '임대수익형'/'수익형 빌딩' in memo overrides accidental owner_occupied tag
+  // caused by a single owner-occupied floor (e.g. "임대수익형 ... 5층 소유주 자가사용").
+  const hasExplicitIncomeInMemo =
+    /(?:임대\s*수익형|수익형\s*(?:빌딩|건물|매물|근생|투자))/.test(memo) &&
+    !/(?:단독\s*사옥|전\s*층\s*사옥|사옥\s*(?:용|형|매입|전용)|본사\s*사옥)/.test(memo);
+  if (hasExplicitIncomeInMemo && ctx?.hasActiveLeases) {
+    return "core_income";
+  }
   if (norm === "owner_occupied" || norm === "owner_occupier") return "owner_occupier";
   if (norm === "development") return "development";
   if (norm === "value_add") {
-    const memo = String(ctx?.memoText || "");
     const useStr = String(ctx?.use || "");
     const isExplicitDevSite =
       /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|합필\s*신축|나대지|철거(?!\s*(?:불가|안\s*됨|없음|제외))|재건축\s*부지|부지\s*매각)/.test(
@@ -319,8 +327,17 @@ export async function POST(req: NextRequest) {
   const memoExplicitZoning = String(memoExtracted.zoning || "").trim();
   const memoExplicitBuildingName = String(memoExtracted.buildingName || "").trim();
   const memoIndicatesOldHouseOrDev = /(?:노후\s*단독주택|단독주택|다가구|철거\s*후\s*신축|신축\s*부지|나대지)/.test(memoText);
-  const stationWalkMatch = memoText.match(/([가-힣0-9]+역)\s*(?:도보\s*)?(\d{1,2})\s*분/);
-  const memoWalkMinutes = stationWalkMatch ? Number(stationWalkMatch[2]) : 0;
+  // Claude T2-08 (R10): Parse BOTH "역삼역 도보 5분" AND distance-only "역삼역 320m" using canonical ×1.3 walk factor
+  const stationWalkMatch = memoText.match(/([가-힣0-9]+역)\s*(?:도보(?:로)?|걸어서)?\s*(\d{1,2})\s*분/);
+  const stationDistMatch = !stationWalkMatch
+    ? memoText.match(/([가-힣0-9]+역)\s*(?:직선\s*)?(?:약\s*)?(\d{2,4})\s*m(?:\b|(?![가-힣0-9]))/i)
+    : null;
+  const memoStationDistM = stationDistMatch ? Number(stationDistMatch[2]) : 0;
+  const memoWalkMinutes = stationWalkMatch
+    ? Number(stationWalkMatch[2])
+    : memoStationDistM > 0 && memoStationDistM <= 3000
+      ? Math.max(1, Math.ceil((memoStationDistM * 1.3) / 80))
+      : 0;
   const memoWalkGrade: "우수" | "양호" | "보통" | "보완 필요" | undefined =
     memoWalkMinutes > 0
       ? memoWalkMinutes <= 5
@@ -332,7 +349,18 @@ export async function POST(req: NextRequest) {
             : "보완 필요"
       : undefined;
   const memoTransportNote = stationWalkMatch
-    ? `${stationWalkMatch[1]} 도보 약 ${stationWalkMatch[2]}분 (중개인 메모 기준)`
+    ? `${stationWalkMatch[1]} 도보 약 ${stationWalkMatch[2]}분 (중개사 제공)`
+    : stationDistMatch && memoWalkMinutes > 0
+      ? `${stationDistMatch[1]} ${memoStationDistM.toLocaleString("ko-KR")}m, 도보 약 ${memoWalkMinutes}분 (중개사 제공)`
+      : "";
+  // ChatGPT T2-05 (R10): Preserve explicit broker memo road widths & road-contact class (e.g. "12m·6m 도로 중로각지")
+  const memoRoadMatch = memoText.match(
+    /(\d{1,2}(?:\.\d+)?\s*m(?:\s*[·,/×x]\s*\d{1,2}(?:\.\d+)?\s*m)+)\s*(?:양면\s*)?(?:도로|접면|코너|각지)?(?:\s*(중로각지|소로각지|광대세각|광대소각|중로한면|소로한면|코너|양면\s*코너))?|((?:중로각지|소로각지|중로한면|소로한면))/,
+  );
+  const memoRoadContactNote = memoRoadMatch
+    ? memoRoadMatch[1]
+      ? `${memoRoadMatch[1].replace(/\s+/g, "").replace(/[,/×x]/g, "·")} 도로${memoRoadMatch[2] ? `(${memoRoadMatch[2]})` : " 코너"}`
+      : String(memoRoadMatch[3] || "")
     : "";
 
   const normalizeBldgNameForConflict = (s: string) =>
@@ -436,8 +464,15 @@ export async function POST(req: NextRequest) {
                 normalizeBldgNameForConflict(memoExplicitBuildingName) !==
                   normalizeBldgNameForConflict(regBldNameTrimmed),
             );
+            const hasLandAreaConflict =
+              Boolean(memoExtracted.landAreaSqm && memoExtracted.landAreaSqm > 0) &&
+              bldReg.platArea > 0 &&
+              Math.abs(bldReg.platArea - (memoExtracted.landAreaSqm || 0)) /
+                Math.max(1, memoExtracted.landAreaSqm || 1) >=
+                0.25;
             const hasRegisterConflict =
               hasGfaConflict ||
+              hasLandAreaConflict ||
               hasFloorConflict ||
               hasZoningConflict ||
               hasUsageConflict ||
@@ -857,14 +892,30 @@ export async function POST(req: NextRequest) {
         }))
     : [];
   const tones = ["amber", "sky", "mint"] as const;
+  // Claude T2-06 & ChatGPT T2-07 (R10): Honestly tag highlight provenance per item by checking
+  // whether the original DealCard seed headline was actually preserved vs rewritten by AI.
+  const normSeedCmp = (s: string) => s.replace(/[\s·,.\-()]/g, "").toLowerCase();
+  const seedNormList = seedHeadlines.map(normSeedCmp).filter((s) => s.length >= 4);
   const axiosHighlights = resolveCanonicalAxiosHighlights(
-    pointsRes.points.slice(0, 3).map((pt, idx) => ({
-      id: `hl-${idx + 1}`,
-      headline: stripLotNumberForPublicCopy(pt.title || seedHeadlines[idx] || ""),
-      brief: stripLotNumberForPublicCopy(pt.body),
-      tone: tones[idx] ?? "amber",
-      bullets: [],
-    })),
+    pointsRes.points.slice(0, 3).map((pt, idx) => {
+      const finalHeadline = stripLotNumberForPublicCopy(pt.title || seedHeadlines[idx] || "");
+      const finalBrief = stripLotNumberForPublicCopy(pt.body);
+      const normFinal = normSeedCmp(`${finalHeadline} ${finalBrief}`);
+      const isSeedPreserved =
+        seedNormList.length > 0 &&
+        seedNormList.some((sn) => {
+          const core = sn.slice(0, Math.min(sn.length, 8));
+          return core.length >= 4 && normFinal.includes(core);
+        });
+      return {
+        id: `hl-${idx + 1}`,
+        headline: finalHeadline,
+        brief: finalBrief,
+        tone: tones[idx] ?? "amber",
+        source: isSeedPreserved ? ("dealcard_preserved" as const) : ("ai_generated" as const),
+        bullets: [],
+      };
+    }),
   );
 
   const extraParcels: Array<Record<string, any>> = [];
@@ -1104,16 +1155,18 @@ export async function POST(req: NextRequest) {
       : {}),
     ...(sellerContact ? { sellerContact } : {}),
     ...(memoTransportNote ? { transportNote: memoTransportNote } : {}),
-    ...(memoWalkGrade
+    ...(memoRoadContactNote ? { memoRoadContactNote } : {}),
+    ...(memoWalkGrade || memoRoadContactNote
       ? {
-          locationGrades: { walk: memoWalkGrade },
+          ...(memoWalkGrade ? { locationGrades: { walk: memoWalkGrade } } : {}),
           brokerExtras: {
-            location_note: memoTransportNote,
-            location_grades: { walk: memoWalkGrade },
+            ...(memoTransportNote ? { location_note: memoTransportNote } : {}),
+            ...(memoRoadContactNote ? { road_contact_note: memoRoadContactNote } : {}),
+            ...(memoWalkGrade ? { location_grades: { walk: memoWalkGrade } } : {}),
           },
         }
       : {}),
-    ...(ledgerConflictCandidate ? { ledgerConflictCandidate } : {}),
+    ...(ledgerConflictCandidate ? { ledgerConflictCandidate, publicLedgerStatus: "mismatch_unresolved" } : {}),
     ledgerApplied,
     handoverNote: (() => {
       const hasLeasedOrJeonse = rentRollScaffold.some(

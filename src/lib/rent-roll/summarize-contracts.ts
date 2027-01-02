@@ -616,14 +616,7 @@ export function summarizeRentRollContracts(
       if (rentState === 'invalid' || maintState === 'invalid') {
         invalidAmountRowCount += 1;
       }
-      if (grpKey) {
-        if (!countedContractGroups.has(grpKey)) {
-          countedContractGroups.add(grpKey);
-          confirmedContractCount += 1;
-        }
-      } else {
-        confirmedContractCount += 1;
-      }
+      // ChatGPT T2-08 (R10): Owner self-use is a confirmed unit status, NOT a tenant lease contract.
       continue;
     }
 

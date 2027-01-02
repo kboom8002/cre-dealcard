@@ -237,7 +237,8 @@ export async function POST(req: NextRequest) {
           enriched.id,
           { visualPreset: preset },
           undefined,
-          persistedOwnerId
+          persistedOwnerId,
+          { skipPublicDocSync: true }
         );
       }
       if (reqLayoutProfile && reqLayoutProfile !== enriched.layoutProfile) {
@@ -245,7 +246,8 @@ export async function POST(req: NextRequest) {
           enriched.id,
           { layoutProfile: reqLayoutProfile },
           undefined,
-          persistedOwnerId
+          persistedOwnerId,
+          { skipPublicDocSync: true }
         );
       }
       return NextResponse.json({ ok: true, project: enriched, isExisting: true });

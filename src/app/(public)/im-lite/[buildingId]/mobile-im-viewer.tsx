@@ -1333,14 +1333,24 @@ export function MobileIMViewer({
       ? `${formattedName} 도보 ${wMin}분${distM > 0 ? ` (약 ${Math.round(distM)}m)` : ""}`
       : formattedName;
   })();
+  // ChatGPT T2-11 (R10): Treat '대중교통 확인 전' placeholder in stored section data as empty
+  // so verified POI nearestStation (e.g. 강남역 538m · 도보 9분) or memoTransportNote takes precedence!
+  const rawSectionTransport = String(locationSec?.data?.transportAccessibility || "").trim();
+  const realSectionTransport =
+    rawSectionTransport && !/대중교통\s*확인\s*전|현장\s*실사\s*시\s*확인/.test(rawSectionTransport)
+      ? rawSectionTransport
+      : "";
   const locationTransport =
     memoTransportNote ||
-    locationSec?.data?.transportAccessibility ||
+    realSectionTransport ||
     stationPoiFallback ||
     enrichedNearestStationFallback ||
     "대중교통 확인 전 · 현장 실사 시 확인";
   const locationRoad =
-    locationSec?.data?.roadConditions || basicDoc.facts.land.roadConditions;
+    (initialDoc as any)?.memoRoadContactNote ||
+    (initialDoc as any)?.brokerExtras?.road_contact_note ||
+    locationSec?.data?.roadConditions ||
+    basicDoc.facts.land.roadConditions;
 
   const landAreaSqm = landSec?.data?.landAreaSqm ?? basicDoc.facts.land.landAreaSqm;
   const landAreaPyeong = landSec?.data?.landAreaPyeong ?? basicDoc.facts.land.landAreaPyeong;
@@ -1352,8 +1362,28 @@ export function MobileIMViewer({
       (initialDoc as any)?.parcels ||
       (initialDoc as any)?.ssotSummary?.parcels ||
       [];
-    return Array.isArray(raw) ? raw : [];
-  }, [initialDoc]);
+    if (!Array.isArray(raw)) return [];
+    // ChatGPT T2-03 (R10): When sub-parcel ledger areas conflict with adopted broker landAreaSqm,
+    // strip conflicting per-parcel ledger areas so 332.10㎡ + 398.70㎡ never display under 141.23㎡.
+    const adoptedLand = Number(landAreaSqm || 0);
+    const sumSub = raw.reduce(
+      (acc: number, p: any) => acc + (Number(p?.areaM2 ?? p?.areaSqm ?? p?.area_sqm ?? 0) || 0),
+      0,
+    );
+    const hasSubConflict =
+      raw.length >= 2 &&
+      adoptedLand > 10 &&
+      sumSub > 10 &&
+      Math.abs(sumSub - adoptedLand) / Math.max(1, adoptedLand) >= 0.15;
+    return raw.map((p: any) => {
+      if (!p || typeof p !== "object") return p;
+      if (hasSubConflict || p.areaConflictWithBrokerMemo) {
+        const { areaM2: _a, areaSqm: _b, area_sqm: _c, ...rest } = p;
+        return rest;
+      }
+      return p;
+    });
+  }, [initialDoc, landAreaSqm]);
   const landCategoryLabel =
     (initialDoc as any)?.ssotSummary?.land_category ||
     (initialDoc as any)?.ssotSummary?.jimok ||

@@ -1088,7 +1088,9 @@ export function buildSsotSummaryAndPptxSections(params: {
                     ? ` (도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분)`
                     : ''
                 } 역세권 입지입니다.`
-              : `- **대중교통 접근성**: 대중교통 확인 전 · 현장 실사 시 확인`;
+              : typeof (body as any)?.transportNote === 'string' && String((body as any).transportNote).trim()
+                ? `- **대중교통 접근성**: ${String((body as any).transportNote).trim()}`
+                : `- **대중교통 접근성**: 대중교통 확인 전 · 현장 실사 시 확인`;
         const cleanRoadSuffix =
           resolvedRoadAddress && resolvedRoadAddress !== cleanAddress && !cleanAddress.includes(resolvedRoadAddress)
             ? ` (${resolvedRoadAddress})`

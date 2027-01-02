@@ -1067,6 +1067,29 @@ export async function POST(req: NextRequest) {
       elevator_count: Number(rawExplicitReqElev),
     };
   }
+  // R10 (Claude T2-08 & ChatGPT T2-03/05/09): Persist memo transport/road notes & ledger conflict status onto fullDocBody
+  const fullDocRec = fullDocBody as Record<string, any>;
+  if (typeof body.transportNote === 'string' && body.transportNote.trim()) {
+    fullDocRec.transportNote = body.transportNote.trim();
+  }
+  if (typeof body.memoRoadContactNote === 'string' && body.memoRoadContactNote.trim()) {
+    fullDocRec.memoRoadContactNote = body.memoRoadContactNote.trim();
+    fullDocRec.broker_extras = {
+      ...(fullDocRec.broker_extras && typeof fullDocRec.broker_extras === 'object'
+        ? fullDocRec.broker_extras
+        : {}),
+      road_contact_note: body.memoRoadContactNote.trim(),
+    };
+  }
+  if (body.ledgerMismatchWarning === true) {
+    fullDocRec.ledgerMismatchWarning = true;
+  }
+  if (typeof body.publicLedgerStatus === 'string' && body.publicLedgerStatus.trim()) {
+    fullDocRec.publicLedgerStatus = body.publicLedgerStatus.trim();
+  }
+  if (body.ledgerConflictCandidate && typeof body.ledgerConflictCandidate === 'object') {
+    fullDocRec.ledgerConflictCandidate = body.ledgerConflictCandidate;
+  }
 
   const persistedOwnerId = existingOwnerId || userId;
 
