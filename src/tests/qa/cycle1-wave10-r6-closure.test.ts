@@ -138,7 +138,8 @@ describe('Cycle 1 Wave 10 — R6 Closure (T1 DealCard + T2 IM)', () => {
       expect(singleParcelLine.line).toBe('');
 
       const facts = extractMemoStructuredFacts('1층 베이커리 임차 중, 사옥형 빌딩');
-      expect(facts.anchorCategory).toBe('식음료·생활편의');
+      expect(facts.anchorCategory).toBe('카페·식음료');
+      expect(facts.anchorCategory).not.toContain('생활편의');
 
       const tags = getFieldStrengthTagsForPosture(
         'owner_occupied',

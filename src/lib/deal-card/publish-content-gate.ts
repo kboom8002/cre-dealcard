@@ -19,7 +19,11 @@ import {
   type BlindViolation,
 } from './blind-guard';
 import { extractMemoTenantNames } from './memo-redaction-chips';
-import { sumMemoDepositAndJeonseManwon } from './memo-pairing';
+import {
+  sumMemoDepositAndJeonseManwon,
+  sumMemoDepositExcludingJeonseManwon,
+  sumMemoMonthlyRentManwon,
+} from './memo-pairing';
 import {
   findExtractedEntityLeakages,
   mergePrivateEntities,
@@ -293,6 +297,33 @@ export function evaluateDealCardPublishContent(
   }
   const maxMemoJeonseManwon = parseMaxMemoJeonseManwon(cleanStr(opts?.memoText));
   const memoDepositTotalManwon = sumMemoDepositAndJeonseManwon(cleanStr(opts?.memoText));
+  const memoDepositExclJeonseManwon = sumMemoDepositExcludingJeonseManwon(cleanStr(opts?.memoText));
+  const memoRentTotalManwon = sumMemoMonthlyRentManwon(cleanStr(opts?.memoText)).totalMonthlyRentManwon;
+  const parseMonthlyRentBandBoundsManwon = (
+    text: string,
+  ): { lower: number; upper: number } | null => {
+    if (/(?:만실\s*시|예상|기대|추정|전환\s*시|1\s*층|2\s*층|3\s*층|4\s*층|5\s*층|지하)/.test(text)) {
+      return null;
+    }
+    const eokM = text.match(/(?:월\s*임대료|계약\s*월세|월세(?:\s*합계)?)\s*(\d+)\s*억(?:원)?대/);
+    if (eokM) {
+      const n = parseInt(eokM[1], 10);
+      return n > 0 ? { lower: n * 10000, upper: (n + 1) * 10000 } : null;
+    }
+    const cheonM = text.match(/(?:월\s*임대료|계약\s*월세|월세(?:\s*합계)?)\s*(\d+)\s*천만(?:원)?대/);
+    if (cheonM) {
+      const n = parseInt(cheonM[1], 10);
+      return n > 0 ? { lower: n * 1000, upper: (n + 1) * 1000 } : null;
+    }
+    const manM = text.match(/(?:월\s*임대료|계약\s*월세|월세(?:\s*합계)?)\s*(\d+(?:,\d{3})*)\s*만(?:원)?대/);
+    if (manM) {
+      const n = parseInt(manM[1].replace(/,/g, ''), 10);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      const step = n >= 1000 && n % 1000 === 0 ? 1000 : 100;
+      return { lower: n, upper: n + step };
+    }
+    return null;
+  };
   for (const entry of freeCopyEntries) {
     if (DANGLING_NUMBERLESS_RATIO_RE.test(entry.text)) {
       allBlindViolations.push({
@@ -315,17 +346,37 @@ export function evaluateDealCardPublishContent(
         });
       }
     }
-    if (memoDepositTotalManwon >= 10000) {
+    const targetDepForCheck =
+      /전세[^\n,.]{0,12}별도/.test(entry.text) && memoDepositExclJeonseManwon >= 10000
+        ? memoDepositExclJeonseManwon
+        : memoDepositTotalManwon;
+    if (targetDepForCheck >= 10000) {
       const bounds = parseDepositBandBoundsManwon(entry.text);
       if (
         bounds &&
-        (memoDepositTotalManwon < bounds.lower || memoDepositTotalManwon >= bounds.upper)
+        (targetDepForCheck < bounds.lower || targetDepForCheck >= bounds.upper)
       ) {
         allBlindViolations.push({
           pointIndex: entry.pointIndex,
           pointText: entry.text,
           keyword: '보증금 합계 구간 불일치',
           reason: '표시된 보증금 구간이 메모의 총보증금 합계와 일치하지 않아 공개할 수 없습니다.',
+          severity: 'error',
+        });
+      }
+    }
+    // ChatGPT T1-01 (R7 P0): Block publishing if emitted monthly rent band excludes actual memo monthly rent
+    if (memoRentTotalManwon >= 100) {
+      const rentBounds = parseMonthlyRentBandBoundsManwon(entry.text);
+      if (
+        rentBounds &&
+        (memoRentTotalManwon < rentBounds.lower || memoRentTotalManwon >= rentBounds.upper)
+      ) {
+        allBlindViolations.push({
+          pointIndex: entry.pointIndex,
+          pointText: entry.text,
+          keyword: '월세 합계 구간 불일치',
+          reason: '표시된 월 임대료 구간이 메모의 실제 월세 합계와 일치하지 않아 공개할 수 없습니다.',
           severity: 'error',
         });
       }

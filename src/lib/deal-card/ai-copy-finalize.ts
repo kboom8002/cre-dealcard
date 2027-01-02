@@ -180,7 +180,23 @@ export function finalizeDealCardCopyLine(
       .replace(/\d{1,2}(?:\.\d+)?m\s*도로(?!변)\s*/g, '')
       .replace(/\d{1,2}(?:\.\d+)?m\s*(?=대로변|도로변|코너)/g, '')
       .replace(/\s+도로(?=\s+(?:신축부지|개발부지|빌딩|사옥))/g, '');
+    // Claude T1-09 (R7): Never claim "본사 통합 운영형 사옥" / "전층 단독 사옥" when lower floors are leased
+    if (
+      opts.posture === 'owner_occupied' &&
+      /(?:임차\s*중|임대\s*중|승계|월세|전세)/.test(opts.factContext) &&
+      !/전\s*층\s*(?:공실|명도\s*완료)/.test(opts.factContext)
+    ) {
+      line = line
+        .replace(/본사\s*통합\s*운영형\s*사옥/g, '사옥용 통매각·일부 임차')
+        .replace(/전\s*층\s*단독\s*사옥/g, '사옥용 빌딩·일부 임차');
+    }
   }
+  // ChatGPT T1-05 (R7): Never fabricate ungrounded "생활편의" category from brand name alone
+  if (!/생활편의|편의점|마트|약국|세탁소/.test(opts.factContext)) {
+    line = line.replace(/식음료·생활편의/g, '식음료');
+  }
+  // ChatGPT T1-06 (R7): Remove redundant "임대수익" right after monthly rent band so RF duration fits cleanly
+  line = line.replace(/(월\s*임대료\s*[\d,천억]+(?:만원대|억원대))\s*임대수익/g, '$1');
   // ChatGPT T1-01 (R6): Never claim "전 층 계약 월 임대료" when memo has vacancy or jeonse floors
   if (
     /(?:공실|전세)/.test(opts.factContext) &&
