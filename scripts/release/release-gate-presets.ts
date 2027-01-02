@@ -74,6 +74,7 @@ export const CORE_VITEST_FILES = [
   "src/tests/qa/cycle1-wave8-r4-closure.test.ts",
   "src/tests/qa/cycle1-wave9-r5-closure.test.ts",
   "src/tests/qa/cycle1-canonical-ledger-invariants.test.ts",
+  "src/tests/qa/cycle1-wave10-r6-closure.test.ts",
   "src/tests/qa/release-gate-cycle-presets.test.ts",
 ] as const;
 
@@ -113,6 +114,7 @@ export const C1_VITEST_FILES = [
   "src/tests/qa/cycle1-wave8-r4-closure.test.ts",
   "src/tests/qa/cycle1-wave9-r5-closure.test.ts",
   "src/tests/qa/cycle1-canonical-ledger-invariants.test.ts",
+  "src/tests/qa/cycle1-wave10-r6-closure.test.ts",
   "src/tests/qa/release-gate-cycle-presets.test.ts",
 ] as const;
 
