@@ -363,7 +363,7 @@ export function bindBrokerExtrasLandAndRentRoll(
             })
             .join(' · ');
           leaseHighlights.push({
-            title: '무상임대(렌트프리) 조건 확인',
+            title: '렌트프리 조건 확인',
             body: `${rfSummary} — 실수령 현금흐름 산정 시 약정 기간을 함께 대조합니다.`,
           });
         }

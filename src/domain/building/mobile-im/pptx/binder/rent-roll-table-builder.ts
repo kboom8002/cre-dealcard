@@ -123,15 +123,26 @@ export function resolveTenantAndUse(
 
   const useCandidate = explicitUse || biz;
   const use = useCandidate && !VACANT_MARK.test(useCandidate) ? useCandidate : '-';
-  if (name) return { tenant: name, use, isVacant: false, isMasked: false };
-  // 자가사용 호실은 임차인이 없으므로 '자가사용' 표기 (용도 칸 중복 방지로 '-')
+  // Claude T2-05 (R10): Handle 자가사용 BEFORE returning `if (name)` so `5F | 자가사용 | 임대 중` never leaks `'임대 중'`!
+  const isOwnerUseRow =
+    /^자가\s*사용?$/.test(name) ||
+    /^자가\s*사용?$/.test(useCandidate) ||
+    l.status === 'owner' ||
+    l.status === 'owner_use' ||
+    l.status === 'owner_occupied' ||
+    l.lease_state === '자가사용' ||
+    resolveLeaseOccupancy(l as Record<string, any>) === '자가사용';
+  if (isOwnerUseRow) {
+    const cleanOwnerUse =
+      !use || use === '-' || /^(?:자가\s*사용?|임대\s*중|임차\s*중|소유주\s*자가\s*사용|직접\s*사용)$/.test(use)
+        ? '-'
+        : use;
+    return { tenant: '자가사용', use: cleanOwnerUse, isVacant: false, isMasked: false };
+  }
   if (l.status === 'unconfirmed' || l.lease_state === '미확인') {
-    return { tenant: '미확인', use: use && use !== '-' ? use : '-', isVacant: false, isMasked: false };
+    return { tenant: '미확인', use: use && use !== '-' && !/^임대\s*중$/.test(use) ? use : '-', isVacant: false, isMasked: false };
   }
-  if (/^자가\s*사용?$/.test(useCandidate) || resolveLeaseOccupancy(l as Record<string, any>) === '자가사용') {
-    const ownerUse = /^자가\s*사용?$/.test(useCandidate) ? '-' : use;
-    return { tenant: '자가사용', use: ownerUse, isVacant: false, isMasked: false };
-  }
+  if (name) return { tenant: name, use, isVacant: false, isMasked: false };
   // 상호가 비어 있고 공실·자가사용이 아닌 경우: 업종(useCandidate)을 임차인 칸에 표기하고 용도 칸은 '-' (임차인 A~Z 마스킹 금지)
   if (useCandidate && !VACANT_MARK.test(useCandidate) && useCandidate !== '-') {
     return { tenant: useCandidate, use: '-', isVacant: false, isMasked: false };

@@ -319,7 +319,11 @@ export function buildBasicImSlideDefaults(
     const baseJibun = rawJibunStr.trim();
     if (multiParcelJibunList.length >= 2) {
       const lotsText = multiParcelJibunList.join(', ');
-      if (baseRoad && !baseRoad.includes(multiParcelJibunList[1])) {
+      // Claude T2-09 (R10): Never repeat the primary jibun in parentheses when it is already listed in lotsText
+      const baseAlreadyInLots = multiParcelJibunList.some(
+        (lot) => lot === baseRoad || lotsText.includes(baseRoad),
+      );
+      if (baseRoad && !baseAlreadyInLots && !baseRoad.includes(multiParcelJibunList[1])) {
         return `${lotsText} (${baseRoad})`;
       }
       return lotsText;
@@ -1294,7 +1298,8 @@ export class PptxStudioService {
       headerFooter?: Partial<HeaderFooterConfig>;
     },
     expectedLockVersion?: number,
-    ownerId?: string
+    ownerId?: string,
+    saveOpts?: { skipPublicDocSync?: boolean }
   ): Promise<PptxProject> {
     const project = await this.getProject(projectId);
 
@@ -1338,7 +1343,11 @@ export class PptxStudioService {
 
     this.inFlightWrites.add(project.id);
     try {
-      await this.saveProject(project, { ownerId, expectedLockVersion });
+      await this.saveProject(project, {
+        ownerId,
+        expectedLockVersion,
+        skipPublicDocSync: saveOpts?.skipPublicDocSync,
+      });
     } finally {
       this.inFlightWrites.delete(project.id);
     }

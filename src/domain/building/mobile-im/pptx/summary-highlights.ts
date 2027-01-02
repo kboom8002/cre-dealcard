@@ -1286,7 +1286,9 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
     register: br,
   });
 
-  const lease = input.posture === 'owner_occupied' ? undefined : extractLeaseFacts(body.floor_leases, ssot);
+  // Claude T2-03 (R10): Always extract lease facts even on owner_occupied so buildings with active tenants
+  // never falsely claim "단독 사옥용" in lead sentences.
+  const lease = extractLeaseFacts(body.floor_leases, ssot);
   const askingPriceManwon = pos(ssot.asking_price_manwon ?? hero.asking_price_manwon ?? bldg.asking_price_manwon);
   const tenantQuality = input.posture === 'owner_occupied' ? undefined : extractTenantQualityFacts(body.floor_leases);
   const priceVsComps = extractPriceVsCompsFacts(askingPriceManwon, areas.landSqm, body.broker_extras);

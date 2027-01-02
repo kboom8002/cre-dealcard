@@ -1151,7 +1151,11 @@ export function SlidePreview({
               className="px-3 py-1.5 text-sm font-extrabold text-white flex items-center justify-between"
               style={{ backgroundColor: `#${tokens.ink}` }}
             >
-              <span>건축물대장 · 토지이용계획확인서 상세 제원 (와이드 비교형)</span>
+              <span>
+                {hasVerifiedLedger
+                  ? '건축물대장 · 토지이용계획확인서 상세 제원 (와이드 비교형)'
+                  : '물건 개요 · 기본 제원 (중개사 제공)'}
+              </span>
               <span className="text-sm opacity-90">{hasVerifiedLedger ? '✓ 공부확인' : '공적장부 확인 전'}</span>
             </div>
             <div className="grid grid-cols-2 gap-x-4 bg-white">
@@ -1249,7 +1253,11 @@ export function SlidePreview({
               className="px-3 py-1.5 text-sm font-extrabold text-white flex items-center justify-between"
               style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
-              <span>건축물대장 · 토지이용계획확인서 제원</span>
+              <span>
+                {hasVerifiedLedger
+                  ? '건축물대장 · 토지이용계획확인서 제원'
+                  : '물건 개요 · 기본 제원 (중개사 제공)'}
+              </span>
               <span className="text-sm opacity-90">{hasVerifiedLedger ? '✓ 공부확인' : '공적장부 확인 전'}</span>
             </div>
             <div className="divide-y" style={{ borderColor: `#${tokens.line2}` }}>
@@ -1540,9 +1548,9 @@ export function SlidePreview({
             </div>
           )}
           <div className="text-sm font-bold text-[#475569] text-right">
-            {!isBlindPreview && (hasCadastralImg || hasVerifiedLedger)
+            {!isBlindPreview && hasVerifiedLedger
               ? '출처: 토지이음 · 국토교통부 V-World'
-              : '중개사 제공 · 공적장부 확인 전'}
+              : '출처: 중개사 제공 · 공적장부 확인 전'}
           </div>
         </div>
 

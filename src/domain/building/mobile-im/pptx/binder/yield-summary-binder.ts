@@ -311,6 +311,43 @@ export function bindSummarySection(
     }
   }
 
+  // Claude T2-01 (R10 P0): Whenever confirmed monthly rent produces a positive net yield
+  // (even on owner_occupied buildings that omit the standalone Yield slide), guarantee PPTX & PDF Slide 2
+  // surface all 3 yield figures (contract / 1st-year RF / Year 2+ steady-state) in parity with Web IM.
+  const yfCapAsIs = Number((dataMap['yieldFormula'] as any)?.capRateAsIs ?? 0);
+  const yfAnnualRent = Number((dataMap['yieldFormula'] as any)?.annualRent ?? 0);
+  if (yfCapAsIs > 0 && yfAnnualRent > 0 && dataMap['summary']) {
+    const rawMetricsSource =
+      Array.isArray(dataMap['summary'].metrics) && dataMap['summary'].metrics.length > 0
+        ? dataMap['summary'].metrics
+        : Array.isArray(heroCard.stats)
+          ? [...heroCard.stats]
+          : [];
+    const curMetrics: Array<{ label: string; value: string; sub?: string }> = rawMetricsSource
+      .filter((m): m is { label: string; value: string; sub?: string } => Boolean(m && typeof m === 'object'));
+    const hasYieldCard = curMetrics.some((m) => /수익률|Cap/i.test(String(m?.label ?? '')));
+    if (!hasYieldCard) {
+      const rfEff = Number((dataMap['yieldFormula'] as any)?.rentFreeEffectiveYieldPct ?? 0);
+      const rfLbl = String((dataMap['yieldFormula'] as any)?.rentFreeYieldLabel || '렌트프리 반영 시');
+      const rfSteady = Number((dataMap['yieldFormula'] as any)?.rentFreeSteadyStateYieldPct ?? 0);
+      const rfSub =
+        rfEff > 0 && Math.abs(rfEff - yfCapAsIs) >= 0.01
+          ? rfSteady > 0 && Math.abs(rfSteady - rfEff) >= 0.01
+            ? `${rfLbl} ${rfEff.toFixed(2)}% · 2년차부터 ${rfSteady.toFixed(2)}%`
+            : `${rfLbl} ${rfEff.toFixed(2)}% · 보증금 승계`
+          : '운영비 차감 전 · 보증금 승계';
+      const yieldCard = {
+        label: '실투자 수익률',
+        value: `${yfCapAsIs.toFixed(2)}%`,
+        sub: rfSub,
+      };
+      // Place yield right after asking price so it is always visible in top KPI strip
+      const nextMetrics = [...curMetrics];
+      nextMetrics.splice(Math.min(1, nextMetrics.length), 0, yieldCard);
+      dataMap['summary'].metrics = nextMetrics;
+    }
+  }
+
   // Deal Sheet Compact용 보완 검토 원장(상단 6대 KPI와 비중복 지표 구성)
   if (dataMap['summary']) {
     const compRows = buildSummaryComplementaryLedgerRows({

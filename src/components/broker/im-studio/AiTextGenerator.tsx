@@ -107,7 +107,7 @@ export function AiTextGenerator({
           <span className="text-sm font-extrabold text-[#1E3A8A]">
             ✨ 실데이터 기반 AI 문구 다듬기
           </span>
-          {l0Guard && l0Guard.p0Count === 0 && (
+          {!loading && l0Guard && l0Guard.p0Count === 0 && (
             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
               {l0Guard.autoRepaired.length > 0
                 ? `L0 자동 보정 ${l0Guard.autoRepaired.length}건`
