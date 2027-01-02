@@ -243,19 +243,19 @@ export function buildCanonicalRentFreeProseClause(params: {
       steadyStateYieldPct && steadyStateYieldPct !== firstYearYieldPct
         ? `, 2년차부터 ${steadyStateYieldPct.toFixed(2)}%`
         : '';
-    proseSentence = ` ${entriesLabel} 렌트프리${dedDetail} 반영 시 첫해 ${firstYearYieldPct.toFixed(2)}%${steadyTail}입니다.`;
+    proseSentence = ` ${entriesLabel}${dedDetail} 렌트프리 반영 시 첫해 ${firstYearYieldPct.toFixed(2)}%${steadyTail}입니다.`;
   } else if (hasOneTime) {
     const entriesLabel = entries.map(fmtEntry).join('·');
     const dedDetail =
       firstYearDeductionManwon > 0
         ? `(첫해 ${formatDeductionManwon(firstYearDeductionManwon)} 차감 기준)`
         : '(첫해 일회성 차감 기준)';
-    proseSentence = ` ${entriesLabel} 렌트프리${dedDetail} 반영 시 첫해 ${firstYearYieldPct.toFixed(2)}%입니다.`;
+    proseSentence = ` ${entriesLabel}${dedDetail} 렌트프리 반영 시 첫해 ${firstYearYieldPct.toFixed(2)}%입니다.`;
   } else if (entries.length > 0) {
     const entriesLabel = entries.map(fmtEntry).join('·');
     const dedDetail =
       firstYearDeductionManwon > 0 ? `(연 ${formatDeductionManwon(firstYearDeductionManwon)} 차감)` : '';
-    proseSentence = ` ${entriesLabel} 렌트프리${dedDetail} 반영 시 ${firstYearYieldPct.toFixed(2)}%입니다.`;
+    proseSentence = ` ${entriesLabel}${dedDetail} 렌트프리 반영 시 ${firstYearYieldPct.toFixed(2)}%입니다.`;
   } else {
     proseSentence = ` 렌트프리 반영 시 ${firstYearYieldPct.toFixed(2)}%입니다.`;
   }
