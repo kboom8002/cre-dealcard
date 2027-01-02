@@ -853,7 +853,7 @@ export function KakaoBubblePreview({
               data-testid="preview-private-proposal-notice"
               className="text-sm leading-snug text-slate-600 text-center break-keep"
             >
-              상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.
+              {card4.dealNote?.trim() || '상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.'}
             </p>
             {previewHint && (
               <p

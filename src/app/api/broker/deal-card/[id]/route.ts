@@ -184,6 +184,8 @@ const UpdateSchema = z.object({
       z.enum(['amber', 'sky', 'mint', 'lavender', 'peach']),
     ]).optional(),
     pointBriefs: z.tuple([z.string(), z.string(), z.string()]).optional(),
+    dealNote: z.string().max(40).optional(),
+    dealNoteCode: z.string().max(40).optional(),
     provenance: z.object({
       points: z.tuple([
         z.enum(['public', 'broker', 'ai']),
@@ -694,6 +696,16 @@ async function persistStandaloneWorkspaceCard4(params: {
     ...(finalCandidates && finalCandidates.length > 0 ? { pointCandidates: finalCandidates } : {}),
     ...(updateData.card4?.pointTones ? { pointTones: updateData.card4.pointTones } : {}),
     ...(updateData.card4?.pointBriefs ? { pointBriefs: updateData.card4.pointBriefs } : {}),
+    ...(updateData.card4?.dealNote?.trim()
+      ? { dealNote: updateData.card4.dealNote.trim() }
+      : wsCard4?.dealNote?.trim()
+        ? { dealNote: wsCard4.dealNote.trim() }
+        : {}),
+    ...(updateData.card4?.dealNoteCode?.trim()
+      ? { dealNoteCode: updateData.card4.dealNoteCode.trim() }
+      : wsCard4?.dealNoteCode?.trim()
+        ? { dealNoteCode: wsCard4.dealNoteCode.trim() }
+        : {}),
     card4_version: nextVersion,
     card4_hash: nextHash,
   };
@@ -1467,6 +1479,12 @@ export async function PATCH(
             : {}),
           ...(updateData.card4.pointTones ? { pointTones: updateData.card4.pointTones } : {}),
           ...(updateData.card4.pointBriefs ? { pointBriefs: updateData.card4.pointBriefs } : {}),
+          ...(updateData.card4.dealNote?.trim()
+            ? { dealNote: updateData.card4.dealNote.trim() }
+            : {}),
+          ...(updateData.card4.dealNoteCode?.trim()
+            ? { dealNoteCode: updateData.card4.dealNoteCode.trim() }
+            : {}),
           card4_version: nextVersionOut,
           card4_hash: nextHashOut,
         };
@@ -1512,6 +1530,16 @@ export async function PATCH(
                 : {}),
               ...(updateData.card4.pointTones ? { pointTones: updateData.card4.pointTones } : {}),
               ...(updateData.card4.pointBriefs ? { pointBriefs: updateData.card4.pointBriefs } : {}),
+              ...(updateData.card4.dealNote?.trim()
+                ? { dealNote: updateData.card4.dealNote.trim() }
+                : card4Result.card4.dealNote
+                  ? { dealNote: card4Result.card4.dealNote }
+                  : {}),
+              ...(updateData.card4.dealNoteCode?.trim()
+                ? { dealNoteCode: updateData.card4.dealNoteCode.trim() }
+                : card4Result.card4.dealNoteCode
+                  ? { dealNoteCode: card4Result.card4.dealNoteCode }
+                  : {}),
             }
           : undefined;
       }

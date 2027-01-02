@@ -242,6 +242,7 @@ export interface Card4HashInput {
   points: [string, string, string] | string[];
   area?: string;
   headline?: string;
+  dealNote?: string;
   disclosurePolicy?: DealCardDisclosurePolicy;
   publicArea?: string;
   publicRegion?: string;
@@ -261,6 +262,7 @@ export function computeCard4Hash(card: Card4HashInput): string {
 
   const trimmedArea = (card.area || '').trim();
   const trimmedHeadline = (card.headline || '').trim();
+  const trimmedDealNote = (card.dealNote || '').trim();
   const trimmedPosture = (card.posture || '').trim();
   const trimmedPublicArea = (card.publicArea || '').trim();
   const trimmedPublicRegion = (card.publicRegion || '').trim();
@@ -279,6 +281,7 @@ export function computeCard4Hash(card: Card4HashInput): string {
 
   const canonicalObj: Record<string, unknown> = {
     ...(trimmedArea ? { area: trimmedArea } : {}),
+    ...(trimmedDealNote ? { dealNote: trimmedDealNote } : {}),
     ...(normDisclosure ? { disclosurePolicy: normDisclosure } : {}),
     ...(trimmedHeadline ? { headline: trimmedHeadline } : {}),
     points: normalizedPoints,
@@ -343,6 +346,8 @@ export interface UpdateDealCard4Input {
     pointCandidates?: Array<Card4PointCandidate | string>;
     pointBriefs?: [string, string, string];
     pointTones?: [DealCardPointTone, DealCardPointTone, DealCardPointTone];
+    dealNote?: string;
+    dealNoteCode?: string;
     provenance?: {
       points: [ProvenanceSource, ProvenanceSource, ProvenanceSource];
     };
@@ -422,10 +427,17 @@ export async function updateDealCard4(
   const resolvedDisclosurePolicy =
     input.card4.disclosurePolicy ?? currentCard4?.disclosurePolicy;
   const resolvedAreaBasis = input.card4.areaBasis ?? currentCard4?.areaBasis;
+  const resolvedDealNote = (
+    input.card4.dealNote !== undefined ? input.card4.dealNote : currentCard4?.dealNote
+  )?.trim() || undefined;
+  const resolvedDealNoteCode = (
+    input.card4.dealNoteCode !== undefined ? input.card4.dealNoteCode : currentCard4?.dealNoteCode
+  )?.trim() || undefined;
   const newHash = computeCard4Hash({
     ...input.card4,
     headline: resolvedHeadline,
     points: repairedPoints,
+    ...(resolvedDealNote ? { dealNote: resolvedDealNote } : {}),
     ...(resolvedDisclosurePolicy ? { disclosurePolicy: resolvedDisclosurePolicy } : {}),
   });
 
@@ -463,6 +475,8 @@ export async function updateDealCard4(
     ...(resolvedPointCandidates ? { pointCandidates: resolvedPointCandidates } : {}),
     ...(resolvedPointBriefs ? { pointBriefs: resolvedPointBriefs } : {}),
     ...(resolvedPointTones ? { pointTones: resolvedPointTones } : {}),
+    ...(resolvedDealNote ? { dealNote: resolvedDealNote } : {}),
+    ...(resolvedDealNoteCode ? { dealNoteCode: resolvedDealNoteCode } : {}),
     ...(resolvedPairedMemoId ? { pairedMemoId: resolvedPairedMemoId } : {}),
     ...(resolvedGenerationSource ? { generationSource: resolvedGenerationSource } : {}),
     provenance: input.card4.provenance || currentCard4?.provenance || {

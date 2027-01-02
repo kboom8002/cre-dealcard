@@ -714,10 +714,12 @@ export function PreSendConfirmationSheet({
       .map((s) => (s || '').trim())
       .filter(Boolean)
       .join(' · ');
+    const resolvedDealNote = (card4.dealNote || '').trim();
     const lines: string[] = [
       `[매물 핵심 요약] ${headlineDisplay}`,
       ...(specLine ? [specLine] : []),
       ...resolvedPoints.map((p) => `• ${p}`),
+      ...(resolvedDealNote ? [`※ ${resolvedDealNote}`] : []),
       `▶ 매물 요약 바로 보기: ${targetPublicUrl}`,
     ];
     return lines.join('\n');
@@ -1514,6 +1516,14 @@ export function PreSendConfirmationSheet({
                 </ul>
               ) : (
                 <p className="text-sm text-slate-300">장점 3줄이 아직 비어 있습니다.</p>
+              )}
+              {card4.dealNote?.trim() && (
+                <p
+                  data-testid="presend-deal-note"
+                  className="pt-1.5 border-t border-slate-700/80 text-sm font-semibold text-amber-200 break-keep"
+                >
+                  {card4.dealNote.trim()}
+                </p>
               )}
             </div>
 

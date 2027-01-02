@@ -424,7 +424,23 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     (p: string) =>
       shouldBandAreaPoints ? bandExactAreaTokensInPublicPoint(p, fallbackPointAreaKind) : p,
   );
-  const ogDescription = (resolvedCard4Points.length > 0 ? resolvedCard4Points.join(' · ') : '')
+  const resolvedDealNote = (() => {
+    const rawNote = (
+      str((card4 as Record<string, unknown>).dealNote) ||
+      str(asRecord(body.card4).dealNote)
+    ).trim();
+    if (!rawNote) return null;
+    const cleanedNote = clean(rawNote).slice(0, 40).trim();
+    return cleanedNote || null;
+  })();
+  const ogPointsWithNote =
+    resolvedDealNote &&
+    !resolvedCard4Points.some((p) =>
+      p.replace(/\s+/g, '').includes(resolvedDealNote.replace(/^참고:\s*/, '').replace(/\s+/g, '')),
+    )
+      ? [...resolvedCard4Points, resolvedDealNote]
+      : resolvedCard4Points;
+  const ogDescription = (ogPointsWithNote.length > 0 ? ogPointsWithNote.join(' · ') : '')
     || str(imBody.kakaoOgDescription)
     || str(imBody.ogDescription)
     || str(body.shortSummary)
@@ -759,15 +775,7 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     },
     dealPoints,
     pointProvenance,
-    dealNote: (() => {
-      const rawNote = (
-        str((card4 as Record<string, unknown>).dealNote) ||
-        str(asRecord(body.card4).dealNote)
-      ).trim();
-      if (!rawNote) return null;
-      const cleanedNote = clean(rawNote).slice(0, 40).trim();
-      return cleanedNote || null;
-    })(),
+    dealNote: resolvedDealNote,
     // Tier 2 True-Blind 공개 딜카드 계약: 층수·사용승인·용적률·전면도로폭·정밀 면적/임대료는 공개 티저 DTO에서 제외(IM 전용)
     threeTierSpecs: {
       commonSpecs: [],

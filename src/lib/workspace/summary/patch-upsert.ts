@@ -100,7 +100,8 @@ function areCanonicalDraftStatesEqual(params: {
     (prevCard4.gfaPyung ?? null) !== (outCard4.gfaPyung ?? null) ||
     (prevCard4.landAreaPyung ?? null) !== (outCard4.landAreaPyung ?? null) ||
     (prevCard4.areaBasis ?? null) !== (outCard4.areaBasis ?? null) ||
-    (prevCard4.priceBand || "").trim() !== (outCard4.priceBand || "").trim()
+    (prevCard4.priceBand || "").trim() !== (outCard4.priceBand || "").trim() ||
+    (prevCard4.dealNote || "").trim() !== (outCard4.dealNote || "").trim()
   ) {
     return false;
   }
@@ -196,6 +197,8 @@ function hasPublicDisplayDiff(
   const nextBriefs = normalizeStringArray(nextCard4.pointBriefs);
   if (JSON.stringify(prevBriefs) !== JSON.stringify(nextBriefs)) return true;
 
+  if ((nextCard4.dealNote || "").trim() !== (publishedCard4.dealNote || "").trim()) return true;
+
   return false;
 }
 
@@ -278,6 +281,7 @@ export async function handlePatchWorkspaceUpsert(
       card4.use || "",
       card4.headline || "",
       card4.area || "",
+      card4.dealNote || "",
     ],
     { region: card4.region, assetType: card4.use }
   );
@@ -324,6 +328,8 @@ export async function handlePatchWorkspaceUpsert(
       : {}),
     ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
     ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+    ...(card4.dealNote?.trim() ? { dealNote: card4.dealNote.trim() } : {}),
+    ...(card4.dealNoteCode?.trim() ? { dealNoteCode: card4.dealNoteCode.trim() } : {}),
     ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
     ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
     ...(incomingPairedMemoId ? { pairedMemoId: incomingPairedMemoId } : {}),
@@ -629,6 +635,8 @@ export async function handlePatchWorkspaceUpsert(
       : {}),
     ...(card4.pointTones ? { pointTones: card4.pointTones } : {}),
     ...(card4.pointBriefs ? { pointBriefs: card4.pointBriefs } : {}),
+    ...(card4.dealNote?.trim() ? { dealNote: card4.dealNote.trim() } : {}),
+    ...(card4.dealNoteCode?.trim() ? { dealNoteCode: card4.dealNoteCode.trim() } : {}),
     ...(card4.disclosurePolicy ? { disclosurePolicy: card4.disclosurePolicy } : {}),
     ...(card4.areaBasis ? { areaBasis: card4.areaBasis } : {}),
     ...(syncedPairedMemoId ? { pairedMemoId: syncedPairedMemoId } : {}),

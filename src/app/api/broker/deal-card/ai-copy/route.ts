@@ -811,18 +811,47 @@ export async function POST(req: NextRequest) {
       }
       // Hybrid-Replace: 명도 소송·명시적 미합의·위반건축물·허가 미취득 등 순수 법적 Tier-3는
       // result.dealNote로 분리하므로 장점 3줄을 방어 문구로 덮어쓰지 않는다.
-      // (렌트프리·전세 혼재는 월세 문구 자체의 정직성과 dealNote 이중 고지를 모두 유지)
+      // 단, 2건 이상 Tier-3 법적 조건이 동시에 감지되어 extra_tier3_*로 밀린 경우 2번째 중대 조건이
+      // 완전 증발하지 않도록 3번 슬롯에 간결하게 보존한다 (Wave 11.5 Seam Closure).
       const isPureLegalDealNote =
         factBook.dealNote !== null &&
         factBook.dealNote.code !== 'rent_free' &&
         factBook.dealNote.code !== 'jeonse_mixed';
-      result.points = isPureLegalDealNote
-        ? [pts[0], pts[1], pts[2]]
-        : ensureMemoLeaseConstraintsInPoints(
-            factBookMemoText,
-            [pts[0], pts[1], pts[2]],
-            { posture: effectivePosture },
-          );
+      const extraTier3Notices = factBook.editorNotices.filter((n) =>
+        n.code.startsWith('extra_tier3_'),
+      );
+      if (isPureLegalDealNote) {
+        const nextPts: [string, string, string] = [pts[0], pts[1], pts[2]];
+        const extraLegalNotice = extraTier3Notices.find(
+          (n) =>
+            n.code !== 'extra_tier3_rent_free' && n.code !== 'extra_tier3_jeonse_mixed',
+        );
+        if (extraLegalNotice) {
+          const secondaryLineMap: Record<string, string> = {
+            extra_tier3_permit_pending: '건축허가 취득 전·인허가 확인',
+            extra_tier3_illegal_building: '대장상 위반건축물 현황 확인',
+            extra_tier3_eviction_unagreed: '전층 명도 협의 전·일정 확인',
+            extra_tier3_eviction_lawsuit: '일부 층 명도 소송 진행 확인',
+          };
+          const secondaryCopy = secondaryLineMap[extraLegalNotice.code];
+          const joinedPts = nextPts.join(' ');
+          const alreadyCovered =
+            (extraLegalNotice.code === 'extra_tier3_permit_pending' && /허가|인허가|건축심의/.test(joinedPts)) ||
+            (extraLegalNotice.code === 'extra_tier3_illegal_building' && /위반/.test(joinedPts)) ||
+            (extraLegalNotice.code === 'extra_tier3_eviction_unagreed' && /명도/.test(joinedPts)) ||
+            (extraLegalNotice.code === 'extra_tier3_eviction_lawsuit' && /소송/.test(joinedPts));
+          if (secondaryCopy && !alreadyCovered) {
+            nextPts[2] = secondaryCopy;
+          }
+        }
+        result.points = nextPts;
+      } else {
+        result.points = ensureMemoLeaseConstraintsInPoints(
+          factBookMemoText,
+          [pts[0], pts[1], pts[2]],
+          { posture: effectivePosture },
+        );
+      }
       // Claude T1-04 (R7): Never label AI/memo-generated draft points as 'broker' ('직접 입력');
       // 'broker' is reserved strictly for points manually edited by the broker in Card4ConfirmCard.
       if (hasVerifiedPublicFacts && result.points) {

@@ -45,6 +45,7 @@ export interface DealCardPublishContentInput {
   priceBand?: string | null;
   points?: readonly (string | null | undefined)[] | null;
   pointBriefs?: readonly (string | null | undefined)[] | null;
+  dealNote?: string | null;
   disclosurePolicy?: Card4Data['disclosurePolicy'];
   landAreaPyung?: number | null;
   gfaPyung?: number | null;
@@ -229,6 +230,8 @@ export function evaluateDealCardPublishContent(
     const s = cleanStr(b);
     if (s) texts.push(s);
   }
+  const dealNote = cleanStr(card4.dealNote);
+  if (dealNote) texts.push(dealNote);
   const region = cleanStr(card4.region);
   if (region) texts.push(region);
   const use = cleanStr(card4.use);
@@ -248,6 +251,12 @@ export function evaluateDealCardPublishContent(
     const s = cleanStr(b);
     if (s) freeCopyEntries.push({ text: s, pointIndex: rawPts.length + (headline ? 1 : 0) + idx });
   });
+  if (dealNote) {
+    freeCopyEntries.push({
+      text: dealNote,
+      pointIndex: rawPts.length + (headline ? 1 : 0) + rawBriefs.length,
+    });
+  }
 
   const mergedEntities = mergePrivateEntities(
     cleanStr(opts?.memoText),
