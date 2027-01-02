@@ -468,7 +468,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
   // Pattern 1: Floor-scoped monthly lease (with optional tenant/use between floor and 보증금/월세)
   // e.g. "1층 투썸플레이스 보증금 2억 월세 750만", "B1 보증금 5천/월 380"
   const floorMonthlyRe = new RegExp(
-    `(${FLOOR_TOKEN})\\s+(?:([^/;,.\\:\\n]{1,28}?)\\s+)?(?:보증금|임대보증금|보)\\s*(${AMOUNT_TOKEN})\\s*(?:[,/·\\s]+)(?:월\\s*임대료|월세|월)\\s*(${RENT_AMOUNT_TOKEN})`,
+    `(${FLOOR_TOKEN})\\s+(?:([^/;,.\\:\\n]{1,28}?)\\s+)?(?:보증금|임대보증금|보)\\s*(${RENT_AMOUNT_TOKEN})\\s*(?:[,/·\\s]+)(?:월\\s*임대료|월세|월)\\s*(${RENT_AMOUNT_TOKEN})`,
     'i',
   );
   // Pattern 1b: Floor-scoped monthly rent without inline deposit (e.g. "1층 월 800만원 RF 1개월")
@@ -499,7 +499,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     if (fm && !/(?:준공|매매가|매각가|주차\s*\d|지상\s*\d+\s*층)/.test(String(fm[2] || ''))) {
       const floor = normalizeMemoFloorLabel(fm[1]);
       const { tenantName, use, areaPyeong, areaSqm } = inferMemoTenantAndUse(fm[2]);
-      const depMan = parseKoreanAmountToManwon(fm[3]);
+      const depMan = parseKoreanAmountToManwon(fm[3], true);
       const rentMan = parseKoreanAmountToManwon(fm[4], true);
       if (depMan > 0 || rentMan > 0) {
         const rfDetail = extractRentFreeDetail(clause, hasRentFree);

@@ -475,22 +475,26 @@ export function reconcileImMemoLlmWithRegex(params: {
       r.rent_free_recurrence ??
       (r.rent_free_end_date ? 'one_time' : inferredFromEnd?.recurrence);
     const rfNote =
-      effectiveRfMonths && effectiveRfMonths > 0
-        ? isProposedRf
-          ? `신규 임차 시 렌트프리 ${effectiveRfMonths}개월 협의 중`
+      !isProposedRf &&
+      !(r.rent_free_months && r.rent_free_months > 0) &&
+      !r.rent_free_end_date &&
+      rxMatch?.note &&
+      /렌트\s*프리|무상\s*임대/.test(rxMatch.note)
+        ? rxMatch.note
+        : effectiveRfMonths && effectiveRfMonths > 0
+          ? isProposedRf
+            ? `신규 임차 시 렌트프리 ${effectiveRfMonths}개월 협의 중`
+            : r.rent_free_end_date
+              ? `렌트프리 ${effectiveRfMonths}개월(${r.rent_free_end_date} · 첫해 일회성)`
+              : `${
+                  effectiveRecurrence === 'first_year' || effectiveRecurrence === 'one_time'
+                    ? '첫해 '
+                    : effectiveRecurrence === 'annual'
+                      ? '매년 '
+                      : ''
+                }렌트프리 ${effectiveRfMonths}개월`
           : r.rent_free_end_date
-            ? `렌트프리 ${effectiveRfMonths}개월(${r.rent_free_end_date} · 첫해 일회성)`
-            : `${
-                effectiveRecurrence === 'first_year' || effectiveRecurrence === 'one_time'
-                  ? '첫해 '
-                  : effectiveRecurrence === 'annual'
-                    ? '매년 '
-                    : ''
-              }렌트프리 ${effectiveRfMonths}개월`
-        : r.rent_free_end_date
-          ? `렌트프리 ${r.rent_free_end_date}(1회)`
-          : rxMatch?.note && /렌트\s*프리|무상\s*임대/.test(rxMatch.note)
-            ? rxMatch.note
+            ? `렌트프리 ${r.rent_free_end_date}(1회)`
             : undefined;
     const combinedNote =
       [
