@@ -17,11 +17,14 @@ export interface LlmMemoRentFree {
   recurrence: 'annual' | 'first_year' | 'one_time' | 'unspecified';
   scope: 'all' | 'partial' | 'unspecified';
   stage?: 'contracted' | 'proposed';
+  floor?: string | null;
   endDateText: string | null;
 }
 
 export interface LlmMemoConstraints {
   evictionUnagreed: boolean;
+  evictionLitigation?: boolean;
+  permitUnconfirmed?: boolean;
   demolitionPlanned: boolean;
   demolitionUnconfirmed: boolean;
   buyerEvictionBurden: boolean;
@@ -46,6 +49,9 @@ export interface LlmMemoStructuredFacts {
   explicitTotalDepositManwon: number | null;
   explicitTotalMonthlyRentManwon: number | null;
   currentMonthlyRentManwon: number | null;
+  managementFeeManwon?: number | null;
+  roadWidthM?: number | null;
+  zoning?: string | null;
   hasJeonse: boolean;
   rentFree: LlmMemoRentFree | null;
   vacancies: LlmMemoVacancy[];

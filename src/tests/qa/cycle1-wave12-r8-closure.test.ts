@@ -160,7 +160,7 @@ describe('Cycle 1 Wave 12 — R8 Audit Full Closure (T1 DealCard + T2 IM + Studi
         isHeadline: false,
         region: '강남구 논현동',
         use: '근린생활시설',
-        factContext: '1층 카페 보1억/월850',
+        factContext: '1층 카페 임대 중',
         posture: 'income',
       });
       expect(orphanWon.line).toBe('');

@@ -43,11 +43,14 @@ export const LlmMemoRentFreeSchema = z.object({
   recurrence: z.enum(['annual', 'first_year', 'one_time', 'unspecified']).default('unspecified'),
   scope: z.enum(['all', 'partial', 'unspecified']).default('unspecified'),
   stage: z.enum(['contracted', 'proposed']).default('contracted'),
+  floor: z.string().trim().max(24).nullable().default(null),
   endDateText: z.string().trim().max(40).nullable().default(null),
 });
 
 export const LlmMemoConstraintsSchema = z.object({
   evictionUnagreed: z.boolean().default(false),
+  evictionLitigation: z.boolean().default(false),
+  permitUnconfirmed: z.boolean().default(false),
   demolitionPlanned: z.boolean().default(false),
   demolitionUnconfirmed: z.boolean().default(false),
   buyerEvictionBurden: z.boolean().default(false),
@@ -72,13 +75,18 @@ export const LlmMemoStructuredFactsSchema = z.object({
   explicitTotalDepositManwon: z.number().nonnegative().nullable().default(null),
   explicitTotalMonthlyRentManwon: z.number().nonnegative().nullable().default(null),
   currentMonthlyRentManwon: z.number().nonnegative().nullable().default(null),
+  managementFeeManwon: z.number().nonnegative().nullable().default(null),
+  roadWidthM: z.number().positive().max(100).nullable().default(null),
+  zoning: z.string().trim().max(40).nullable().default(null),
   hasJeonse: z.boolean().default(false),
   rentFree: LlmMemoRentFreeSchema.nullable()
     .default(null)
-    .transform((rf) => (rf && rf.months > 0 ? rf : null)),
+    .transform((rf) => (rf && (rf.months > 0 || Boolean(rf.endDateText)) ? rf : null)),
   vacancies: z.array(LlmMemoVacancySchema).max(12).default([]),
   constraints: LlmMemoConstraintsSchema.default({
     evictionUnagreed: false,
+    evictionLitigation: false,
+    permitUnconfirmed: false,
     demolitionPlanned: false,
     demolitionUnconfirmed: false,
     buyerEvictionBurden: false,
@@ -101,11 +109,16 @@ export const DealCardMemoAuditLlmSchema = z.object({
     explicitTotalDepositManwon: null,
     explicitTotalMonthlyRentManwon: null,
     currentMonthlyRentManwon: null,
+    managementFeeManwon: null,
+    roadWidthM: null,
+    zoning: null,
     hasJeonse: false,
     rentFree: null,
     vacancies: [],
     constraints: {
       evictionUnagreed: false,
+      evictionLitigation: false,
+      permitUnconfirmed: false,
       demolitionPlanned: false,
       demolitionUnconfirmed: false,
       buyerEvictionBurden: false,
@@ -215,13 +228,18 @@ export function salvageDealCardMemoAuditJson(raw: unknown): DealCardMemoAuditLlm
       explicitTotalDepositManwon: numField(rawFacts.explicitTotalDepositManwon, true),
       explicitTotalMonthlyRentManwon: numField(rawFacts.explicitTotalMonthlyRentManwon, true),
       currentMonthlyRentManwon: numField(rawFacts.currentMonthlyRentManwon, true),
+      managementFeeManwon: numField(rawFacts.managementFeeManwon, true),
+      roadWidthM: numField(rawFacts.roadWidthM, false),
+      zoning: typeof rawFacts.zoning === 'string' && rawFacts.zoning.trim().length <= 40 ? rawFacts.zoning.trim() : null,
       hasJeonse: Boolean(rawFacts.hasJeonse),
-      rentFree: rfParsed.success && rfParsed.data.months > 0 ? rfParsed.data : null,
+      rentFree: rfParsed.success && (rfParsed.data.months > 0 || Boolean(rfParsed.data.endDateText)) ? rfParsed.data : null,
       vacancies: validVacancies,
       constraints: csParsed.success
         ? csParsed.data
         : {
             evictionUnagreed: false,
+            evictionLitigation: false,
+            permitUnconfirmed: false,
             demolitionPlanned: false,
             demolitionUnconfirmed: false,
             buyerEvictionBurden: false,

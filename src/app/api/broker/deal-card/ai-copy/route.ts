@@ -429,15 +429,39 @@ export async function POST(req: NextRequest) {
     let llmOut: DealCardCopyLLMOutput | null = null;
     let llmExtractedEntities: Partial<ExtractedPrivateEntities> | null = preAudit?.entities ?? null;
     try {
+      // Pillar 1: Always run dedicated security entity extractor in parallel with requestCopy
+      // (0ms added wall-clock latency) and union with preAudit.entities so colloquial tenants
+      // never slip through when the 25-field audit call omits or times out.
       const [copyRes, entityRes] = await Promise.all([
         requestCopy(prompt.systemPrompt, prompt.userPrompt, input.mode, prompt.factContext),
-        !isInitialMemoAudit && rawAuditMemo.length >= 12
+        rawAuditMemo.length >= 12
           ? extractPrivateEntitiesWithLlm(rawAuditMemo)
           : Promise.resolve(null),
       ]);
       llmOut = copyRes;
-      if (!llmExtractedEntities && entityRes) {
-        llmExtractedEntities = entityRes;
+      if (entityRes) {
+        if (!llmExtractedEntities) {
+          llmExtractedEntities = entityRes;
+        } else {
+          llmExtractedEntities = {
+            tenants: [...(llmExtractedEntities.tenants ?? []), ...(entityRes.tenants ?? [])],
+            buildingNames: [
+              ...(llmExtractedEntities.buildingNames ?? []),
+              ...(entityRes.buildingNames ?? []),
+            ],
+            addresses: [...(llmExtractedEntities.addresses ?? []), ...(entityRes.addresses ?? [])],
+            ownerContacts: [
+              ...(llmExtractedEntities.ownerContacts ?? []),
+              ...(entityRes.ownerContacts ?? []),
+            ],
+            owners: [...(llmExtractedEntities.owners ?? []), ...(entityRes.owners ?? [])],
+            roadNames: [...(llmExtractedEntities.roadNames ?? []), ...(entityRes.roadNames ?? [])],
+            exactAmounts: [
+              ...(llmExtractedEntities.exactAmounts ?? []),
+              ...(entityRes.exactAmounts ?? []),
+            ],
+          };
+        }
       }
     } catch (error: unknown) {
       if (error instanceof LLMMockNotAllowedError || isLLMMockNotAllowedError(error)) {

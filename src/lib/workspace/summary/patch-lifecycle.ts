@@ -1246,7 +1246,13 @@ export async function handlePatchWorkspaceLifecycle(
           title: `${persistedSentCard4.region} ${persistedSentCard4.use}`.trim(),
           address: persistedSentCard4.region,
           priceBand: persistedSentCard4.priceBand,
-          draftPayload: { card4: persistedSentCard4, brokerProfile: brokerProfileMeta || null },
+          draftPayload: {
+            card4: persistedSentCard4,
+            brokerProfile: brokerProfileMeta || null,
+            ...(lifecycleExtractedEntities
+              ? { extractedPrivateEntities: lifecycleExtractedEntities }
+              : {}),
+          },
           publishedSnapshot: sanitizedPubSnapshot,
         });
         wsCanonicalId = upRes.item?.id;

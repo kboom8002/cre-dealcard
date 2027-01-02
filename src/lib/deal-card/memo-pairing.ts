@@ -953,6 +953,7 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
   }
 
   // 예시·가정·렌트프리 괄호 절 및 관리비·공과금·이자 절은 월세 합산에서 엄격히 제외 (ChatGPT T1-01 R7 P0)
+  // Claude T1-01 (R9 P0): Preserve "보 5천 / 월 420" pairs before splitting on "/" so bare "월 420" never loses its deposit context!
   const textWithoutExamples = text
     .replace(
       /\([^)]*(?:예\s*[:：]|예시|적용\s*시|가정\s*시|차감\s*시|렌트프리|무상\s*임대)[^)]*\)/g,
@@ -961,6 +962,10 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     .replace(
       /(?:월\s*)?(?:관리비|공과금|주차비|수선충당금|이자|대출\s*이자|융자\s*이자)(?:\s*(?:수입|합계|월|별도|포함))?\s*[:：]?\s*(?:월\s*)?(?:약\s*|대략\s*)?\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?(?:\s*원)?(?:\s*별도)?/g,
       " ",
+    )
+    .replace(
+      /(보(?:증금)?\s*[\d,.]+\s*(?:억(?:\s*[\d,.]+\s*(?:천|만)?)?|천\s*만?|만)?)\s*\/\s*(월(?:세)?\s*[\d,.]+)/g,
+      "$1 $2",
     );
   const segments = textWithoutExamples
     .split(/\n+|\/|;|,(?!\d{3}\b)/)
@@ -973,17 +978,17 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     // 관리비·공과금·전세 단독 행(월세 토큰 없음) 또는 시세/예상 가정 문구는 제외
     if (
       /(?:관리비|공과금|주차비|수선충당금|전세)/.test(seg) &&
-      !/(?:월세|월\s*임대료|보\s*[\d,.]+\s*\/\s*월)/.test(seg)
+      !/(?:월세|월\s*임대료|보\s*[\d,.]+[^\n,;]{0,14}\s*월\s*\d)/.test(seg)
     ) {
       continue;
     }
     if (/(?:예상\s*월세|전환\s*시\s*월세|추정\s*월세|예\s*[:：]|예시|적용\s*시|가정\s*시|차감\s*시)/.test(seg)) {
       continue;
     }
-    // 패턴 A: '보 3,000 / 월 650' 또는 '보증금 1억 월세 650만' 또는 '월세 480만'
+    // 패턴 A: '보 3,000 / 월 650', '보5천 월420', '보증금 1억 월세 650만', '월 420', '월세 480만'
     const rentMatches = Array.from(
       seg.matchAll(
-        /(?:계약\s*월세|월\s*임대료|월세|(?<=보[\d,.\s억천만약]+\/\s*)월|(?<=[\s([·,/]|^)월(?=\s*(?:약\s*|대략\s*)?\d[\d,.]*\s*(?:억|천|만)))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+        /(?:계약\s*월세|월\s*임대료|월세|(?<=보(?:증금)?\s*[\d,.\s억천만약]+[\s,/·]+)월|(?<=[\s([·,/]|^)월(?=\s*(?:약\s*|대략\s*)?\d[\d,.]*(?:\s*(?:억|천|만))?(?!\s*(?:평|㎡|층|호|대|%|회|번|일|년|개월|말|초|중순|경|부터|까지|에|의))))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%|회|번|일|년|개월))(?:\s*원)?/g,
       ),
     );
     for (const rm of rentMatches) {
@@ -1042,7 +1047,7 @@ export function sumMemoDepositExcludingJeonseManwon(memoText: string): number {
   for (const seg of segments) {
     const depMatches = Array.from(
       seg.matchAll(
-        /(?<!전세)(?:임대보증금|보증금|(?<=\s|^)보(?=\s*\d))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+        /(?<!전세)(?:임대보증금|보증금|(?<=[\s/(·,층]|^)보(?=\s*\d))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
       ),
     );
     for (const dm of depMatches) {
@@ -1117,7 +1122,7 @@ export function sumMemoDepositAndJeonseManwon(memoText: string): number {
   for (const seg of segments) {
     const depMatches = Array.from(
       seg.matchAll(
-        /(?:전세보증금|임대보증금|보증금|전세|(?<=\s|^)보(?=\s*\d))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+        /(?:전세보증금|임대보증금|보증금|전세|(?<=[\s/(·,층]|^)보(?=\s*\d))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만)?)?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
       ),
     );
     for (const dm of depMatches) {

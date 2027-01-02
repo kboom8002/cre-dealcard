@@ -34,10 +34,10 @@ const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아|제)$/;
 
 const PROTECTED_NOUN_SUFFIX_RE =
-  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도)$/;
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도|아틀리에|까페|카페|뷔페|파르페|크레페|라떼)$/;
 
 const GENERIC_CRE_ENTITY_RE =
-  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|임차인들|세입자|세입자들|들하고|하고|소유주|소유자|건물주|토지주|주인|매도인|매수인|직접|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|업무공간|상업공간|사무공간|공용공간|전용공간|주차공간|임대공간|유휴공간|생활공간|휴게공간|수납공간|여유공간|독립공간|복합공간|내부공간|외부공간|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|좌측|우측|앞쪽|뒤쪽|안쪽|바깥쪽|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|일부|절반|반만|나머지|일부분|반층|전부|모두|사용중|거주중|입주중|임대중|공실중|운영중|영업중|본사|창고|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
+  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|임차인들|세입자|세입자들|들하고|하고|소유주|소유자|건물주|토지주|주인|매도인|매수인|사장님|대표님|원장님|회장님|직접|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|업무공간|상업공간|사무공간|공용공간|전용공간|주차공간|임대공간|유휴공간|생활공간|휴게공간|수납공간|여유공간|독립공간|복합공간|내부공간|외부공간|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|가까움|인접함|정면|전면|후면|측면|좌측|우측|앞쪽|뒤쪽|안쪽|바깥쪽|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|일부|절반|반만|반은|나머지|일부분|반층|전부|모두|사용중|거주중|입주중|임대중|공실중|운영중|영업중|본사|창고|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
 
 const GENERIC_TENANT_DESC_SUFFIX_RE =
   /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
@@ -103,7 +103,7 @@ export function stripKoreanParticlesExtended(raw: string): string {
     return token;
   }
 
-  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|의|도)$/, '');
+  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|에|의|도)$/, '');
   if (oneChar !== token && oneChar.length >= 2) {
     return oneChar;
   }
@@ -121,7 +121,13 @@ const BUILDING_STEM_SUFFIX_RE =
 const SAFE_STEM_DENY_RE =
   /^(?:근생|근린|상업|업무|주거|신축|구축|꼬마|소형|대형|중소형|단독|자체|브랜드|스포츠|피트니스|메디컬|오피스|사옥|임대|투자|수익|매각|개발|전층|통임대|본사|서울|강남|서초|송파|마포|성동|용산|중구|종로|영등포|강서|강동|강북|광진|동작|관악|은평|노원|도봉|중랑|양천|구로|금천|동대문|서대문|성북|홍대|성수|여의도|판교|분당|잠실|역삼|논현|신사|청담|삼성|서교|동교|합정|연남|망원|공덕|한남|이태원|명동|을지로)$/;
 
-const ROAD_CURRENCY_PARTICLE_RE = /\d\s*(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
+const ROAD_CURRENCY_PARTICLE_RE = /^(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$|\d\s*(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
+
+const FLOOR_TOKEN_RE =
+  /^(?:지하|지상)?\s*B?\d+(?:\s*[~,-]\s*(?:지하|지상)?\s*B?\d+)?\s*(?:F|층)?$|^(?:지하|지상)\d*(?:층|F)?$/i;
+
+const LEASE_AMOUNT_SHORTHAND_RE =
+  /^(?:보증금|임대보증금|임대료|월세|전세|관리비|보|월|전|관)\s*\d[\d,.]*(?:\s*(?:억|천|백|만|원))?$/;
 
 function extractUniqueBuildingStem(name: string): string | null {
   const compact = String(name || '').trim().replace(/\s+/g, '');
@@ -164,7 +170,8 @@ function sanitizeEntityList(
       if (kind === 'tenants' && GENERIC_TENANT_DESC_SUFFIX_RE.test(compact)) continue;
       if (kind === 'owners' && /^(?:책임|부담|협의|소유|보유|법인|개인|임대|매도|매수|진행|완료|예정|가능|불가|직접|동의|사용|사용중|거주|거주중|직영|입주중|운영중|영업중|본인)$/.test(compact)) continue;
       if (ROAD_WIDTH_RE.test(cleaned)) continue;
-      if (/^B?\d+(?:F|층)?$/i.test(cleaned)) continue;
+      if (FLOOR_TOKEN_RE.test(compact)) continue;
+      if (LEASE_AMOUNT_SHORTHAND_RE.test(compact)) continue;
       if (/^\d+(?:[.,]\d+)?(?:평|㎡|억|천|만|원|개월|년|대|분|m)?$/i.test(cleaned)) continue;
     }
     if (kind === 'addresses') {
@@ -359,9 +366,33 @@ export async function extractPrivateEntitiesWithLlm(
     if ((llmRes as { isMock?: boolean }).isMock) return null;
     const rawContent = typeof llmRes.content === 'string' ? llmRes.content.trim() : '';
     if (!rawContent) return null;
-    const parsedJson = JSON.parse(rawContent) as unknown;
+    const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    const parsedJson = JSON.parse(jsonMatch[0]) as unknown;
     const parsed = ExtractedPrivateEntitiesSchema.safeParse(parsedJson);
-    return parsed.success ? parsed.data : null;
+    if (parsed.success) return parsed.data;
+    if (parsedJson && typeof parsedJson === 'object' && !Array.isArray(parsedJson)) {
+      const rec = parsedJson as Record<string, unknown>;
+      const salvaged: Partial<ExtractedPrivateEntities> = {};
+      for (const k of [
+        'tenants',
+        'buildingNames',
+        'addresses',
+        'ownerContacts',
+        'owners',
+        'roadNames',
+        'exactAmounts',
+      ] as const) {
+        if (Array.isArray(rec[k])) {
+          salvaged[k] = (rec[k] as unknown[])
+            .filter((x): x is string => typeof x === 'string' && x.trim().length > 0 && x.trim().length <= 100)
+            .map((x) => x.trim())
+            .slice(0, 40);
+        }
+      }
+      return salvaged;
+    }
+    return null;
   } catch {
     return null;
   }

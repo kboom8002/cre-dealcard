@@ -25,7 +25,7 @@ const KIND_LABELS: Readonly<Record<MemoRedactionKind, string>> = {
 
 const PHONE_RE = /(?:01[016789]|02|0[3-6][1-5])[-.\s]?\d{3,4}[-.\s]?\d{4}/g;
 const JIBUN_RE = /(?:산\s*)?\d{1,4}-\d{1,4}(?:번지)?/g;
-const ROAD_ADDR_RE = /(?:[가-힣0-9]+(?:로|길))\s+\d{1,4}(?:-\d{1,3})?/g;
+const ROAD_ADDR_RE = /(?:[가-힣0-9]+(?:대로|로|길))\s*\d{1,4}(?:-\d{1,3})?/g;
 const DATE_PREFIX_RE = /^(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])$/;
 const MAX_REDACTION_CHIPS = 20;
 
@@ -33,13 +33,19 @@ const GENERIC_ROAD_NOUN_RE =
   /^(?:도로|전면도로|인접도로|진입도로|접면도로|이면도로|광대로|중로|소로|세로|접도로|왕복도로|주도로|차도로|보도로)$/;
 
 const PROTECTED_TENANT_NOUN_SUFFIX_RE =
-  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도)$/;
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라|태권도|합기도|검도|유도|권도|스튜디오|오디오|라디오|아보카도|아틀리에|까페|카페|뷔페|파르페|크레페|라떼)$/;
 
 const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아|제)$/;
 
   const GENERIC_TENANT_CTX_RE =
-    /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|직접|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|절반|반만|나머지|일부분|반층|전부|모두|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|업무공간|상업공간|사무공간|공용공간|전용공간|주차공간|임대공간|유휴공간|생활공간|휴게공간|수납공간|여유공간|독립공간|복합공간|내부공간|외부공간|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|매수인|건물주|토지주|소유주|소유자|주인|임대인|매도인|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|세입자들|임차인|임차인들|들하고|하고|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|좌측|우측|앞쪽|뒤쪽|안쪽|바깥쪽|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|사용중|거주중|입주중|임대중|공실중|본사|창고|중소형|꼬마|독립)$/;
+    /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|직접|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|절반|반만|반은|나머지|일부분|반층|전부|모두|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|업무공간|상업공간|사무공간|공용공간|전용공간|주차공간|임대공간|유휴공간|생활공간|휴게공간|수납공간|여유공간|독립공간|복합공간|내부공간|외부공간|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|매수인|건물주|토지주|소유주|소유자|주인|임대인|매도인|사장님|대표님|원장님|회장님|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|세입자들|임차인|임차인들|들하고|하고|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|가까움|인접함|정면|전면|후면|측면|좌측|우측|앞쪽|뒤쪽|안쪽|바깥쪽|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|사용중|거주중|입주중|임대중|공실중|본사|창고|중소형|꼬마|독립)$/;
+
+const FLOOR_LIKE_TENANT_RE =
+  /^(?:지하|지상)?\s*B?\d+(?:\s*[~,-]\s*(?:지하|지상)?\s*B?\d+)?\s*(?:F|층)?$|^(?:지하|지상)\d*(?:층|F)?$/i;
+
+const LEASE_SHORTHAND_TENANT_RE =
+  /^(?:보증금|임대보증금|임대료|월세|전세|관리비|보|월|전|관)\s*\d[\d,.]*(?:\s*(?:억|천|백|만|원))?$/;
 
 const GENERIC_TENANT_DESC_SUFFIX_RE =
   /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
@@ -86,7 +92,7 @@ export function stripTrailingKoreanParticle(raw: string): string {
   if (PROTECTED_TENANT_NOUN_SUFFIX_RE.test(token)) {
     return token;
   }
-  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|께|의|도)$/, "");
+  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑|께|에|의|도)$/, "");
   if (oneChar !== token && oneChar.length >= 2) {
     return oneChar;
   }
@@ -111,7 +117,8 @@ export function extractMemoTenantNames(source: string): string[] {
       GENERIC_TENANT_DESC_SUFFIX_RE.test(compactStripped) ||
       isAdminRegionOrStationToken(compactStripped) ||
       /(?:사옥|빌딩|타워|스퀘어|프라자|여관|모텔|호텔)$/.test(compactStripped) ||
-      /^B?\d+(?:\s*[~,-]\s*B?\d+)?(?:F|층)?$/i.test(stripped) ||
+      FLOOR_LIKE_TENANT_RE.test(compactStripped) ||
+      LEASE_SHORTHAND_TENANT_RE.test(compactStripped) ||
       /^\d+(?:[,.\d]*)?(?:평|㎡|억|천|만|원|개월|년|대|분|m)?$/i.test(stripped) ||
       /^(?:보증금|임대료|월세|전세|관리비)/.test(stripped)
     ) {
@@ -203,7 +210,7 @@ export function extractMemoRedactionChips(
   const consumedRanges: Array<readonly [number, number]> = [];
 
   const OWNER_STOP_RE =
-    /^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의|책임|부담|진행|완료|예정|가능|불가|포함|제외|기준|방식|비용|일정|협조|승계|인도|명도|매각|매도|매수|계약|측|쪽|소유|명의|부재|거주|거주중|사용|사용중|직접사용|직영|입주중|운영중|영업중|본인|단독|공동|전속|법인|개인|임대|보유|소유주|소유자|건물주|토지주|주인|임대인|매도인)$/;
+    /^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의|책임|부담|진행|완료|예정|가능|불가|포함|제외|기준|방식|비용|일정|협조|승계|인도|명도|매각|매도|매수|계약|측|쪽|소유|명의|부재|거주|거주중|사용|사용중|직접사용|직영|입주중|운영중|영업중|본인|단독|공동|전속|법인|개인|임대|보유|소유주|소유자|건물주|토지주|주인|임대인|매도인|사장님|대표님|원장님|회장님|가까움|인접함|반은|반만)$/;
 
   const pushChip = (kind: MemoRedactionKind, rawToken: string) => {
     if (chips.length >= MAX_REDACTION_CHIPS) return;
@@ -217,7 +224,10 @@ export function extractMemoRedactionChips(
     if (kind === "owner" && OWNER_STOP_RE.test(compact)) return;
     if (
       kind === "tenant" &&
-      (GENERIC_TENANT_CTX_RE.test(compact) || GENERIC_TENANT_DESC_SUFFIX_RE.test(compact))
+      (GENERIC_TENANT_CTX_RE.test(compact) ||
+        GENERIC_TENANT_DESC_SUFFIX_RE.test(compact) ||
+        FLOOR_LIKE_TENANT_RE.test(compact) ||
+        LEASE_SHORTHAND_TENANT_RE.test(compact))
     ) {
       return;
     }
@@ -244,24 +254,24 @@ export function extractMemoRedactionChips(
     pushChip("phone", m[0]);
   }
 
-  // 2. Road-address building numbers (e.g. 테헤란로 152, 잔다리로 48)
-  // Exclude generic road width notations like "도로 4m", "전면도로 6미터", "도로 2차선".
-  const ROAD_CURRENCY_TAIL_RE = /(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
+  // 2. Road-address building numbers (e.g. 테헤란로 152, 서초대로 9982, 잔다리로 48)
+  // Exclude generic road width notations ("도로 4m") and bare unit particles ("10대로 2028"), NEVER real "서초대로 9982"!
+  const BARE_UNIT_PARTICLE_RE = /^(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/;
   ROAD_ADDR_RE.lastIndex = 0;
   while ((m = ROAD_ADDR_RE.exec(source)) !== null) {
     const start = m.index;
     const end = start + m[0].length;
     if (isOverlapping(start, end, phoneRanges)) continue;
-    const roadPrefix = m[0].replace(/\s+\d+(?:-\d+)?$/, "").trim();
+    const roadPrefix = m[0].replace(/\s*\d+(?:-\d+)?$/, "").trim();
     if (GENERIC_ROAD_NOUN_RE.test(roadPrefix)) continue;
     const prevSlice = source.slice(Math.max(0, start - 6), start);
     if (
       /\d\s*(?:억|천|만|원|평|㎡|년|개월|일|대|층|호)으?로$/.test(roadPrefix) ||
-      (/\d\s*$/.test(prevSlice) && ROAD_CURRENCY_TAIL_RE.test(roadPrefix))
+      (/\d\s*$/.test(prevSlice) && BARE_UNIT_PARTICLE_RE.test(roadPrefix))
     ) {
       continue;
     }
-    if (/^\s*(?:m|㎡|미터|차선|차로|폭)/i.test(source.slice(end))) continue;
+    if (/^\s*(?:길|m|㎡|미터|차선|차로|폭|번\s*출구|출구)/i.test(source.slice(end))) continue;
     consumedRanges.push([start, end]);
     pushChip("jibun", m[0]);
   }
@@ -337,7 +347,7 @@ export function extractMemoRedactionChips(
   const OWNER_CORP_SUFFIX_SRC =
     "(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|컴퍼니|코퍼레이션|투자|디앤씨|디엔씨|프롭티|리츠|재단)";
   const OWNER_NAME_RE =
-    /(?:주인|소유주|소유자|건물주|토지주|지주|임대인|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣A-Za-z0-9]{2,15}(?:\s*(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|원장|회장|대표|사장|여사|선생|씨|님))?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|소유|보유|명의|측|은|는|이|가|와|과|의|$|\n))/g;
+    /(?:주인|소유주|소유자|건물주|토지주|지주|임대인|매도인|(?:원장|대표|회장|사장)님?)[ \t]*[:：]?[ \t]*([가-힣A-Za-z0-9]{2,15}(?:[ \t]*(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|원장|회장|대표|사장|여사|선생|씨|님))?)(?=[ \t]*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|소유|보유|명의|측|은|는|이|가|와|과|의|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
     const rawTrim = (m[1] || "").trim();
     const withoutHonorific = rawTrim
@@ -379,7 +389,7 @@ export function extractMemoRedactionChips(
     if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) pushChip("owner", nameTok);
   }
   const OWNER_BARE_BEFORE_VERB_RE =
-    /(?:^|[\s,(·/:：])([가-힣]{2,4})\s+(?:소유|보유|명의|건물주|토지주|임대인|매도인)(?=\s|[,/·.\n]|$)/g;
+    /(?:^|[ \t,(·/:：\n])([가-힣]{2,4})[ \t]+(?:소유|보유|명의|건물주|토지주|임대인|매도인)(?=[ \t]|[,/·.\n]|$)/g;
   while ((m = OWNER_BARE_BEFORE_VERB_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").trim();
     if (
@@ -509,7 +519,14 @@ export function buildRedactionChipsWithEntities(
         if (cleaned.replace(/\D/g, "").length < 7) continue;
       } else {
         if (cleaned.length < 2) continue;
-        if (kind === "tenant" && (GENERIC_TENANT_CTX_RE.test(compact) || GENERIC_TENANT_DESC_SUFFIX_RE.test(compact) || isAdminRegionOrStationToken(compact))) {
+        if (
+          kind === "tenant" &&
+          (GENERIC_TENANT_CTX_RE.test(compact) ||
+            GENERIC_TENANT_DESC_SUFFIX_RE.test(compact) ||
+            FLOOR_LIKE_TENANT_RE.test(compact) ||
+            LEASE_SHORTHAND_TENANT_RE.test(compact) ||
+            isAdminRegionOrStationToken(compact))
+        ) {
           continue;
         }
         if (kind === "building" && (GENERIC_TENANT_CTX_RE.test(compact) || isAdminRegionOrStationToken(compact))) {

@@ -83,6 +83,12 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
       : matchedEntries.find((m) => typeof m.memoText === "string")?.memoText;
   const fallbackPairedMemoId =
     payload.pairedMemoId || matchedEntries.find((m) => m.pairedMemoId)?.pairedMemoId;
+  const resolvedExtractedPrivateEntities =
+    payload.extractedPrivateEntities && typeof payload.extractedPrivateEntities === "object"
+      ? payload.extractedPrivateEntities
+      : matchedEntries.find(
+          (m) => m.extractedPrivateEntities && typeof m.extractedPrivateEntities === "object",
+        )?.extractedPrivateEntities;
   const pubSnapObj =
     wsItem.publishedSnapshot && typeof wsItem.publishedSnapshot === "object"
       ? (wsItem.publishedSnapshot as Record<string, any>)
@@ -148,6 +154,9 @@ export function mergeWorkspaceDealCard(wsItem: WorkspaceItemRecord, dealcards: A
     card4: mergedCard4,
     ...(typeof fallbackMemoText === "string" ? { memoText: fallbackMemoText } : {}),
     ...(fallbackPairedMemoId ? { pairedMemoId: fallbackPairedMemoId } : {}),
+    ...(resolvedExtractedPrivateEntities
+      ? { extractedPrivateEntities: resolvedExtractedPrivateEntities }
+      : {}),
     generationSource: (payload.generationSource || mergedCard4.generationSource || "manual") as DealCardGenerationSource,
   };
   if (firstMatchIdx >= 0) {
