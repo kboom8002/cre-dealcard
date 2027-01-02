@@ -76,6 +76,10 @@ export const CORE_VITEST_FILES = [
   "src/tests/qa/cycle1-canonical-ledger-invariants.test.ts",
   "src/tests/qa/cycle1-wave10-r6-closure.test.ts",
   "src/tests/qa/cycle1-wave11-r7-closure.test.ts",
+  "src/tests/qa/dealcard-golden5-positive-benefit-reframing.test.ts",
+  "src/tests/qa/dealcard-4party-sales-pitch-upgrade.test.ts",
+  "src/tests/qa/im-copy-3wave-upgrade.test.ts",
+  "src/tests/qa/cycle1-wave115-seam-closure.test.ts",
   "src/tests/qa/release-gate-cycle-presets.test.ts",
 ] as const;
 
@@ -117,6 +121,10 @@ export const C1_VITEST_FILES = [
   "src/tests/qa/cycle1-canonical-ledger-invariants.test.ts",
   "src/tests/qa/cycle1-wave10-r6-closure.test.ts",
   "src/tests/qa/cycle1-wave11-r7-closure.test.ts",
+  "src/tests/qa/dealcard-golden5-positive-benefit-reframing.test.ts",
+  "src/tests/qa/dealcard-4party-sales-pitch-upgrade.test.ts",
+  "src/tests/qa/im-copy-3wave-upgrade.test.ts",
+  "src/tests/qa/cycle1-wave115-seam-closure.test.ts",
   "src/tests/qa/release-gate-cycle-presets.test.ts",
 ] as const;
 
