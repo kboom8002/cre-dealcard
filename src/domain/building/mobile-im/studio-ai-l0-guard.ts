@@ -253,13 +253,13 @@ export function auditStudioAiCopyL0(
   }
   if (
     ctx.hasUnverifiedTransit &&
-    /(?:주요\s*간선도로\s*및\s*대중교통\s*인접|대중교통\s*및\s*간선도로\s*접근성이\s*확보|역세권\s*입지)/.test(s)
+    /(?:주요\s*간선도로\s*및\s*대중교통\s*인접|대중교통\s*및\s*간선도로\s*접근성이\s*확보|역세권\s*입지|핵심\s*입지\s*요건|우수한?\s*(?:입지|교통|접근성)|접근성이\s*우수|뛰어난\s*입지|편리한\s*교통|(?:확인\s*전|현장\s*실사\s*시\s*확인)[^.\n]{0,18}(?:접근성|입지|교통|역세권|동선))/.test(s)
   ) {
     violations.push({
       code: 'L0-AI-04',
       severity: 'P0',
-      message: '교통·역세권 근거 미확보 매물에 간선도로·대중교통 인접 확정 표현 사용',
-      repairHint: '교통 근거가 없으므로 현장 실사 시 확인 필요로 정직하게 서술하세요.',
+      message: '교통·역세권 근거 미확보 매물에 입지 우수 단정 또는 확인 전 문구의 수식어 오결합 사용',
+      repairHint: '교통 근거가 없으면 핵심 입지 요건·우수 입지를 쓰지 말고 "대중교통 여건은 현장 실사 시 확인합니다"처럼 독립 문장으로 서술하세요.',
     });
   }
 
@@ -349,6 +349,22 @@ export function enforceStudioAiCopyL0(
     autoRepaired.push('hygiene_fixed');
   }
 
+  // 3b. Unverified transit modifier / ungrounded praise cleanup (ChatGPT R9 T2-05)
+  if (ctx.hasUnverifiedTransit) {
+    const afterTransitCleanup = out
+      .replace(
+        /대중교통\s*확인\s*전(?:\s*[·•]\s*현장\s*실사\s*시\s*확인)?\s*(?:입지와|접근성|교통\s*동선|교통망과?|입지의?)/g,
+        '현장 실사 확인 대상인 입지 여건과',
+      )
+      .replace(/핵심\s*입지\s*요건을\s*갖춘/g, '제원을 갖춘')
+      .replace(/핵심\s*입지\s*요건/g, '용도지역 제원')
+      .replace(/핵심\s*입지\s*조건\s*및\s*/g, '');
+    if (afterTransitCleanup !== out) {
+      out = afterTransitCleanup;
+      autoRepaired.push('unverified_transit_cleaned');
+    }
+  }
+
   // 4. Blind masking of raw building name (if present)
   if (ctx.isBlind) {
     const rawName = String(ctx.rawBuildingName || '').trim();
@@ -409,6 +425,14 @@ export function buildStudioAiL0PromptGuard(ctx: StudioAiL0GuardContext = {}): st
   }
   if (ctx.isAllVacant) {
     lines.push('- 전 층 공실 자산에서는 현행 임대 현금흐름을 서술하지 말고 즉시 인도·신규 임대/사옥 활용 조건만 서술하세요.');
+  }
+  lines.push(
+    '- 일회성/종료일 한정 렌트프리와 매년 반복 렌트프리가 혼재할 경우 "첫해 X.XX% · 2년차부터 Y.YY%"로 1년차와 2년차 이후를 구분하고, 일회성 조건을 "연 N개월"로 표기하지 마세요.',
+  );
+  if (ctx.hasUnverifiedTransit) {
+    lines.push(
+      '- 대중교통·역세권이 미확인(확인 전)인 매물에서는 "핵심 입지 요건"·"우수 입지"·"접근성 우수"를 절대 쓰지 말고, "확인 전"을 입지/교통 앞 수식어로 이어 붙이지 마세요.',
+    );
   }
   if (ctx.isBlind) {
     lines.push('- 블라인드 매물에서는 건물명·상세 지번·개별 임차인 매출/월세 비중 역산 수치를 절대 포함하지 마세요.');

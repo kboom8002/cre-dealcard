@@ -2890,7 +2890,9 @@ export function ImEditorPanels({
               </span>
               {!allAxiosHighlightsEmpty && (
                 <span className="text-sm font-bold px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A]">
-                  딜카드 장점 반영됨
+                  {axiosHighlights.some((h) => (h as { source?: string })?.source === "ai_generated")
+                    ? "AI 장점 작성됨"
+                    : "딜카드 장점 반영됨"}
                 </span>
               )}
             </span>

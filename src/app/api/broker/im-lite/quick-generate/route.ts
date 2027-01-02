@@ -18,7 +18,10 @@ import { generateImPointsWithSsotFallback } from '@/domain/building/mobile-im/im
 import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication/banding-engine';
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
 import { extractSellerContactFromMemo, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
-import { extractApplicableNoteRentFreeMonths } from '@/lib/rent-roll/rent-free-guard';
+import {
+  extractApplicableNoteRentFreeMonths,
+  isOneTimeOrFirstYearRentFreeNote,
+} from '@/lib/rent-roll/rent-free-guard';
 import { computeRentFreeEffectiveYieldSummary } from '@/lib/rent-roll/summarize-contracts';
 import {
   computeRentFreeAdjustedYieldPct,
@@ -693,17 +696,19 @@ export async function POST(req: NextRequest) {
     submittedAxiosObjects.length > 0 &&
     hasStaleFinancialHighlight(submittedAxiosObjects, liveFactsForHighlightParity);
 
-  const hasManualRichAxios =
-    !hasStaleSubmittedFinancial &&
-    Array.isArray(rawSubmittedAxios) &&
-    rawSubmittedAxios.some(
-      (h: any) => h && typeof h === 'object' && typeof h.brief === 'string' && h.brief.trim().length >= 25,
-    );
+  const hasAnyRichSubmittedBrief =
+    submittedAxiosObjects.length > 0 &&
+    submittedAxiosObjects.some((h) => h.brief.trim().length >= 20);
+  const hasAllSubmittedHeadlinesAndBriefs =
+    submittedAxiosObjects.length >= 3 &&
+    submittedAxiosObjects.every((h) => h.headline.trim().length >= 4 && h.brief.trim().length >= 12);
+  // Wave 14B (Claude R9 T2-08): Never silently wipe out confirmed DealCard / broker-edited
+  // highlights on "제안서(IM) 완성 · 저장" after refreshStaleFinancialHighlights already aligned numbers!
+  const hasManualRichAxios = hasAnyRichSubmittedBrief || hasAllSubmittedHeadlinesAndBriefs;
   const hasManualCustomInvestmentPoints =
-    !hasStaleSubmittedFinancial &&
-    ((Array.isArray(body.investmentPoints) &&
+    (Array.isArray(body.investmentPoints) &&
       body.investmentPoints.some((p: unknown) => typeof p === 'string' && /\s+—\s+/.test(p))) ||
-    (Array.isArray(parsedExtras?.investment_points) && parsedExtras.investment_points.length > 0));
+    (Array.isArray(parsedExtras?.investment_points) && parsedExtras.investment_points.length > 0);
 
   if (hasStaleSubmittedFinancial && submittedAxiosObjects.length > 0) {
     const refreshed = refreshStaleFinancialHighlights(
@@ -713,6 +718,10 @@ export async function POST(req: NextRequest) {
     body.axiosHighlights = refreshed;
     delete body.axios_highlights;
     activeDefaultPoints = refreshed.slice(0, 3).map((pt) =>
+      pt.brief ? `${pt.headline} — ${pt.brief}` : pt.headline,
+    ) as [string, string, string];
+  } else if (hasManualRichAxios && submittedAxiosObjects.length >= 3) {
+    activeDefaultPoints = submittedAxiosObjects.slice(0, 3).map((pt) =>
       pt.brief ? `${pt.headline} — ${pt.brief}` : pt.headline,
     ) as [string, string, string];
   }
@@ -753,12 +762,27 @@ export async function POST(req: NextRequest) {
           const isMergedChild =
             /merged_contract|통합\s*포함|금액\s*합산|〃/.test(`${note} ${useName}`);
           const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
+          const isOneTimeRfRow =
+            isOneTimeOrFirstYearRentFreeNote(note) ||
+            String(r?.rentFreeRecurrence ?? r?.rent_free_recurrence ?? '').toLowerCase() === 'one_time' ||
+            String(r?.rentFreeRecurrence ?? r?.rent_free_recurrence ?? '').toLowerCase() === 'first_year';
+          const rfSummaryToken = isOneTimeRfRow
+            ? /렌트프리|무상/.test(note)
+              ? note
+              : rfM > 0
+                ? `1회 ${rfM}개월 렌트프리`
+                : ''
+            : rfM > 0
+              ? `연 ${rfM}개월 렌트프리`
+              : /렌트프리|무상/.test(note)
+                ? note
+                : '';
           return [
             fl,
             useName,
             dep > 0 ? `보증금 ${dep.toLocaleString()}만원` : '',
             rent > 0 ? `월세 ${rent.toLocaleString()}만원` : /전세|jeonse/i.test(note) ? '전세' : '',
-            rfM > 0 ? `연 ${rfM}개월 렌트프리` : /렌트프리|무상/.test(note) ? note : '',
+            rfSummaryToken,
             isMergedChild ? '[통합포함]' : end ? `만기 ${end}` : '',
           ]
             .filter(Boolean)
@@ -827,6 +851,7 @@ export async function POST(req: NextRequest) {
           headline: pt.title,
           brief: pt.body,
           tone: idx === 1 ? 'sky' : idx === 2 ? 'mint' : 'amber',
+          source: 'ai_generated',
         }));
         delete body.axios_highlights;
       }

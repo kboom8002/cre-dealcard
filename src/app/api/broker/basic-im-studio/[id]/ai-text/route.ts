@@ -204,7 +204,9 @@ function buildDeterministicRefinement(
   const yieldBase = pickStr(overrides.grossYield) || pickStr(overrides.capRateBase);
   const yieldStab = pickStr(overrides.stabilizedYield) || pickStr(overrides.capRateStabilized);
   const rawTransit = pickStr(overrides.transitInfo);
-  const transit = rawTransit || `${addr} 인접 교통 동선`;
+  const transit = guardCtx.hasUnverifiedTransit
+    ? ''
+    : rawTransit || `${addr} 인접 교통 동선`;
   const zoning = pickStr(overrides.zoning) || pickStr(overrides.zoningInfo, '해당 용도지역');
   const landArea = pickStr(overrides.landArea);
   const grossArea = pickStr(overrides.grossArea);
@@ -298,12 +300,15 @@ function buildDeterministicRefinement(
       );
     }
     if (tone === 'aggressive') {
+      const leadLocationClause = transit
+        ? `${transit} 입지와 ${zoning} 제원을 갖춘 수익형 빌딩입니다.`
+        : `${addr} 소재 ${zoning} 수익형 빌딩으로 대중교통 여건은 현장 실사 시 확인합니다.`;
       return finalize(
-        `${transit} 입지와 ${zoning}의 핵심 입지 요건을 갖춘 수익형 빌딩입니다.${yieldBaseQual ? ` 실투자 수익률 ${yieldBaseQual}의 현금흐름에 더해` : ''}${yieldStab ? ` 임대차 재구조화 시 ${yieldStab}(운영비 차감 전)까지 수익률 개선이 예상됩니다.` : ' 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
+        `${leadLocationClause}${yieldBaseQual ? ` 실투자 수익률 ${yieldBaseQual}의 현금흐름에 더해` : ''}${yieldStab ? ` 임대차 재구조화 시 ${yieldStab}(운영비 차감 전)까지 수익률 개선이 예상됩니다.` : ' 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
       );
     }
     return finalize(
-      `${addr} (${transit}) 입지의 핵심 수익형 자산으로, ${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}` : '안정적인 임대수익 구조'}${yieldStab ? ` 및 재계약 후 ${yieldStab}(운영비 차감 전) 검토 여지` : ''}를 갖춘 물건입니다.`,
+      `${addr}${transit ? ` (${transit})` : ''} 소재 수익형 자산으로, ${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}` : '안정적인 임대수익 구조'}${yieldStab ? ` 및 재계약 후 ${yieldStab}(운영비 차감 전) 검토 여지` : ''}를 갖춘 물건입니다.`,
     );
   }
 
@@ -315,12 +320,18 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       const cornerPhrase = parseStrictFlag(overrides.hasCornerRoad) ? '코너·' : '';
+      const transitBullet = transit
+        ? `• ${transit} ${cornerPhrase}교통 접근성을 바탕으로 주요 임차 수요 유입이 기대되는 입지`
+        : `• ${addr} 소재 자산으로 대중교통 및 주변 도로 여건은 현장 실사 시 확인`;
       return finalize(
-        `• ${transit} ${cornerPhrase}교통 접근성을 바탕으로 주요 임차 수요 유입이 기대되는 입지\n• ${zoning} 내 ${landArea ? `대지 ${landArea}` : '해당 필지'} 규모를 기반으로 중장기 리모델링·신축 검토 여지 보유\n• ${grossArea ? `연면적 ${grossArea} ` : ''}층별 공간 구성을 활용한 사옥 또는 수익형 운용 검토 가능`,
+        `${transitBullet}\n• ${zoning} 내 ${landArea ? `대지 ${landArea}` : '해당 필지'} 규모를 기반으로 중장기 리모델링·신축 검토 여지 보유\n• ${grossArea ? `연면적 ${grossArea} ` : ''}층별 공간 구성을 활용한 사옥 또는 수익형 운용 검토 가능`,
       );
     }
+    const balancedTransitBullet = transit
+      ? `• ${transit} 접근성 및 배후 상권 수요가 뒷받침되는 입지`
+      : `• ${addr} 소재 자산으로 대중교통 및 상권 배후 여건은 현장 실사 시 확인`;
     return finalize(
-      `• 건축물대장·토지이용계획확인서 기반 핵심 제원 검증 완료 (${zoning})\n• ${transit} 접근성 및 배후 상권 수요가 뒷받침되는 안정적 입지\n• 사옥 자가사용 및 임대수익 창출이 모두 가능한 활용도 높은 건물 구조`,
+      `• 건축물대장·토지이용계획확인서 기반 제원 확인 대상 (${zoning})\n${balancedTransitBullet}\n• 사옥 자가사용 및 임대수익 창출이 모두 가능한 활용도 높은 건물 구조`,
     );
   }
 
@@ -470,7 +481,11 @@ function buildDeterministicRefinement(
     return finalize(`${currentText.trim()} (공적장부 및 현행 계약 기준 확인)`);
   }
   if (tone === 'aggressive') {
-    return finalize(`${currentText.trim()} — 핵심 입지 조건 및 임대차 재구조화를 통한 중장기 가치 제고 기대`);
+    return finalize(
+      guardCtx.hasUnverifiedTransit
+        ? `${currentText.trim()} — 임대차 재구조화 및 운영 효율화를 통한 중장기 가치 제고 검토`
+        : `${currentText.trim()} — 입지 여건 및 임대차 재구조화를 통한 중장기 가치 제고 기대`,
+    );
   }
   return finalize(currentText.trim());
 }

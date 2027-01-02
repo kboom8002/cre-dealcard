@@ -316,6 +316,14 @@ export function resolveCanonicalImMgmtFeeManwon(docLike: Record<string, any> | n
     const n = Number(cand);
     if (Number.isFinite(n) && n > 0) return Math.round(n * 10) / 10;
   }
+  const memoText = String(docLike.memo ?? docLike.body?.memo ?? docLike.memoText ?? '').trim();
+  if (memoText) {
+    const mgmtM = memoText.match(/관리비\s*(?:월\s*)?([\d,.]+)\s*만\s*원?/);
+    if (mgmtM) {
+      const parsed = Number(mgmtM[1].replace(/,/g, ''));
+      if (Number.isFinite(parsed) && parsed > 0) return Math.round(parsed * 10) / 10;
+    }
+  }
   return 0;
 }
 
@@ -331,6 +339,7 @@ export function hasUnresolvedLedgerMismatch(docLike: Record<string, any> | null 
     body.ledgerMismatchWarning === true ||
     body.areaMismatchWarning === true ||
     body.brokerOverrideAreaMismatch === true ||
+    body.publicLedgerStatus === 'mismatch' ||
     ssot.ledger_mismatch_unresolved === true ||
     ssot.area_source === 'broker_memo_unverified'
   ) {

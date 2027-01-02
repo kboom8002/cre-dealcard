@@ -481,10 +481,17 @@ export async function generateImPointsWithSsotFallback(
       });
 
       const normalizedPoints = rawPoints.slice(0, 3).map((p, idx) => {
-        const hasOwnBody = Boolean(p?.body && String(p.body).trim().length >= 10);
-        // ChatGPT T2-07 (R8): Never glue a DealCard seedHeadline onto an unrelated deterministicFallback body!
-        const fallbackTitle = hasOwnBody
-          ? (seedHeadlines[idx] || "").trim() || deterministicFallback[idx]?.title || `핵심 장점 ${idx + 1}`
+        const ownBody = String(p?.body ?? "").trim();
+        const hasOwnBody = ownBody.length >= 10;
+        const rawSeed = (seedHeadlines[idx] || "").trim();
+        // Wave 14B (ChatGPT T2-02 & Claude T2-05): Atomic { topic, headline, body } lock —
+        // never graft a DealCard seedHeadline onto an unrelated topic body!
+        const seedMatchesOwnBody =
+          Boolean(rawSeed) &&
+          hasOwnBody &&
+          classifyImPointTopic(rawSeed) === classifyImPointTopic(ownBody);
+        const fallbackTitle = seedMatchesOwnBody
+          ? rawSeed
           : deterministicFallback[idx]?.title || `핵심 장점 ${idx + 1}`;
         return normalizeRawPoint(
           p,
@@ -660,12 +667,36 @@ export async function generateImPointsWithSsotFallback(
       if (styleCheck.hasHardBlock) {
         return null;
       }
-      // ChatGPT T2-07 & Claude T2-05 (R8): Reject title↔body topic/floor mismatch
-      // (e.g. title="일부 렌트프리 매년 1개월", body="전세보증금 반환..." or title="2층 월세", body="3층 전세")
+      // Wave 14B (ChatGPT T2-02 & Claude T2-05): Atomic { topic, headline, body } coherence gate
+      // Reject ANY mismatch where headline promises one domain topic while body discusses another.
       const titleIsRentFreeTopic = /렌트\s*프리|무상\s*임대/.test(candidateTitleNorm);
       const bodyMentionsRentFreeOrYield = /렌트\s*프리|무상|차감|수익률|월세|임대료/.test(candidateBodyNorm);
       const bodyIsPureJeonse = /전세\s*보증금/.test(candidateBodyNorm) && !/렌트\s*프리|무상/.test(candidateBodyNorm);
       if (titleIsRentFreeTopic && (!bodyMentionsRentFreeOrYield || bodyIsPureJeonse)) {
+        return null;
+      }
+      const titleExplicitLocation =
+        /(?:역\s*도보|역세권|더블역세권|도로\s*코너|양면\s*도로|대로변|입지|접근성)/.test(candidateTitleNorm) &&
+        !/수익률|월세|보증금|전세|공실|명도|렌트\s*프리/.test(candidateTitleNorm);
+      const bodyHasLocationAnchor =
+        /(?:역|도보|도로|코너|입지|권역|대로|접면|접근|상권|거리|동\s|구\s|소재)/.test(candidateBodyNorm);
+      if (titleExplicitLocation && !bodyHasLocationAnchor) {
+        return null;
+      }
+      const titleExplicitYield =
+        /(?:수익률|월세|월\s*임대료|임대수입|보증금)/.test(candidateTitleNorm) &&
+        !/역\s*도보|입지|주차|승강기|명도/.test(candidateTitleNorm);
+      const bodyHasYieldAnchor =
+        /(?:수익률|월세|임대료|임대수입|보증금|렌트\s*프리|무상|현금흐름|전세)/.test(candidateBodyNorm);
+      if (titleExplicitYield && !bodyHasYieldAnchor) {
+        return null;
+      }
+      const titleExplicitLeaseRisk =
+        /(?:명도|전세|공실|철거|인허가|퇴거)/.test(candidateTitleNorm) &&
+        !/수익률|역세권|주차/.test(candidateTitleNorm);
+      const bodyHasLeaseRiskAnchor =
+        /(?:명도|전세|공실|철거|인허가|퇴거|만기|승계|임차|입주|착공|자가|미확인)/.test(candidateBodyNorm);
+      if (titleExplicitLeaseRisk && !bodyHasLeaseRiskAnchor) {
         return null;
       }
       const titleFloorM = candidateTitleNorm.match(/^(지하\s*\d+층|B\d+F?|\d+층)\b/);

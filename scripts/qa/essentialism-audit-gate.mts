@@ -509,6 +509,38 @@ function runStaticChecks(): CheckResult[] {
     results.push({ name: "s14_no_raw_utc_slice_in_deliverables", passed: false, detail: String(err) });
   }
 
+  // 15. s15: Pillar 3 Single Source of Render (canonical-im-render-model) & x1.3 walk circle SSOT
+  try {
+    const consumers = [
+      "src/domain/building/mobile-im/workspace-ai-enhancer.ts",
+      "src/app/(public)/im-lite/[buildingId]/mobile-im-viewer.tsx",
+      "src/domain/building/pptx-studio/studio-service.ts",
+      "src/domain/building/mobile-im/pptx/binder/land-rentroll-binder.ts",
+      "src/domain/building/mobile-im/pptx/binder/building-overview-binder.ts",
+      "src/domain/building/mobile-im/pdf/slides/cover-slide.ts",
+    ];
+    const missingImport = consumers
+      .filter((rel) => !readRel(rel).includes("canonical-im-render-model"))
+      .map((rel) => path.basename(rel));
+    const overlayCode = stripComments(
+      readRel("src/domain/building/mobile-im/pptx/utils/location-map-overlay.ts"),
+    );
+    const hasWalkMinutesOf = overlayCode.includes("walkMinutesOf");
+    const hasLegacyMul80 = /walkMinutes\s*\*\s*80|radiusM\s*=\s*minutes\s*\*\s*80/.test(overlayCode);
+    const ok = missingImport.length === 0 && hasWalkMinutesOf && !hasLegacyMul80;
+    results.push({
+      name: "s15_canonical_im_render_model_and_walk_detour_ssot",
+      passed: ok,
+      detail: `missingImport=[${missingImport.join(", ")}], hasWalkMinutesOf=${hasWalkMinutesOf}, hasLegacyMul80=${hasLegacyMul80}`,
+    });
+  } catch (err) {
+    results.push({
+      name: "s15_canonical_im_render_model_and_walk_detour_ssot",
+      passed: false,
+      detail: String(err),
+    });
+  }
+
   return results;
 }
 

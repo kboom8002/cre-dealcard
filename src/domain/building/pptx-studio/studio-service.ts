@@ -49,6 +49,8 @@ export interface SaveProjectOptions {
   expectedLockVersion?: number;
   lockVersion?: number;
   expectedUpdatedAt?: string;
+  /** Wave 14B (ChatGPT R9 T2-03): Passive Studio open/enrich must never mutate published IM docs or workspace_items */
+  skipPublicDocSync?: boolean;
 }
 
 function isDbBackedStudioRuntime(): boolean {
@@ -1006,7 +1008,7 @@ export class PptxStudioService {
       updatedAt: now,
     };
 
-    await this.saveProject(project, ownerId);
+    await this.saveProject(project, { ownerId, skipPublicDocSync: true });
     return project;
   }
 
@@ -1146,7 +1148,7 @@ export class PptxStudioService {
       };
     }
 
-    await this.saveProject(project, ownerId);
+    await this.saveProject(project, { ownerId, skipPublicDocSync: true });
     return project;
   }
 
@@ -1719,20 +1721,24 @@ export class PptxStudioService {
           ''
       ).trim();
 
-      // Sync updated title, address, and rentRoll back to latest document_objects (mobile_im) for building_id
-      if (isStudioUuid(project.dealId)) {
+      // Wave 14B (ChatGPT R9 T2-03): Passive Studio open/enrich (`skipPublicDocSync: true`) and
+      // already-published/approved `mobile_im` rows must NEVER be silently mutated by opening Studio or exporting.
+      if (!opts.skipPublicDocSync && isStudioUuid(project.dealId)) {
         try {
           const { data: latestMobileIm } = await supabase
             .from('document_objects')
-            .select('id, title, body, owner_id, broker_id')
+            .select('id, title, body, owner_id, broker_id, status')
             .eq('building_id', project.dealId)
             .eq('document_type', 'mobile_im')
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
 
+          const isAlreadyPublishedMobileIm =
+            latestMobileIm?.status === 'published' || latestMobileIm?.status === 'approved';
           const canSyncMobileIm =
             latestMobileIm &&
+            !isAlreadyPublishedMobileIm &&
             (!effectiveOwnerId ||
               !latestMobileIm.owner_id ||
               String(latestMobileIm.owner_id) === effectiveOwnerId ||
@@ -1796,7 +1802,7 @@ export class PptxStudioService {
         }
       }
 
-      if (effectiveOwnerId && isStudioUuid(effectiveOwnerId) && project.dealId) {
+      if (!opts.skipPublicDocSync && effectiveOwnerId && isStudioUuid(effectiveOwnerId) && project.dealId) {
         try {
           const existingWs = await getWorkspaceItemByAnyId(
             supabase,
