@@ -25,7 +25,7 @@ export interface ArchetypeOutput {
 
 export function splitHighlightHierarchy(rawPt: string): { head: string; tail: string } {
   const clean = String(rawPt || '').trim();
-  const dashMatch = clean.match(/^([^—–]{2,16})\s*[—–]\s*(.+)$/);
+  const dashMatch = clean.match(/^([^—–]{2,44})\s*[—–]\s*(.+)$/);
   if (dashMatch) {
     const [, tag, rest] = dashMatch;
     return { head: tag.trim(), tail: `  ·  ${rest.trim()}` };

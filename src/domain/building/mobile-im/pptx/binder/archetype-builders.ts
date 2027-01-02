@@ -1331,8 +1331,10 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
           ? explicitLoanManwon
           : Math.round(rawOwnerAskManwon * 0.6);
       const ltvLabelPct = Math.round((effectiveLoanManwon / rawOwnerAskManwon) * 100);
-      const initialCashEok =
-        (Math.max(0, rawOwnerAskManwon - effectiveLoanManwon) + rawOwnerAskManwon * 0.055) / 10_000;
+      const initialCashManwon = Math.round(
+        Math.max(0, rawOwnerAskManwon - effectiveLoanManwon) + rawOwnerAskManwon * 0.055,
+      );
+      const initialCashEok = Math.round((initialCashManwon / 10_000) * 10) / 10;
       metrics.push({
         label: '예상 초기 자기자본',
         value: `약 ${initialCashEok.toFixed(1)}억 원`,

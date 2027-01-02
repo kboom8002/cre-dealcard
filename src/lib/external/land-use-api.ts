@@ -696,9 +696,12 @@ export function synthesizeLandUseConfirmFromSnapshot(
     landUsePlan?.roadAccess || ssot?.road_condition || '',
   ).trim();
 
+  const isZoningPlaceholder =
+    !zoningDistrict ||
+    /확인\s*(?:필요|중|예정)|미확인|미입력|보류|^-$|^없음$/.test(zoningDistrict);
   const nationalParts: string[] = [];
   const isNonUrban = /(관리지역|농림지역|자연환경보전지역)$/.test(zoningDistrict);
-  if (zoningDistrict && !isNonUrban && zoningDistrict !== '도시지역') {
+  if (!isZoningPlaceholder && !isNonUrban && zoningDistrict !== '도시지역') {
     nationalParts.push('도시지역');
   }
   if (zoningDistrict && !nationalParts.includes(zoningDistrict)) {

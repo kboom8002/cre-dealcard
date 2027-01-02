@@ -1029,8 +1029,14 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             isSummaryRowOf(row) ? '인도 시기 협의' : '매수자 일정 협의',
           ]
         : areaProj.keep.map((ci, k) => {
-            // D7(d): '미기재/미상/확인 필요/N/A' → '-' 를 맞춤(fit) 이전에 적용 (긴 플레이스홀더가 '미기…' 로 잘리는 문제 방지)
-            let text = normalizeMissing(String(row?.[ci] ?? '').replace(/\*\*/g, ''));
+            // D7(d): '미기재/미상/확인 필요/N/A' → '-' 를 맞춤(fit) 이전에 적용하되,
+            // 미확인 호실의 '미확인' 표기는 PDF·Web IM과 정합을 유지하기 위해 보존한다 (Claude T2-15).
+            const rawCellText = String(row?.[ci] ?? '').replace(/\*\*/g, '').trim();
+            const isUnconfirmedCell =
+              !isSummaryRowOf(row) &&
+              rawCellText === '미확인' &&
+              (ci === 1 || ci === 2 || ci === 5 || ci === 6 || ci === 7 || ci === 8);
+            let text = isUnconfirmedCell ? '미확인' : normalizeMissing(rawCellText);
             if (ci === 0 && !isSummaryRowOf(row)) {
               const fm = text.match(/^\d+F\s*\((\d+~\d+층)\)$/);
               if (fm) text = fm[1];
@@ -1040,9 +1046,6 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             }
             if (HEADERS[k] === RENTROLL_NOTE_HEADER && (text === '-' || text === '—')) {
               return '';
-            }
-            if (!isSummaryRowOf(row) && text === '0 (전세)' && HEADERS.includes(RENTROLL_NOTE_HEADER)) {
-              return '—';
             }
             if (isSummaryRowOf(row)) {
               const rawSummaryLbl = String(row?.[0] ?? '').trim();

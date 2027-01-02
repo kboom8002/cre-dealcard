@@ -319,21 +319,29 @@ export function bindBrokerExtrasLandAndRentRoll(
         );
         if (rfItems.length > 0) {
           const rfSummary = rfItems
-            .slice(0, 2)
+            .slice(0, 4)
             .map((fl) => {
               const flLbl = String(fl.unit_label || fl.floor || '').replace(/^(\d+)F$/i, '$1층').trim() || '해당 층';
               const mos = Math.round(Number(fl.rent_free_months ?? fl.rentFreeMonths ?? 1));
               const rentMan = Number(fl.rent_manwon ?? fl.monthly_rent_manwon ?? fl.monthlyRentManwon ?? 0);
               const noteStr = String(fl.note ?? fl.memo ?? '');
               const explicitRec = String((fl as { rentFreeRecurrence?: string; rent_free_recurrence?: string }).rentFreeRecurrence ?? (fl as { rent_free_recurrence?: string }).rent_free_recurrence ?? '').trim();
-              const endM = noteStr.match(/(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*·\s*[^)]*)?(?:\s*\))?/);
-              const isOneTime = explicitRec === 'first_year' || explicitRec === 'one_time' || Boolean(endM) || /최초|첫해|입주\s*첫해|일회성|1회성/.test(noteStr);
-              const isAnnual = !isOneTime && (explicitRec === 'annual' || /매년|(?:^|[\s(·,/])연\s*\d/.test(noteStr));
+              const endM = noteStr.match(
+                /(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)(?:\s*·\s*[^)]*)?(?:\s*\))?/,
+              );
+              const isOneTime =
+                explicitRec === 'first_year' ||
+                explicitRec === 'one_time' ||
+                Boolean(endM) ||
+                /최초|첫해|입주\s*첫해|일회성|1회성|1회/.test(noteStr);
+              const isAnnual =
+                !isOneTime &&
+                (explicitRec === 'annual' || /매년|(?:^|[\s(·,/])연\s*\d/.test(noteStr));
               const endTxt = endM?.[1] ? `(${endM[1].replace(/\s+/g, ' ').trim()})` : '';
               const periodLabel = isAnnual
-                ? `${flLbl} 연 ${mos}개월 무상임대`
+                ? `${flLbl} 연 ${mos}개월 렌트프리`
                 : isOneTime
-                  ? `${flLbl} ${endTxt ? '' : '첫해 '}${mos}개월${endTxt} 렌트프리`
+                  ? `${flLbl} ${endTxt ? `1회 ${mos}개월${endTxt}` : `첫해 ${mos}개월`} 렌트프리`
                   : `${flLbl} ${mos}개월 렌트프리`;
               return rentMan > 0
                 ? `${periodLabel} (${isOneTime ? '첫해 일회성 ' : isAnnual ? '연 ' : ''}${(rentMan * mos).toLocaleString('ko-KR')}만 원 차감 반영)`

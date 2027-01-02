@@ -1025,7 +1025,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   };
   const planEntries: PlanRowSpec[] = [];
 
-  const nationalLawRaw = String(confirm?.nationalLaw || '').trim() || '도시지역 (토지이용계획 원장 기준)';
+  const nationalLawRaw = String(confirm?.nationalLaw || '').trim() || '공적장부 확인 필요';
   const nationalLawText = L.bindKoreanDisplayTokens(nationalLawRaw);
   planEntries.push({
     label: '「국토의 계획 및 이용에\n관한 법률」 지역·지구등',

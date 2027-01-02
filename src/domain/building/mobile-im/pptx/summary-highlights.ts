@@ -561,7 +561,13 @@ export function buildLeadSentence(f: SummaryFacts, includeStationInLead = false)
   const kind = (() => {
     switch (f.posture) {
       case 'owner_occupied': {
-        const cleanAt = at.replace(/\(사옥\)/g, '').trim() || '업무시설';
+        const hasLeasedUnits = Boolean(f.lease && f.lease.leasedUnits > 0);
+        const cleanAt = at.replace(/\(사옥\)/g, '').trim() || '건물';
+        if (hasLeasedUnits) {
+          return cleanAt.includes('사옥')
+            ? `${cleanAt} (일부 층 임차 중)`
+            : `사옥용 ${cleanAt} (일부 층 임차 중)`;
+        }
         return cleanAt.includes('사옥') ? cleanAt : `단독 사옥용 ${cleanAt}`;
       }
       case 'development': {
