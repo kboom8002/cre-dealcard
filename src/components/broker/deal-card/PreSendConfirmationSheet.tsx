@@ -1525,6 +1525,17 @@ export function PreSendConfirmationSheet({
                   {card4.dealNote.trim()}
                 </p>
               )}
+              {/* ChatGPT T1-06 (R8): Mirror customer action buttons in pre-send summary for 1:1 visual sign-off */}
+              <div
+                data-testid="presend-client-actions-preview"
+                aria-label="고객 화면 하단 버튼 미리보기"
+                className="pt-2 border-t border-slate-700/80 flex flex-wrap items-center gap-1.5 text-sm font-bold text-slate-300"
+              >
+                <span className="text-slate-400 mr-1">고객 버튼:</span>
+                <span className="rounded-md border border-slate-600 bg-slate-800/80 px-2 py-0.5">전화로 물어보기</span>
+                <span className="rounded-md border border-slate-600 bg-slate-800/80 px-2 py-0.5">제안서 요청</span>
+                <span className="rounded-md border border-slate-600 bg-slate-800/80 px-2 py-0.5">연락처 복사</span>
+              </div>
             </div>
 
             <div

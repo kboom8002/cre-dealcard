@@ -366,6 +366,7 @@ export function computeDealCardFieldDiffs(
   for (let i = 0; i < 3; i++) {
     pushIfChanged(`장점 ${i + 1}`, livePts[i] || '', draftPts[i] || '');
   }
+  pushIfChanged('거래 참고 조건', publishedCard4.dealNote || '', draftCard4.dealNote || '');
 
   return diffs;
 }

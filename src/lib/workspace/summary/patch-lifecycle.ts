@@ -1122,6 +1122,12 @@ export async function handlePatchWorkspaceLifecycle(
         ...(sourceSentCard4.disclosurePolicy
           ? { disclosurePolicy: sourceSentCard4.disclosurePolicy }
           : {}),
+        ...(typeof sourceSentCard4.dealNote === "string" && sourceSentCard4.dealNote.trim()
+          ? { dealNote: sourceSentCard4.dealNote.trim() }
+          : {}),
+        ...(typeof sourceSentCard4.dealNoteCode === "string" && sourceSentCard4.dealNoteCode.trim()
+          ? { dealNoteCode: sourceSentCard4.dealNoteCode.trim() }
+          : {}),
       };
       if (isUuid(buildingId) && uuidOwnerVerified) {
         try {
@@ -1145,12 +1151,26 @@ export async function handlePatchWorkspaceLifecycle(
                 : {}),
               ...(sourceSentCard4.pointTones ? { pointTones: sourceSentCard4.pointTones } : {}),
               ...(sourceSentCard4.pointBriefs ? { pointBriefs: sourceSentCard4.pointBriefs } : {}),
+              ...(typeof persistedSentCard4.dealNote === "string" && persistedSentCard4.dealNote.trim()
+                ? { dealNote: persistedSentCard4.dealNote.trim() }
+                : {}),
+              ...(typeof persistedSentCard4.dealNoteCode === "string" && persistedSentCard4.dealNoteCode.trim()
+                ? { dealNoteCode: persistedSentCard4.dealNoteCode.trim() }
+                : {}),
               provenance: persistedSentCard4.provenance,
             },
             userId,
           });
           if (updRes.card4) {
             const preservedCandidates = updRes.card4.pointCandidates ?? normalizedSentCandidates;
+            const resolvedSentDealNote =
+              (typeof updRes.card4.dealNote === "string" && updRes.card4.dealNote.trim()) ||
+              (typeof persistedSentCard4.dealNote === "string" && persistedSentCard4.dealNote.trim()) ||
+              undefined;
+            const resolvedSentDealNoteCode =
+              (typeof updRes.card4.dealNoteCode === "string" && updRes.card4.dealNoteCode.trim()) ||
+              (typeof persistedSentCard4.dealNoteCode === "string" && persistedSentCard4.dealNoteCode.trim()) ||
+              undefined;
             persistedSentCard4 = {
               ...updRes.card4,
               ...(preservedCandidates && preservedCandidates.length > 0
@@ -1162,6 +1182,8 @@ export async function handlePatchWorkspaceLifecycle(
                 ? { disclosurePolicy: sourceSentCard4.disclosurePolicy }
                 : {}),
               ...(sourceSentCard4.areaBasis ? { areaBasis: sourceSentCard4.areaBasis } : {}),
+              ...(resolvedSentDealNote ? { dealNote: resolvedSentDealNote } : {}),
+              ...(resolvedSentDealNoteCode ? { dealNoteCode: resolvedSentDealNoteCode } : {}),
             };
           }
         } catch {

@@ -519,6 +519,15 @@ function collectGroundedNumberSets(context: string): { known: Set<string>; known
     if (m[2] === '%' || m[2] === '%p') {
       knownPct.add(num);
     }
+    // Claude T1-08 (R8): 2-digit Korean years in memo ("28년 2월까지", "27년 9월") ground their 4-digit form ("2028", "2027")
+    if (m[2] === '년' && /^(?:2[4-9]|3[0-9])$/.test(num)) {
+      known.add(`20${num}`);
+    }
+  }
+  for (const m of ctxStr.matchAll(/(?:^|[\s(,·/])(2[4-9]|3[0-9])\.([01]?\d)(?:\.([0-3]?\d))?(?=\s*(?:월|말|까지|만기|종료|[,.)\s]|$))/g)) {
+    known.add(m[1]);
+    known.add(`20${m[1]}`);
+    known.add(String(Number(m[2])));
   }
   for (const m of ctxStr.matchAll(/(?:yieldPct|수익률|공실률|용적(?:률)?|건폐(?:율)?)[^0-9]{0,15}(\d+(?:[.,]\d+)*)/gi)) {
     const num = normalizeNum(m[1]);
@@ -568,6 +577,10 @@ export function stripUngroundedNumbers(text: string, context: string): { cleaned
     .replace(/\s+/g, ' ')
     .replace(/^[·,.\s]+|[·,.\s]+$/g, '')
     .trim();
+  // Claude T1-07 (R8): Reject broken lines where stripping an ungrounded number left orphan unit fragments ("1층 카페 원대 임대료")
+  if (/(?:^|[\s·,(])(?:원대|만원대|천만원대|억대|억원대|평대)(?=[\s·,)]|$)/.test(next)) {
+    return { cleaned: '', stripped: unknown };
+  }
   return { cleaned: next, stripped: unknown };
 }
 
@@ -587,7 +600,7 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /잔금(?:\s*시|일)?\s*전\s*층\s*(?:명도|공실\s*인도|인도)/, label: '잔금 시 전층 명도' },
   { re: /잔금(?:\s*시|일)?\s*(?:명도|공실\s*인도|인도)/, label: '잔금 시 인도' },
   { re: /(?:전\s*층\s*)?명도\s*완료/, label: '전층 명도 완료' },
-  { re: /전\s*층\s*명도\s*(?:가능|예정|조건|협의)/, label: '전층 명도 가능' },
+  { re: /전\s*층\s*명도\s*(?:가능|예정|조건|협의(?!\s*(?:전|안|미|불가|없)))/, label: '전층 명도 가능' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
   { re: /[1-9]층\s*(?:1실만\s*|일부\s*)?공실|일부\s*공실/, label: '일부 공실' },
   { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|임대\s*재구성/, label: '일부 공실' },
@@ -805,8 +818,20 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     src.completionYear > 1900 &&
     new Date().getFullYear() - src.completionYear > 10;
 
+  const hasNegativeEvictionSignal =
+    /(?:명도[^\n,.]{0,20}(?:미합의|합의(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*(?:됨|됐|되었|된)|전)|협의\s*전|미협의|미확정|소송|불가|아직\s*안\s*끝)|입주\s*불가|전\s*층\s*사용\s*미확정)/.test(
+      joined,
+    );
+  const POSITIVE_EVICTION_LABELS = new Set([
+    '잔금 시 전층 명도',
+    '잔금 시 인도',
+    '전층 명도 완료',
+    '전층 명도 가능',
+    '즉시입주',
+  ]);
   const features: string[] = [];
   for (const rule of FEATURE_RULES) {
+    if (hasNegativeEvictionSignal && POSITIVE_EVICTION_LABELS.has(rule.label)) continue;
     if (rule.label === '신축급' && (isOldBuilding || /신축\s*부지|철거/.test(joined))) continue;
     if (rule.re.test(joined) && !features.includes(rule.label)) features.push(rule.label);
     if (features.length >= 5) break;

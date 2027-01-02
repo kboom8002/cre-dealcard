@@ -1102,16 +1102,17 @@ export function Card4ConfirmCard({
                 data.warnings.some((w: unknown) =>
                   /연결|지연|폴백|메모\s*요약|잠시/.test(String(w)),
                 ));
+            const hasPublicGroundedPoint = nextProv.includes('public');
             recordChangeAndToast({
               label: 'AI 장점 3줄 채움',
               toastMessage:
-                enrichedMeta?.matched && !hasAiFallbackWarning
+                enrichedMeta?.matched && hasPublicGroundedPoint && !hasAiFallbackWarning
                   ? '공공데이터를 조회해 검증된 현장 장점 3줄을 채웠어요'
                   : hasAiFallbackWarning
                     ? 'AI 연결이 원활하지 않아 확인된 정보 기준으로 장점 3줄을 정리했어요'
                     : nextCandidates.length >= 6
-                      ? `AI가 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
-                      : 'AI가 장점 3줄을 작성했어요',
+                      ? `메모 내용으로 장점 ${nextCandidates.length}개를 추천하고 상위 3개를 채웠어요`
+                      : '메모 내용으로 장점 3줄을 채웠어요',
               undo: () =>
                 onChangeRef.current({
                   ...card4Ref.current,

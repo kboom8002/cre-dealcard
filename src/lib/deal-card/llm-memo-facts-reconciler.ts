@@ -56,14 +56,26 @@ export interface LlmMemoStructuredFacts {
 const SQM_PER_PYEONG = 3.305785;
 
 /**
- * True ONLY when the broker's memo explicitly flags unsettled/blocked eviction or buyer eviction burden.
+ * True ONLY when the broker's memo explicitly flags unsettled/unagreed eviction or buyer eviction burden
+ * (excluding standalone partial-floor eviction lawsuits so a 1F lawsuit alone does not fabricate "전층 명도 미합의").
+ */
+export function hasExplicitUnagreedEvictionInMemo(memo: string): boolean {
+  const text = String(memo || '');
+  return /(?:명도[^\n,.]{0,24}(?:미합의|합의(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*(?:됨|됐|되었|된|끝)|전|미완료|불가|어려움)|미협의|협의(?:가|는|도)?\s*(?:아직\s*)?(?:안\s*(?:됨|됐|되었|된|끝)|전|미완료)|미확정|불가|아직\s*안\s*끝|매수[인자]\s*(?:부담|책임))|매수[인자]\s*명도\s*(?:책임|부담)|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정)/.test(
+    text,
+  );
+}
+
+/**
+ * True ONLY when the broker's memo explicitly flags unsettled/blocked eviction, eviction lawsuit, or buyer eviction burden.
  * Prevents positive/neutral seller handover clauses (e.g. "매도인 명도 조건 - 현재 임차인 명도 협의 중 및 완료 상태")
  * from being misclassified as "전층 명도 미합의".
  */
 export function hasExplicitNegativeEvictionInMemo(memo: string): boolean {
   const text = String(memo || '');
-  return /(?:명도[^\n,.]{0,20}(?:미합의|합의\s*전|미협의|협의\s*안\s*됨|미확정|소송|불가|아직\s*안\s*끝|매수[인자]\s*(?:부담|책임))|매수[인자]\s*명도\s*(?:책임|부담)|잔금일\s*전체\s*입주\s*불가|전\s*층\s*사용\s*미확정)/.test(
-    text,
+  return (
+    hasExplicitUnagreedEvictionInMemo(text) ||
+    /(?:명도[^\n,.]{0,20}소송|명도\s*소송)/.test(text)
   );
 }
 
@@ -286,32 +298,45 @@ export function applyLlmMemoFactsToDealCard(params: {
   if (llmFacts.vacancies.length > 0) {
     const hasAnyPartial = llmFacts.vacancies.some((v) => v.scope === 'partial_floor');
     const hasFullFloor = llmFacts.vacancies.some((v) => v.scope === 'full_floor');
-    if (hasFullFloor && !hasAnyPartial && !/(?:일부|절반|부분|후면|전면)/.test(memo)) {
+    if (hasFullFloor && !hasAnyPartial && !/(?:일부|절반|반만|부분|후면|전면)/.test(memo)) {
       for (let i = 0; i < 3; i++) {
         pts[i] = pts[i].replace(/일부\s*공실/g, '공실');
       }
     }
   }
 
+  const hasPermitUnconfirmedInMemo =
+    /(?:인허가\s*(?:미확정|미정|미확인|확인\s*필요)|건축\s*허가\s*(?:미취득|미승인|안\s*받|취득\s*전|접수\s*전)|건축\s*심의\s*접수\s*전)/.test(
+      memo,
+    );
   const needsDemolition =
     llmFacts.constraints.demolitionPlanned || llmFacts.constraints.demolitionUnconfirmed;
-  if (needsDemolition && !pts.some((p) => /철거/.test(p))) {
-    const demoText = llmFacts.constraints.demolitionUnconfirmed
-      ? '명도·철거 일정 미확정'
-      : '기존 건물 철거 예정·신축 용이';
-    const replaceIdx = findLastReplaceableSlot(pts, /보증금|월세|전세|공실/);
+  if (needsDemolition && !pts.some((p) => /철거|인허가|건축허가/.test(p))) {
+    const demoText =
+      llmFacts.constraints.demolitionUnconfirmed || hasPermitUnconfirmedInMemo
+        ? hasPermitUnconfirmedInMemo
+          ? '건축허가 취득 전·인허가 확인'
+          : '명도·철거 일정 미확정'
+        : '기존 건물 철거 예정·신축 검토';
+    const replaceIdx = findLastReplaceableSlot(
+      pts,
+      /보증금|월세|전세|공실|허가|인허가|건축심의|위반|명도|소송/,
+    );
     pts[replaceIdx] = repairDealCardLine(demoText);
   }
   const hasTier3EvictionDealNote =
     next.dealNoteCode === 'eviction_unagreed' || next.dealNoteCode === 'eviction_lawsuit';
   if (
     llmFacts.constraints.evictionUnagreed &&
-    hasExplicitNegativeEvictionInMemo(memo) &&
+    hasExplicitUnagreedEvictionInMemo(memo) &&
     !hasTier3EvictionDealNote &&
     !pts.some((p) => /명도/.test(p))
   ) {
     const evictText = '전층 명도 미합의·입주 협의';
-    const replaceIdx = findLastReplaceableSlot(pts, /보증금|월세|철거|공실/);
+    const replaceIdx = findLastReplaceableSlot(
+      pts,
+      /보증금|월세|철거|공실|허가|인허가|위반|소송/,
+    );
     pts[replaceIdx] = repairDealCardLine(evictText);
   } else if (
     hasSellerResponsibleHandoverInMemo(memo) &&

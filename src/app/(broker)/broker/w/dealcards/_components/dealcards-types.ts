@@ -384,6 +384,7 @@ export function hasCustomerVisibleCard4Diff(
   for (let i = 0; i < 3; i++) {
     if (cleanStr(pPts[i]) !== cleanStr(dPts[i])) return true;
   }
+  if (cleanStr(publishedCard4.dealNote) !== cleanStr(draftCard4.dealNote)) return true;
   const pPol = publishedCard4.disclosurePolicy;
   const dPol = draftCard4.disclosurePolicy;
   if (pPol || dPol) {

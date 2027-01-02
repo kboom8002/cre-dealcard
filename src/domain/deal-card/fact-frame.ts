@@ -10,6 +10,7 @@
 import type { DealCardPointAxis, DealCardPosture } from '@/lib/deal-card/card4-schema';
 import {
   hasExplicitNegativeEvictionInMemo,
+  hasExplicitUnagreedEvictionInMemo,
   hasSellerResponsibleHandoverInMemo,
   isCompletionYearNewBuildOnlyMemo,
 } from '@/lib/deal-card/llm-memo-facts-reconciler';
@@ -372,11 +373,11 @@ export function resolveTier3DealNoteAndNotices(params: {
     });
   }
 
-  // 2) 명시적 전층 명도 미합의 (매도인 책임 명도 진행 중인 경우는 절대 Tier-3 아님!)
+  // 2) 명시적 전층 명도 미합의 (매도인 책임 명도 진행 중인 경우나 단독 부분 소송만 있는 경우는 절대 오탐 금지!)
   const isSellerHandover = hasSellerResponsibleHandoverInMemo(text);
-  const isExplicitNegEviction = hasExplicitNegativeEvictionInMemo(text);
+  const isExplicitUnagreedEviction = hasExplicitUnagreedEvictionInMemo(text);
   if (
-    isExplicitNegEviction &&
+    isExplicitUnagreedEviction &&
     !isSellerHandover &&
     (params.posture === 'owner_occupied' || params.posture === 'value_add')
   ) {
@@ -399,10 +400,12 @@ export function resolveTier3DealNoteAndNotices(params: {
     });
   }
 
-  // 4) 건축허가 미취득 신축부지
+  // 4) 건축허가 미취득 / 신축 인허가 미확정 부지
   if (
     params.posture === 'value_add' &&
-    /건축\s*허가\s*(?:미취득|미승인|안\s*받|취득\s*전|접수\s*전)|건축\s*심의\s*접수\s*전/.test(text)
+    /건축\s*허가\s*(?:미취득|미승인|안\s*받|취득\s*전|접수\s*전)|건축\s*심의\s*접수\s*전|신축\s*인허가\s*(?:미확정|미정|미확인|확인\s*필요)|인허가\s*(?:미확정|미정)/.test(
+      text,
+    )
   ) {
     notes.push({
       code: 'permit_pending',
@@ -512,6 +515,13 @@ export function validateFourTruthMarkers(
   }
   if (/(?:수익\s*보장|고수익\s*확정|확정\s*고수익)/.test(s)) {
     violations.push('MODALITY_OVERCLAIM: 미래 수익 보장/확정 과장 금지');
+  }
+  const hasPermitUnconfirmed =
+    /건축\s*허가\s*(?:미취득|미승인|안\s*받|취득\s*전|접수\s*전)|건축\s*심의\s*접수\s*전|인허가\s*(?:미확정|미정|미확인)/.test(
+      memoText,
+    );
+  if (hasPermitUnconfirmed && /신축\s*용이|즉시\s*신축|신축\s*확정/.test(s)) {
+    violations.push('PERMIT_OVERCLAIM: 건축허가·인허가 미확정 매물에 신축 용이/확정 표기 금지');
   }
 
   // 4) 주체(Actor) 위반: 명도 주체 모호화

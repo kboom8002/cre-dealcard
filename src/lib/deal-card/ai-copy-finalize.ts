@@ -103,11 +103,21 @@ export function finalizeDealCardCopyLine(
       : opts.factContext;
 
   const { cleaned, stripped } = stripUngroundedNumbers(text, augmentedFactContext);
+  if (!cleaned) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
   let line = compressBrokerSalesLine(
     humanizeSeniorBrokerTone(
-      rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned || ''])[0] || ''),
+      rewriteDealCardBlindPlaceholders(cleanBlindPoints([cleaned])[0] || ''),
     ),
   ).text;
+  // Claude T1-07 / T1-11 (R8): Reject orphan unit fragments ("원대 임대료") and banned foreign jargon ("앵커")
+  if (
+    /(?:^|[\s·,(])(?:원대|만원대|천만원대|억대|억원대|평대)(?=[\s·,)]|$)/.test(line) ||
+    /앵커/.test(line)
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
   const isGuOrZoneLevel =
     /^(?:도심권|강남권|여의도권|(?:중|서|동|남|북)구|[가-힣]{2,5}구)$/.test(
       effectiveRegion,

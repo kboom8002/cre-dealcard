@@ -821,7 +821,13 @@ export async function POST(req: NextRequest) {
         n.code.startsWith('extra_tier3_'),
       );
       if (isPureLegalDealNote) {
-        const nextPts: [string, string, string] = [pts[0], pts[1], pts[2]];
+        // Wave 12A (T1-09/T1-05 R8): Keep pure legal eviction in dealNote, while STILL preserving
+        // posture-critical financial/zoning/vacancy constraints (monthly rent, deposit/jeonse, zoning/road).
+        const nextPts: [string, string, string] = ensureMemoLeaseConstraintsInPoints(
+          factBookMemoText,
+          [pts[0], pts[1], pts[2]],
+          { posture: effectivePosture, skipEvictionConstraint: true },
+        );
         const extraLegalNotice = extraTier3Notices.find(
           (n) =>
             n.code !== 'extra_tier3_rent_free' && n.code !== 'extra_tier3_jeonse_mixed',
