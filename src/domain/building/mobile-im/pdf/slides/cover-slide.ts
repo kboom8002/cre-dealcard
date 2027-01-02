@@ -88,12 +88,25 @@ export function renderCoverSlide(
     if (yieldMetric?.value) {
       items.push({ label: String(yieldMetric.label || '수익률').trim(), value: String(yieldMetric.value).trim() });
     }
+    const docBodyForCover = deck.input?.doc?.body as Record<string, any> | undefined;
+    const coverEnrich =
+      (docBodyForCover?.enrichment as Record<string, any> | undefined) ??
+      ((deck.input as any)?.enrichment as Record<string, any> | undefined);
+    const hasVerifiedCoverLedger = Boolean(
+      coverEnrich?.buildingRegister ||
+        (coverEnrich?.landUsePlan && !coverEnrich?.landUsePlan?._isFallback) ||
+        deck.dataMap?.['land']?.hasVerifiedLandLedger === true ||
+        docBodyForCover?.ssot_summary?.building_register_source === 'public_api',
+    );
     if (isBlindCover) {
       items.push({ label: '공개 범위', value: '동 단위 비공개' });
       items.push({ label: '열람 안내', value: 'NDA 체결 후 제공' });
     } else {
       items.push({ label: '공개 범위', value: '상세 공개 (승인 고객용)' });
-      items.push({ label: '안내 기준', value: '공적장부·임대차 기준' });
+      items.push({
+        label: '안내 기준',
+        value: hasVerifiedCoverLedger ? '공적장부·임대차 기준' : '중개사 제공 · 공적장부 확인 전',
+      });
     }
     return items.slice(0, 4);
   })();
@@ -101,7 +114,7 @@ export function renderCoverSlide(
   const coverPanelSubTag = isBlindCover ? 'CONFIDENTIAL' : 'APPROVED CLIENT COPY';
   const coverPanelFootnote = isBlindCover
     ? '※ 정확한 지번·외관 사진·임차인 명부 및 공적장부 원문은 비밀유지계약(NDA) 체결 후 담당 중개사가 안내합니다.'
-    : '※ 본 자료는 승인된 매수 검토 고객용 상세 매각 제안서이며, 외관·현장 사진은 등록 후 자동 반영됩니다.';
+    : '※ 본 자료는 승인된 매수 검토 고객용 상세 매각 제안서이며, 외관·현장 사진은 미등록 상태입니다(현장 확인).';
   const mediaPane = coverImg
     ? `<div class="cover-media">
         <img src="${esc(coverImg)}" alt="${esc(mainTitle)}" />

@@ -1438,8 +1438,10 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       });
     } else {
       const fallbackDensityLabel = d.ordinanceReference?.referenceLabel && !d.blindDensityLabel
-        ? `※ ${String(d.ordinanceReference.referenceLabel)}  |  토지이음 원장 대조`
-        : '공적장부 열람 및 경계 기준  |  토지이음(eum.go.kr) 원장 대조';
+        ? `※ ${String(d.ordinanceReference.referenceLabel)}  |  ${d.hasVerifiedLandLedger === false ? '공적장부 확인 전' : '토지이음 원장 대조'}`
+        : d.hasVerifiedLandLedger === false
+          ? '공적장부 확인 전  |  실사 시 토지이용계획확인서 원문 대조'
+          : '공적장부 열람 및 경계 기준  |  토지이음(eum.go.kr) 원장 대조';
       s.addText(fallbackDensityLabel, {
         x: leftX + 0.16,
         y: densityY,

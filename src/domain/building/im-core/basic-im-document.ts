@@ -353,7 +353,7 @@ export function buildBasicImDocument(
       roadConditions: facts.land.roadConditions,
       transportAccessibility: facts.stationWalkNote
         ? `${facts.stationWalkNote} 역세권 입지`
-        : '대중교통 이용권 입지',
+        : '대중교통 확인 전 · 현장 실사 시 확인',
       poiList: locationPoiByPosture,
     },
   };

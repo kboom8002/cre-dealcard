@@ -150,9 +150,12 @@ export function stackingAreaSuffix(unit: AreaInputUnit): '㎡' | '평' {
   return areaUnitLabel(unit);
 }
 
-/** 공실 카드 등 압축 표기용 — 정수 반올림 + 단위 ('523㎡' / '158평'). 면적이 없으면 null */
+/** 공실 카드 등 압축 표기용 — 소수점 유지(예: '304.13㎡', 정수는 정수) + 단위. 면적이 없으면 null */
 export function formatLeaseAreaCompact(sqm: number | null | undefined, unit: AreaInputUnit): string | null {
   const v = leaseAreaInUnit(sqm, unit);
   if (v == null) return null;
-  return `${Math.round(v).toLocaleString('en-US')}${areaUnitLabel(unit)}`;
+  const formatted = Number.isInteger(v)
+    ? v.toLocaleString('en-US')
+    : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${formatted}${areaUnitLabel(unit)}`;
 }

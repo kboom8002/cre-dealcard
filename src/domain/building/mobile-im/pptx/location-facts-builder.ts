@@ -161,14 +161,17 @@ export function computeLocationFourGrades(params: {
     roadSafeDisplay,
     arterialSummary ? arterialSummary.replace(/\s*진입\s*용이$/, '') : icSpotName || '',
   ].filter(Boolean);
-  const transitBasis = transitParts.slice(0, 2).join(' · ') || '간선도로·버스 연계';
+  const transitBasis = transitParts.slice(0, 2).join(' · ') || '도로·교통 여건 현장 확인';
   const roadSafe = roadSafeRaw;
   const widthMatch = roadSafe.match(/(\d+(?:\.\d+)?)\s*m/i);
   const roadWidthM = widthMatch ? Number(widthMatch[1]) : 0;
   const isNarrowRoad = /(?:세로한면|소로한면|맹지)/.test(roadSafe);
   const hasHighGradeRoad =
     roadWidthM >= 20 || /각지|양면|왕복\s*[4-9]차선|대로변/.test(roadSafe);
-  if (isNarrowRoad && !hasHighGradeRoad) {
+  if (transitParts.length === 0 && !primarySt) {
+    // ChatGPT T2-07 & Claude T2-01: Do not emit ungrounded "간선도로·버스 연계 보통(●●○○)" when zero transit/road facts exist.
+    transitAuto = '확인 필요';
+  } else if (isNarrowRoad && !hasHighGradeRoad) {
     // 좁은 소로·세로한면 접면 필지는 복수 역세권이라도 도로·광역망 등급을 '우수'로 과대 평가하지 않음
     transitAuto = lineCount >= 2 || walkableStations.length >= 2 ? '양호' : '보통';
   } else if (

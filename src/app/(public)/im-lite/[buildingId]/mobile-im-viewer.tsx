@@ -1279,7 +1279,7 @@ export function MobileIMViewer({
   const locationTransport =
     memoTransportNote ||
     locationSec?.data?.transportAccessibility ||
-    `${basicDoc.facts.address} 핵심 권역 내 위치하여 대중교통 및 주요 간선도로 접근성이 우수합니다.`;
+    "대중교통 확인 전 · 현장 실사 시 확인";
   const locationRoad =
     locationSec?.data?.roadConditions || basicDoc.facts.land.roadConditions;
   const locationPoiList: string[] = Array.isArray(locationSec?.data?.poiList)

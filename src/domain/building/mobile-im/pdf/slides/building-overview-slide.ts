@@ -86,7 +86,7 @@ export function renderBuildingOverviewSlide(
           ${
             photoUri
               ? `<img src="${esc(photoUri)}" alt="${esc(data.photoCaption || '건물 외관')}" />`
-              : `<div class="photo-empty">외관 사진 등록 대기 (실사 시 별도 제공)</div>`
+              : `<div class="photo-empty">외관 사진 미등록 (현장 확인)</div>`
           }
           ${photoUri ? `<div class="photo-cap">${esc(data.photoCaption || '건물 외관')}</div>` : ''}
         </div>

@@ -154,8 +154,16 @@ export function bindBrokerExtrasLandAndRentRoll(
       const isV25Land = layoutCtx.isV25;
       (dataMap['land'] as any).isV25 = isV25Land;
       const isSyntheticLand = resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandSource;
+      const hasVerifiedLandLedger = Boolean(
+        (enrichment?.landUsePlan && !enrichment.landUsePlan._isFallback) ||
+          enrichment?.hasCadastralMap ||
+          input.doc.body?.ssot_summary?.building_register_source === 'public_api',
+      );
+      (dataMap['land'] as any).hasVerifiedLandLedger = hasVerifiedLandLedger;
       if (isV25Land && isSyntheticLand && !enrichment?.hasCadastralMap) {
         (dataMap['land'] as any).source = SYNTHETIC_LAND_SOURCE_LABEL;
+      } else if (!hasVerifiedLandLedger) {
+        (dataMap['land'] as any).source = '출처: 중개사 제공 · 공적장부 확인 전';
       }
     }
     // 면적 행 표기 정밀도 통일: 평→㎡ 환산 잔여 소수(3,842.644㎡)는 소수 1자리로 (표시 전용, 값 불변)
