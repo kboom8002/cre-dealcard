@@ -229,6 +229,7 @@ export async function POST(req: NextRequest) {
     llm: llmImMemo,
     regexExtracted: regexMemoExtracted,
     regexLeases: regexMemoLeases,
+    memoText,
   });
   const memoExtracted = {
     ...regexMemoExtracted,

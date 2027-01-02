@@ -122,12 +122,60 @@ export function normalizeMemoFloorLabel(raw: string): string {
 export type RentFreeRecurrence = 'annual' | 'first_year' | 'one_time' | 'unspecified';
 export type RentFreeStage = 'contracted' | 'proposed';
 
+function estimateRemainingMonthsUntilEndDate(
+  endDateLabel: string,
+  referenceDate: Date = new Date(),
+): number | undefined {
+  const s = String(endDateLabel || '').trim();
+  if (!s) return undefined;
+  const isoM = s.match(/((?:20)?\d{2})\s*[-./년]\s*(\d{1,2})\s*(?:[-./월]\s*(\d{1,2})|월\s*(말|초|중순))?/);
+  let targetYear = referenceDate.getFullYear();
+  let targetMonth = 0;
+  let targetDay = 28;
+  if (isoM) {
+    const rawYr = parseInt(isoM[1], 10);
+    targetYear = rawYr < 100 ? 2000 + rawYr : rawYr;
+    targetMonth = parseInt(isoM[2], 10);
+    if (isoM[3]) {
+      targetDay = parseInt(isoM[3], 10);
+    } else if (isoM[4] === '초') {
+      targetDay = 10;
+    } else if (isoM[4] === '중순') {
+      targetDay = 15;
+    } else {
+      targetDay = new Date(targetYear, targetMonth, 0).getDate();
+    }
+  } else {
+    const mdM = s.match(/(\d{1,2})\s*월\s*(?:(\d{1,2})\s*일|(말|초|중순))?/);
+    if (!mdM) return undefined;
+    targetMonth = parseInt(mdM[1], 10);
+    if (targetMonth < referenceDate.getMonth() + 1) {
+      targetYear += 1;
+    }
+    targetDay = mdM[2]
+      ? parseInt(mdM[2], 10)
+      : mdM[3] === '초'
+        ? 10
+        : mdM[3] === '중순'
+          ? 15
+          : new Date(targetYear, targetMonth, 0).getDate();
+  }
+  if (!Number.isFinite(targetMonth) || targetMonth < 1 || targetMonth > 12) return undefined;
+  const endMs = Date.UTC(targetYear, targetMonth - 1, Math.min(31, Math.max(1, targetDay)));
+  const refMs = Date.UTC(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const diffDays = Math.ceil((endMs - refMs) / 86_400_000);
+  if (diffDays <= 0) return 1;
+  const months = Math.max(1, Math.min(12, Math.round(diffDays / 30)));
+  return months;
+}
+
 export function extractRentFreeDetail(clause: string, memoHasRentFree = false): {
   months?: number;
   endDateLabel?: string;
   isOneTime?: boolean;
   recurrence?: RentFreeRecurrence;
   stage?: RentFreeStage;
+  isInferredFromEndDate?: boolean;
 } {
   if (/(?:렌트\s*프리|무상\s*임대)\s*(?:없|제외|아님|불가|미적용)/.test(clause)) {
     return {};
@@ -135,24 +183,34 @@ export function extractRentFreeDetail(clause: string, memoHasRentFree = false): 
   const isProposed =
     /(?:신규\s*임차|입점\s*시|임차인\s*모집|공실[^.\n]{0,20}협의|조건\s*협의\s*중|제시\s*중)/.test(clause);
   const stage: RentFreeStage = isProposed ? 'proposed' : 'contracted';
-  const endDateM = clause.match(
-    /(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*\))?/,
-  );
+  const endDateM =
+    clause.match(
+      /(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*\))?/,
+    ) ||
+    clause.match(
+      /(?:\(\s*)?((?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2})\s*(?:까지|종료)(?:\s*\))?/,
+    );
 
   let m = clause.match(
-    /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:최초|첫해|입주\s*첫해|매년|연)?\s*(\d+(?:\.\d+)?)\s*개월|(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i,
+    /(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:최초|첫해|입주\s*첫해|일회성|1회성|매년|연)?\s*(\d+(?:\.\d+)?)\s*개월|(?:(?:최초|첫해|입주\s*첫해|일회성|1회성|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|면제|rent[\s-]*free|\bR\/?F\b)/i,
   );
   if (!m && memoHasRentFree) {
-    m = clause.match(/(?:최초|첫해|입주\s*첫해|매년|연)\s*(\d+(?:\.\d+)?)\s*개월/);
+    m = clause.match(/(?:최초|첫해|입주\s*첫해|일회성|1회성|매년|연)\s*(\d+(?:\.\d+)?)\s*개월/);
   }
-  const hasRfKeyword = /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i.test(clause);
+  const hasRfKeyword = /(?:렌트\s*프리|무상\s*임대|임대료\s*면제|면제|rent[\s-]*free|\bR\/?F\b)/i.test(clause);
+  const normalizedEndDate = endDateM?.[1]
+    ? endDateM[1].replace(/\s+/g, ' ').trim().replace(/(?<!까지)$/, (s) => (/\d{1,2}$/.test(endDateM[1]) ? '까지' : s))
+    : undefined;
   if (!m) {
-    if (hasRfKeyword && endDateM?.[1]) {
+    if (hasRfKeyword && normalizedEndDate) {
+      const inferredMonths = estimateRemainingMonthsUntilEndDate(normalizedEndDate);
       return {
-        endDateLabel: endDateM[1].replace(/\s+/g, ' ').trim(),
+        ...(inferredMonths ? { months: inferredMonths } : {}),
+        endDateLabel: normalizedEndDate,
         isOneTime: true,
         recurrence: 'one_time',
         stage,
+        isInferredFromEndDate: true,
       };
     }
     return {};
@@ -160,7 +218,7 @@ export function extractRentFreeDetail(clause: string, memoHasRentFree = false): 
   const val = parseFloat(m[1] || m[2] || '0');
   if (!Number.isFinite(val) || val <= 0 || val > 36) return {};
   const isFirstYear = /최초|첫해|입주\s*첫해|입주\s*초기|초기\s*무상/.test(clause);
-  const isExplicitOneTime = /일회성|1회성/.test(clause) || Boolean(endDateM);
+  const isExplicitOneTime = /일회성|1회성|1회/.test(clause) || Boolean(normalizedEndDate);
   const isAnnual = !isFirstYear && !isExplicitOneTime && /매년|(?:^|[\s(·,/])연\s*\d/.test(clause);
   const recurrence: RentFreeRecurrence = isAnnual
     ? 'annual'
@@ -172,7 +230,7 @@ export function extractRentFreeDetail(clause: string, memoHasRentFree = false): 
   const hasOneTimeHint = recurrence === 'first_year' || recurrence === 'one_time';
   return {
     months: val,
-    ...(endDateM?.[1] ? { endDateLabel: endDateM[1].replace(/\s+/g, ' ').trim() } : {}),
+    ...(normalizedEndDate ? { endDateLabel: normalizedEndDate } : {}),
     ...(hasOneTimeHint ? { isOneTime: true } : {}),
     recurrence,
     stage,
@@ -185,12 +243,18 @@ function formatRentFreeNote(
   isOneTime?: boolean,
   recurrence?: RentFreeRecurrence,
   stage?: RentFreeStage,
+  isInferredFromEndDate?: boolean,
 ): string {
   if (stage === 'proposed') {
     return months ? `신규 임차 시 렌트프리 ${months}개월 협의 중` : '신규 임차 시 렌트프리 협의 중';
   }
+  if (isInferredFromEndDate && endDateLabel) {
+    return months
+      ? `렌트프리 ${endDateLabel}(1회 · 약 ${months}개월)`
+      : `렌트프리 ${endDateLabel}(1회)`;
+  }
   if (!months && endDateLabel) {
-    return `렌트프리(${endDateLabel} · 기간 확인 필요)`;
+    return `렌트프리(${endDateLabel} · 1회)`;
   }
   if (!months) return '렌트프리 조건 확인';
   if (endDateLabel) {
@@ -379,7 +443,13 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
         const prev = i > 0 ? line[i - 1] : '';
         const rest = line.slice(i + 1);
         const isThousands = /\d/.test(prev) && /^\d{3}(?:\D|$)/.test(rest);
-        if (!isThousands) {
+        // Claude T2-01 (R7 P0): Never split a floor lease clause from its trailing rent-free / mgmt / expiry modifier
+        // e.g. "3층 … 월 420만, 렌트프리 2027년 3월 31일까지 1회성"
+        const isInlineModifierAfterComma =
+          /^\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|R\/?F|관리비|별도\s*관리비|만기|계약\s*만기|1회성|일회성|매년|첫해)/i.test(
+            rest,
+          ) && !/^\s*(?:B\d+|지하\s*\d+|\d+\s*층|\d+\s*F)/i.test(rest);
+        if (!isThousands && !isInlineModifierAfterComma) {
           if (buf.trim()) clauses.push(buf.trim());
           buf = '';
           continue;
@@ -444,6 +514,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
               rfDetail.isOneTime,
               rfDetail.recurrence,
               rfDetail.stage,
+              rfDetail.isInferredFromEndDate,
             ),
           );
         }
@@ -599,11 +670,19 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
             depositInputState: 'missing',
             monthlyRentInputState: 'entered',
             leaseExpiry: '',
-            ...(rfDetail.months ? { rentFreeMonths: rfDetail.months } : {}),
+            ...(rfDetail.months && rfDetail.stage !== 'proposed' ? { rentFreeMonths: rfDetail.months } : {}),
             status: 'occupied',
-            note: rfDetail.months
-              ? formatRentFreeNote(rfDetail.months, rfDetail.endDateLabel, rfDetail.isOneTime)
-              : '메모 입력 기준',
+            note:
+              rfDetail.months || rfDetail.endDateLabel
+                ? formatRentFreeNote(
+                    rfDetail.months,
+                    rfDetail.endDateLabel,
+                    rfDetail.isOneTime,
+                    rfDetail.recurrence,
+                    rfDetail.stage,
+                    rfDetail.isInferredFromEndDate,
+                  )
+                : '메모 입력 기준',
           });
           continue;
         }

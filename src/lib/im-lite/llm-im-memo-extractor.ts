@@ -10,7 +10,10 @@
 import { z } from 'zod';
 import { callLLM } from '@/ai/llm-client';
 import { getModel } from '@/ai/model-selector';
-import type { ParsedMemoLeaseSummary } from '@/lib/rent-roll/memo-rent-roll-parser';
+import {
+  extractRentFreeDetail,
+  type ParsedMemoLeaseSummary,
+} from '@/lib/rent-roll/memo-rent-roll-parser';
 import type { RentRollRowItem, RentRollStatus } from '@/lib/rent-roll/tsv-parser';
 import type { extractMemoExactAddressAndPrice } from '@/lib/deal-card/memo-pairing';
 
@@ -178,7 +181,7 @@ const IM_MEMO_SYSTEM_PROMPT = [
   '규칙:',
   '1) 다필지: 각 필지의 개별 areaSqm을 절대 합계로 덮어쓰지 말고 필지별로 분리 보존할 것. 합계는 totalLandAreaSqm에 별도 기재.',
   '2) 미확인 값 보호: 지상 총 층수·지하층 유무·주차·승강기·준공연도 등이 미확인이거나 미기재면 반드시 null로 둘 것 (0으로 채우지 말 것!).',
-  '3) 임대차 행: floor는 "B1", "1F", "2F", "2F~3F" 형식. tenant_name에서 평수("81평")와 한국어 조사("이/가/은/는/에게/에서/과는")를 반드시 제거할 것.',
+  '3) 임대차 행: floor는 "B1", "1F", "2F", "2F~3F" 형식. tenant_name에서 평수("81평")와 한국어 조사("이/가/은/는/에게/에서/과는")만 제거하되, "포레결짐", "어라운드결카페", "모아린결디자인" 같은 복합 상호의 끝 업종 음절을 절대 잘라내지 말고 상호 전체를 그대로 tenant_name에 보존하고 업종만 tenant_type에 별도 기재할 것.',
   '4) 점유 상태(lease_state):',
   '   - "임대중": 월세 계약 중',
   '   - "전세": 전세 보증금 계약 (rent_manwon: 0, is_vacant: false)',
@@ -188,7 +191,7 @@ const IM_MEMO_SYSTEM_PROMPT = [
   '   - 보증금이나 월세 중 원문에 기재되지 않은 항목은 0이 아니라 반드시 null로 둘 것(명시적 "보증금 0원"이나 전세의 월세만 0 기재).',
   '5) 금액 단위는 만원(1억=10000). 매매가 만원 단위 엄수: 128억 = 1280000, 142억 = 1420000 (0 누락 금지!). 면적이 평이면 ×3.305785로 ㎡ 환산해 소수 둘째 자리까지 기재.',
   '6) 개별 층 계약이 1건 이상 있으면 "전층 합계"·"확인분 합계"·"건물 전체" 같은 집계행은 floorLeases에 절대 넣지 말 것! 별도 관리비가 있으면 mgmt_fee_manwon(만원)에 기재.',
-  '7) 렌트프리: rent_free_months(개월), rent_free_recurrence("annual"|"first_year"|"one_time"|"unspecified"), rent_free_end_date("2월 말까지" 등 원문).',
+  '7) 렌트프리: rent_free_months(개월), rent_free_recurrence("annual"|"first_year"|"one_time"|"unspecified"), rent_free_end_date("2027년 3월 31일까지", "2027-02-28까지", "2월 말까지" 등 원문). "렌트프리 YYYY년 M월 D일까지 1회성"처럼 개월 수 없이 종료일만 있어도 반드시 rent_free_end_date와 rent_free_recurrence="one_time"을 보존할 것.',
   '8) "2009년 준공", "주차 3대", "매매가 80억" 같은 건물 전체 정보는 절대 임대차 행 tenant_name/floor에 섞지 말 것.',
 ].join('\n');
 
@@ -363,8 +366,9 @@ export function reconcileImMemoLlmWithRegex(params: {
   llm: LlmImMemoExtraction | null;
   regexExtracted: ReturnType<typeof extractMemoExactAddressAndPrice>;
   regexLeases: ParsedMemoLeaseSummary;
+  memoText?: string;
 }): ReconciledImMemoExtraction {
-  const { llm, regexExtracted, regexLeases } = params;
+  const { llm, regexExtracted, regexLeases, memoText = '' } = params;
 
   const stripSummaryWhenPhysicalExists = (rows: RentRollRowItem[]): RentRollRowItem[] => {
     const physical = rows.filter((r) => !isSummaryRentRollRow(r));
@@ -423,47 +427,98 @@ export function reconcileImMemoLlmWithRegex(params: {
       ? llm.totalLandAreaSqm
       : parcelAreaSum ?? regexExtracted.landAreaSqm;
 
-  // 2) Floor leases — LLM primary + append any explicit regex-caught floor missed by LLM
+  // 2) Floor leases — LLM primary + deterministic brand-restoration & rent-free reconciliation with regex
+  const regexByFloor = new Map<string, RentRollRowItem>();
+  for (const rx of regexLeases.rows) {
+    const k = normalizeFloorKey(rx.floor);
+    if (k && !regexByFloor.has(k)) regexByFloor.set(k, rx);
+  }
+  const restoreFullMemoBrandName = (
+    shortName: string | undefined,
+    rxRow: RentRollRowItem | undefined,
+  ): string | undefined => {
+    const clean = shortName?.trim();
+    if (!clean) return rxRow?.tenantName;
+    if (rxRow?.tenantName && rxRow.tenantName.startsWith(clean) && rxRow.tenantName.length > clean.length) {
+      return rxRow.tenantName;
+    }
+    if (memoText && clean.length >= 2) {
+      const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const fullM = memoText.match(new RegExp(`(?<![가-힣A-Za-z0-9])${escaped}([가-힣A-Za-z0-9]{1,8})(?=(?:에서|에게|이랑|이|가|은|는|의|도|와|과)?(?:[\\s,./()·;\\n]|$))`));
+      if (fullM) {
+        const candidate = `${clean}${fullM[1]}`.replace(/(?:에서|에게|이랑|이|가|은|는|의|도|와|과)$/, '');
+        if (candidate.length > clean.length && candidate.length <= 24) {
+          return candidate;
+        }
+      }
+    }
+    return clean;
+  };
   const convertedLlmRows: RentRollRowItem[] = llm.floorLeases.map((r, idx) => {
+    const floorKey = normalizeFloorKey(r.floor);
+    const rxMatch = regexByFloor.get(floorKey);
     const status =
       r.is_vacant === true && r.lease_state !== '미확인'
         ? 'vacant'
         : mapLeaseStateToStatus(r.lease_state);
     const isProposedRf =
       r.rent_free_stage === 'proposed' || status === 'vacant';
+    const inferredFromEnd =
+      (!r.rent_free_months || r.rent_free_months <= 0) && r.rent_free_end_date
+        ? extractRentFreeDetail(`렌트프리 ${r.rent_free_end_date} 1회성`)
+        : null;
+    const effectiveRfMonths =
+      (r.rent_free_months && r.rent_free_months > 0 ? r.rent_free_months : undefined) ??
+      inferredFromEnd?.months ??
+      (!isProposedRf && rxMatch?.rentFreeMonths && rxMatch.rentFreeMonths > 0 ? rxMatch.rentFreeMonths : undefined);
+    const effectiveRecurrence =
+      r.rent_free_recurrence ??
+      (r.rent_free_end_date ? 'one_time' : inferredFromEnd?.recurrence);
     const rfNote =
-      r.rent_free_months && r.rent_free_months > 0
+      effectiveRfMonths && effectiveRfMonths > 0
         ? isProposedRf
-          ? `신규 임차 시 렌트프리 ${r.rent_free_months}개월 협의 중`
-          : `${
-              r.rent_free_recurrence === 'first_year'
-                ? '첫해 '
-                : r.rent_free_recurrence === 'annual'
-                  ? '매년 '
-                  : ''
-            }렌트프리 ${r.rent_free_months}개월${r.rent_free_end_date ? ` (${r.rent_free_end_date})` : ''}`
-        : undefined;
+          ? `신규 임차 시 렌트프리 ${effectiveRfMonths}개월 협의 중`
+          : r.rent_free_end_date
+            ? `렌트프리 ${effectiveRfMonths}개월(${r.rent_free_end_date} · 첫해 일회성)`
+            : `${
+                effectiveRecurrence === 'first_year' || effectiveRecurrence === 'one_time'
+                  ? '첫해 '
+                  : effectiveRecurrence === 'annual'
+                    ? '매년 '
+                    : ''
+              }렌트프리 ${effectiveRfMonths}개월`
+        : r.rent_free_end_date
+          ? `렌트프리 ${r.rent_free_end_date}(1회)`
+          : rxMatch?.note && /렌트\s*프리|무상\s*임대/.test(rxMatch.note)
+            ? rxMatch.note
+            : undefined;
     const combinedNote =
-      [r.note, rfNote && !r.note?.includes('렌트프리') ? rfNote : undefined]
+      [
+        r.note,
+        rfNote && !/렌트\s*프리|무상\s*임대/.test(r.note || '') ? rfNote : undefined,
+        rxMatch?.note && /관리비\s*별도/.test(rxMatch.note) && !/관리비/.test(r.note || '')
+          ? '관리비 별도(미확인)'
+          : undefined,
+      ]
         .filter(Boolean)
         .join(' · ') || undefined;
-    const cleanUse =
-      status === 'unconfirmed'
-        ? ''
-        : status === 'vacant'
-          ? '공실'
-          : (r.tenant_type || r.tenant_name || (status === 'jeonse' ? '전세' : '임대 중')).trim();
     const cleanTenant =
       status === 'unconfirmed'
         ? undefined
         : status === 'vacant'
           ? undefined
-          : r.tenant_name?.trim() || undefined;
+          : restoreFullMemoBrandName(r.tenant_name, rxMatch);
+    const cleanUse =
+      status === 'unconfirmed'
+        ? ''
+        : status === 'vacant'
+          ? '공실'
+          : (r.tenant_type || cleanTenant || (status === 'jeonse' ? '전세' : '임대 중')).trim();
     const hasExplicitDep = r.deposit_manwon !== null && r.deposit_manwon !== undefined;
     const hasExplicitRent = r.rent_manwon !== null && r.rent_manwon !== undefined;
     return {
       id: `llm-memo-lease-${idx + 1}`,
-      floor: normalizeFloorKey(r.floor),
+      floor: floorKey,
       unit: '',
       use: cleanUse,
       ...(cleanTenant ? { tenantName: cleanTenant } : {}),
@@ -489,8 +544,8 @@ export function reconcileImMemoLlmWithRegex(params: {
         status === 'unconfirmed' || status === 'vacant' ? 0 : r.mgmt_fee_manwon ?? 0,
       leaseExpiry: r.expiry || '',
       status,
-      ...(r.rent_free_months && r.rent_free_months > 0 && !isProposedRf
-        ? { rentFreeMonths: r.rent_free_months }
+      ...(effectiveRfMonths && effectiveRfMonths > 0 && !isProposedRf
+        ? { rentFreeMonths: effectiveRfMonths }
         : {}),
       ...(combinedNote ? { note: combinedNote } : {}),
     };

@@ -724,8 +724,11 @@ export interface RentFreeEffectiveYieldSummary {
   maxRentFreeMonths: number;
   nominalAnnualRentKrw: number;
   effectiveAnnualRentKrw: number;
+  steadyStateAnnualRentKrw: number;
   nominalYieldNetOfDeposit: number | null;
   effectiveYieldNetOfDeposit: number | null;
+  steadyStateYieldNetOfDeposit: number | null;
+  hasMixedRecurrence: boolean;
   recurrence: 'annual' | 'first_year' | 'one_time' | 'unspecified';
   isOneTimeOrFirstYear: boolean;
   endDateLabel?: string;
@@ -734,7 +737,7 @@ export interface RentFreeEffectiveYieldSummary {
 
 /**
  * Computes annual effective cash yield when one or more lease rows grant
- * rent-free months (preserving recurrence: annual vs first_year/one_time vs unspecified).
+ * rent-free months (preserving recurrence: annual vs first_year/one_time vs mixed Year-2 steady state).
  */
 export function computeRentFreeEffectiveYield(params: {
   floorLeases: unknown;
@@ -749,6 +752,7 @@ export function computeRentFreeEffectiveYield(params: {
   let maxRentFreeMonths = 0;
   let rowNominalSumKrw = 0;
   let rowEffectiveSumKrw = 0;
+  let rowSteadyStateSumKrw = 0;
   let sawAnnual = false;
   let sawFirstYear = false;
   let sawOneTime = false;
@@ -778,31 +782,44 @@ export function computeRentFreeEffectiveYield(params: {
       rfMonths = extractApplicableNoteRentFreeMonths(noteBlob, String(r.floor ?? ''));
     }
     const clampedRf = Math.max(0, Math.min(11, Math.round(rfMonths)));
+    let rowIsOneTime = false;
+    let rowIsAnnual = false;
     if (clampedRf > 0) {
       hasRentFree = true;
       if (clampedRf > maxRentFreeMonths) maxRentFreeMonths = clampedRf;
       const explicitRec = String(r.rentFreeRecurrence ?? r.rent_free_recurrence ?? '').trim();
-      const endM = noteBlob.match(/((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)/);
+      const endM = noteBlob.match(
+        /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/,
+      );
       if (endM?.[1] && !endDateLabel) {
         endDateLabel = endM[1].replace(/\s+/g, ' ').trim();
       }
       if (explicitRec === 'first_year' || /최초|첫해|입주\s*첫해|초기\s*무상/.test(noteBlob)) {
         sawFirstYear = true;
-      } else if (explicitRec === 'one_time' || /일회성|1회성/.test(noteBlob) || Boolean(endM)) {
+        rowIsOneTime = true;
+      } else if (explicitRec === 'one_time' || /일회성|1회성|1회/.test(noteBlob) || Boolean(endM)) {
         sawOneTime = true;
+        rowIsOneTime = true;
       } else if (explicitRec === 'annual' || /매년|(?:^|[\s(·,/])연\s*\d/.test(noteBlob)) {
         sawAnnual = true;
+        rowIsAnnual = true;
       }
     }
     const monthlyKrw = rentMan * 10_000;
     rowNominalSumKrw += monthlyKrw * 12;
     rowEffectiveSumKrw += monthlyKrw * (12 - clampedRf);
+    rowSteadyStateSumKrw +=
+      rowIsOneTime && !rowIsAnnual
+        ? monthlyKrw * 12
+        : monthlyKrw * (12 - clampedRf);
   }
 
   const nominalAnnualRentKrw =
     rowNominalSumKrw > 0 ? rowNominalSumKrw : Math.max(0, Number(params.nominalAnnualRentKrw) || 0);
   const effectiveAnnualRentKrw = hasRentFree ? rowEffectiveSumKrw : nominalAnnualRentKrw;
+  const steadyStateAnnualRentKrw = hasRentFree ? rowSteadyStateSumKrw : nominalAnnualRentKrw;
   const netInvestKrw = Number(params.askingPriceKrw || 0) - Math.max(0, Number(params.depositKrw || 0));
+  const hasMixedRecurrence = (sawFirstYear || sawOneTime) && sawAnnual;
   const recurrence: RentFreeEffectiveYieldSummary['recurrence'] =
     sawFirstYear
       ? 'first_year'
@@ -811,8 +828,7 @@ export function computeRentFreeEffectiveYield(params: {
         : sawAnnual
           ? 'annual'
           : 'unspecified';
-  const isOneTimeOrFirstYear =
-    (recurrence === 'first_year' || recurrence === 'one_time') && !sawAnnual;
+  const isOneTimeOrFirstYear = sawFirstYear || sawOneTime;
   const yieldRowLabel = isOneTimeOrFirstYear
     ? '첫해 렌트프리 반영 시'
     : '렌트프리 반영 시';
@@ -822,6 +838,7 @@ export function computeRentFreeEffectiveYield(params: {
     maxRentFreeMonths,
     nominalAnnualRentKrw,
     effectiveAnnualRentKrw,
+    steadyStateAnnualRentKrw,
     nominalYieldNetOfDeposit:
       netInvestKrw > 0 && nominalAnnualRentKrw > 0
         ? r2((nominalAnnualRentKrw / netInvestKrw) * 100)
@@ -830,6 +847,11 @@ export function computeRentFreeEffectiveYield(params: {
       hasRentFree && netInvestKrw > 0 && effectiveAnnualRentKrw >= 0
         ? r2((effectiveAnnualRentKrw / netInvestKrw) * 100)
         : null,
+    steadyStateYieldNetOfDeposit:
+      hasRentFree && hasMixedRecurrence && netInvestKrw > 0 && steadyStateAnnualRentKrw >= 0
+        ? r2((steadyStateAnnualRentKrw / netInvestKrw) * 100)
+        : null,
+    hasMixedRecurrence,
     recurrence,
     isOneTimeOrFirstYear,
     ...(endDateLabel ? { endDateLabel } : {}),

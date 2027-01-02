@@ -874,6 +874,11 @@ export interface RentFreeEffectiveYieldSummary {
   effectiveAnnualRentManwon: number;
   nominalYieldPct: number | null;
   effectiveYieldPct: number | null;
+  steadyStateAnnualRentManwon: number;
+  steadyStateYieldPct: number | null;
+  hasMixedRecurrence: boolean;
+  firstYearDeductionManwon: number;
+  steadyStateAnnualDeductionManwon: number;
   recurrence: 'annual' | 'first_year' | 'one_time' | 'unspecified';
   isOneTimeOrFirstYear: boolean;
   endDateLabel?: string;
@@ -884,7 +889,7 @@ const RENT_FREE_MONTHS_NOTE_RE =
   /(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)|(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월/i;
 
 const RF_END_DATE_NOTE_RE =
-  /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)/;
+  /((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지|(?:20)?\d{2}[-.]\d{1,2}[-.]\d{1,2}\s*(?:까지|종료)?)/;
 
 function extractRowRentFreeMonthsPerYear(
   row: RentRollContractRowLike & {
@@ -936,6 +941,7 @@ export function computeRentFreeEffectiveYieldSummary(
   const list = Array.isArray(rows) ? rows : [];
   let nominalAnnualRentManwon = 0;
   let effectiveAnnualRentManwon = 0;
+  let steadyStateAnnualRentManwon = 0;
   let maxRentFreeMonths = 0;
   let hasRentFree = false;
   let sawAnnual = false;
@@ -952,6 +958,8 @@ export function computeRentFreeEffectiveYieldSummary(
         (row as { rent_free_recurrence?: string }).rent_free_recurrence ??
         '',
     ).trim();
+    let rowIsOneTime = false;
+    let rowIsAnnual = false;
     if (rfMonths > 0 || /렌트\s*프리|무상\s*임대|임대료\s*면제/i.test(textHint)) {
       hasRentFree = true;
       if (rfMonths > maxRentFreeMonths) maxRentFreeMonths = rfMonths;
@@ -961,10 +969,13 @@ export function computeRentFreeEffectiveYieldSummary(
       }
       if (explicitRec === 'first_year' || /최초|첫해|입주\s*첫해|초기\s*무상/.test(textHint)) {
         sawFirstYear = true;
-      } else if (explicitRec === 'one_time' || /일회성|1회성/.test(textHint) || Boolean(endM)) {
+        rowIsOneTime = true;
+      } else if (explicitRec === 'one_time' || /일회성|1회성|1회/.test(textHint) || Boolean(endM)) {
         sawOneTime = true;
+        rowIsOneTime = true;
       } else if (explicitRec === 'annual' || /매년|(?:^|[\s(·,/])연\s*\d/.test(textHint)) {
         sawAnnual = true;
+        rowIsAnnual = true;
       }
     }
     if (st === 'vacant' || st === 'unconfirmed' || st === 'merged_contract' || st === 'owner' || st === 'free' || st === 'jeonse') {
@@ -982,6 +993,10 @@ export function computeRentFreeEffectiveYieldSummary(
     if (!Number.isFinite(monthly) || monthly <= 0) continue;
     nominalAnnualRentManwon += monthly * 12;
     effectiveAnnualRentManwon += monthly * Math.max(0, 12 - rfMonths);
+    steadyStateAnnualRentManwon +=
+      rowIsOneTime && !rowIsAnnual
+        ? monthly * 12
+        : monthly * Math.max(0, 12 - rfMonths);
   }
 
   const denom = askingPriceManwon - totalDepositManwon;
@@ -992,6 +1007,11 @@ export function computeRentFreeEffectiveYieldSummary(
   const effectiveYieldPct = canCompute
     ? Math.round(((effectiveAnnualRentManwon / denom) * 100) * 100) / 100
     : null;
+  const hasMixedRecurrence = (sawFirstYear || sawOneTime) && sawAnnual;
+  const steadyStateYieldPct =
+    canCompute && hasMixedRecurrence
+      ? Math.round(((steadyStateAnnualRentManwon / denom) * 100) * 100) / 100
+      : null;
   const recurrence: RentFreeEffectiveYieldSummary['recurrence'] =
     sawFirstYear
       ? 'first_year'
@@ -1000,11 +1020,14 @@ export function computeRentFreeEffectiveYieldSummary(
         : sawAnnual
           ? 'annual'
           : 'unspecified';
-  const isOneTimeOrFirstYear =
-    (recurrence === 'first_year' || recurrence === 'one_time') && !sawAnnual;
+  // ChatGPT T2-01/02 & Claude T2-02 (R7): Whenever ANY row is one-time/first-year (even mixed with annual),
+  // Year 1 yield MUST carry '첫해 렌트프리 반영 시', with Year 2+ steadyStateYieldPct reported separately.
+  const isOneTimeOrFirstYear = sawFirstYear || sawOneTime;
   const yieldRowLabel = isOneTimeOrFirstYear
     ? '첫해 렌트프리 반영 시'
     : '렌트프리 반영 시';
+  const firstYearDeductionManwon = Math.max(0, Math.round((nominalAnnualRentManwon - effectiveAnnualRentManwon) * 100) / 100);
+  const steadyStateAnnualDeductionManwon = Math.max(0, Math.round((nominalAnnualRentManwon - steadyStateAnnualRentManwon) * 100) / 100);
 
   return {
     hasRentFree,
@@ -1013,6 +1036,11 @@ export function computeRentFreeEffectiveYieldSummary(
     effectiveAnnualRentManwon: Math.round(effectiveAnnualRentManwon * 100) / 100,
     nominalYieldPct,
     effectiveYieldPct,
+    steadyStateAnnualRentManwon: Math.round(steadyStateAnnualRentManwon * 100) / 100,
+    steadyStateYieldPct,
+    hasMixedRecurrence,
+    firstYearDeductionManwon,
+    steadyStateAnnualDeductionManwon,
     recurrence,
     isOneTimeOrFirstYear,
     ...(endDateLabel ? { endDateLabel } : {}),
