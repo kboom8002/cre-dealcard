@@ -939,7 +939,7 @@ export function refreshStaleFinancialHighlights<T extends ImHighlightTextShape>(
       const nextHeadline = `보증금 ${depTxt} · 월 임대료 ${rentTxt}`;
       const rfClause =
         rfDed > 0 && rfYield > 0
-          ? `, 연간 렌트프리 ${formatManwonKoBrief(rfDed)} 반영 시 ${rfYield.toFixed(2)}%`
+          ? `, 렌트프리 ${formatManwonKoBrief(rfDed)} 차감 반영 시 ${rfYield.toFixed(2)}%`
           : "";
       const nextBrief =
         netInvTxt && yieldVal > 0

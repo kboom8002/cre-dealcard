@@ -367,6 +367,13 @@ export function buildAuthoritativeImFactSheet(
     '자가사용',
     '자가',
     '임대중',
+    '임대 중',
+    '임차중',
+    '임차 중',
+    '전세',
+    '미확인',
+    '무상임대',
+    '무상',
     '근린생활시설',
     '제1종근린생활시설',
     '제2종근린생활시설',
@@ -381,7 +388,12 @@ export function buildAuthoritativeImFactSheet(
     ...(Array.isArray(input.tenantNames) ? input.tenantNames : []),
   ]
     .map((n) => String(n ?? '').trim())
-    .filter((n) => n.length >= 2 && !genericTenantTokens.has(n));
+    .filter(
+      (n) =>
+        n.length >= 2 &&
+        !genericTenantTokens.has(n) &&
+        !genericTenantTokens.has(n.replace(/\s+/g, '')),
+    );
   const verifiedTenantNames = Array.from(new Set(rawNames));
   const tenantPoolObjects: Array<{ tenant_name: string }> = [
     ...verifiedTenantNames.map((n) => ({ tenant_name: n })),
@@ -469,8 +481,14 @@ export function buildAuthoritativeImFactSheet(
       parts.push(`실투자 수익률(대표 지표, 보증금 차감 실투자금 기준) ${netYieldPct.toFixed(2)}%`);
     }
     if (rentFreeAdjustedYieldPct > 0) {
+      const summaryRfRaw = String(input.rentRollSummary ?? '');
+      const isOneTimeFactRf =
+        /최초|첫해|입주\s*첫해|일회성|1회성|까지/.test(summaryRfRaw) &&
+        !/매년/.test(summaryRfRaw);
+      const rfPrefixFact = isOneTimeFactRf ? '첫해 렌트프리 반영 시' : '렌트프리 반영 시';
+      const rfDedLabelFact = isOneTimeFactRf ? '첫해 일회성 ' : '';
       parts.push(
-        `렌트프리 반영 수익률 ${rentFreeAdjustedYieldPct.toFixed(2)}% (연 ${rentFreeAnnualDeductionManwon.toLocaleString()}만원 차감 후 연 실수입 ${formatManwonAsEok(rentFreeEffectiveAnnualRentManwon)} · 본문 표기: '렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%')`,
+        `렌트프리 반영 수익률 ${rentFreeAdjustedYieldPct.toFixed(2)}% (${rfDedLabelFact}${rentFreeAnnualDeductionManwon.toLocaleString()}만원 차감 후 첫해 실수입 ${formatManwonAsEok(rentFreeEffectiveAnnualRentManwon)} · 본문 표기: '${rfPrefixFact} ${rentFreeAdjustedYieldPct.toFixed(2)}%')`,
       );
     }
     if (grossYieldPct > 0) {
@@ -1362,29 +1380,31 @@ export function buildDeterministicImPointsFallback(
       : hasParkLevelAccess
         ? '대지 단차로 공부상 지하 1층이 외부 지상 1층 레벨로 직접 출입되는 '
         : '';
-    const rfEntries: Array<{ floor: string; months: number; endDateLabel?: string; isOneTime?: boolean }> = [];
+    const rfEntries: Array<{ floor: string; months: number; endDateLabel?: string; isOneTime?: boolean; isAnnual?: boolean }> = [];
     for (const seg of String(input.rentRollSummary ?? '').split(/\s*[|\n]\s*|\s*\/(?!\s*월)\s*/)) {
       if (!/(?:렌트\s*프리|무상\s*임대)/.test(seg)) continue;
       const segFloorMatch = seg.match(/(지하\s*\d+층|\d+층|B\d+|\d+F)/);
       const segMonthsMatch = seg.match(
-        /(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월/,
+        /(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)\s*(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월/,
       );
-      const endDateM = seg.match(/\(\s*(?:올해\s*)?(\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*·\s*[^)]*)?\)/);
+      const endDateM = seg.match(/(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*·\s*[^)]*)?(?:\s*\))?/);
       const mVal = Number(segMonthsMatch?.[1] || segMonthsMatch?.[2] || 0);
       if (mVal > 0) {
-        const isOneTime = Boolean(endDateM) || /첫해|일회성|1회성/.test(seg);
+        const isOneTime = Boolean(endDateM) || /최초|첫해|입주\s*첫해|일회성|1회성/.test(seg);
+        const isAnnual = !isOneTime && /매년|(?:^|[\s(·,/])연\s*\d/.test(seg);
         rfEntries.push({
           floor: (segFloorMatch?.[1] || '').trim(),
           months: mVal,
           ...(endDateM?.[1] ? { endDateLabel: endDateM[1].replace(/\s+/g, ' ').trim() } : {}),
           ...(isOneTime ? { isOneTime: true } : {}),
+          ...(isAnnual ? { isAnnual: true } : {}),
         });
       }
     }
     const rfMonthsVal = rfEntries.length === 1 ? rfEntries[0].months : 0;
-    const rfFloorLabel = rfEntries.length === 1 ? rfEntries[0].floor : '';
     const rfSingleEntry = rfEntries.length === 1 ? rfEntries[0] : null;
     const anyOneTimeRf = rfEntries.some((e) => e.isOneTime);
+    const allAnnualRf = rfEntries.length > 0 && rfEntries.every((e) => e.isAnnual);
     const kstNowMs = Date.now() + 9 * 60 * 60 * 1000;
     const kstNow = new Date(kstNowMs);
     const kstTodayYmd = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(kstNow.getUTCDate()).padStart(2, '0')}`;
@@ -1453,12 +1473,12 @@ export function buildDeterministicImPointsFallback(
           }`;
     const rfDeductionPart =
       typeof input.rentFreeAnnualDeductionManwon === 'number' && input.rentFreeAnnualDeductionManwon > 0
-        ? `${anyOneTimeRf ? '첫해 일회성 ' : '연 '}${formatManwonAsEok(input.rentFreeAnnualDeductionManwon)} 차감${anyOneTimeRf ? ' 기준' : ''}`
+        ? `${anyOneTimeRf ? '첫해 일회성 ' : allAnnualRf ? '연 ' : ''}${formatManwonAsEok(input.rentFreeAnnualDeductionManwon)} 차감${anyOneTimeRf ? ' 기준' : ''}`
         : anyOneTimeRf
           ? '첫해 일회성 차감 기준'
           : '';
-    const formatRfEntryLabel = (e: { floor: string; months: number; endDateLabel?: string; isOneTime?: boolean }) =>
-      `${e.floor ? `${e.floor} ` : ''}${e.isOneTime ? '' : '연 '}${e.months}개월${e.endDateLabel ? `(${e.endDateLabel})` : ''}`;
+    const formatRfEntryLabel = (e: { floor: string; months: number; endDateLabel?: string; isOneTime?: boolean; isAnnual?: boolean }) =>
+      `${e.floor ? `${e.floor} ` : ''}${e.isAnnual ? '연 ' : e.isOneTime && !e.endDateLabel ? '첫해 ' : ''}${e.months}개월${e.endDateLabel ? `(${e.endDateLabel})` : ''}`;
     const explicitVacantCount = Number(input.vacantCount ?? 0);
     const vacantFloorInSummary = String(input.rentRollSummary ?? '').match(
       /(지하\s*\d+층|\d+층|B\d+|\d+F)\s*공실/,

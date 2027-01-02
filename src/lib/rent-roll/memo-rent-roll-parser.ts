@@ -136,14 +136,14 @@ export function extractRentFreeDetail(clause: string, memoHasRentFree = false): 
     /(?:신규\s*임차|입점\s*시|임차인\s*모집|공실[^.\n]{0,20}협의|조건\s*협의\s*중|제시\s*중)/.test(clause);
   const stage: RentFreeStage = isProposed ? 'proposed' : 'contracted';
   const endDateM = clause.match(
-    /(?:\(\s*)?(?:올해\s*)?(\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*\))?/,
+    /(?:\(\s*)?(?:올해\s*)?((?:(?:20)?\d{2}\s*[년.]\s*)?\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*\))?/,
   );
 
   let m = clause.match(
-    /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:첫해|입주\s*첫해|매년|연)?\s*(\d+(?:\.\d+)?)\s*개월|(?:(?:첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i,
+    /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:최초|첫해|입주\s*첫해|매년|연)?\s*(\d+(?:\.\d+)?)\s*개월|(?:(?:최초|첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i,
   );
   if (!m && memoHasRentFree) {
-    m = clause.match(/(?:첫해|입주\s*첫해|매년|연)\s*(\d+(?:\.\d+)?)\s*개월/);
+    m = clause.match(/(?:최초|첫해|입주\s*첫해|매년|연)\s*(\d+(?:\.\d+)?)\s*개월/);
   }
   const hasRfKeyword = /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i.test(clause);
   if (!m) {
@@ -159,9 +159,9 @@ export function extractRentFreeDetail(clause: string, memoHasRentFree = false): 
   }
   const val = parseFloat(m[1] || m[2] || '0');
   if (!Number.isFinite(val) || val <= 0 || val > 36) return {};
-  const isAnnual = /매년|(?:^|[\s(·,/])연\s*\d/.test(clause);
-  const isFirstYear = /첫해|입주\s*첫해|입주\s*초기|초기\s*무상/.test(clause);
+  const isFirstYear = /최초|첫해|입주\s*첫해|입주\s*초기|초기\s*무상/.test(clause);
   const isExplicitOneTime = /일회성|1회성/.test(clause) || Boolean(endDateM);
+  const isAnnual = !isFirstYear && !isExplicitOneTime && /매년|(?:^|[\s(·,/])연\s*\d/.test(clause);
   const recurrence: RentFreeRecurrence = isAnnual
     ? 'annual'
     : isFirstYear
