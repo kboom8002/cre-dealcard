@@ -176,7 +176,24 @@ export function finalizeDealCardCopyLine(
     line = line.replace(new RegExp(`(${effectiveRegion})\\s+\\1`, 'g'), '$1').replace(/^[,\s]+/, '').trim();
   }
   if (opts.isHeadline) {
-    line = line.replace(/\d{1,2}(?:\.\d+)?m\s*(?=대로변|도로변|도로|코너)/g, '');
+    line = line
+      .replace(/\d{1,2}(?:\.\d+)?m\s*도로(?!변)\s*/g, '')
+      .replace(/\d{1,2}(?:\.\d+)?m\s*(?=대로변|도로변|코너)/g, '')
+      .replace(/\s+도로(?=\s+(?:신축부지|개발부지|빌딩|사옥))/g, '');
+  }
+  // ChatGPT T1-01 (R6): Never claim "전 층 계약 월 임대료" when memo has vacancy or jeonse floors
+  if (
+    /(?:공실|전세)/.test(opts.factContext) &&
+    !/전\s*층\s*(?:만실|월세)|공실\s*없/.test(opts.factContext)
+  ) {
+    line = line.replace(/전\s*층\s*(?=(?:계약\s*)?월(?:세|\s*임대료))/g, '');
+  }
+  // Claude T1-05 (R6): Disqualify "단일 (개발) 필지" when memo specifies multi-parcel ("외 1필지", "2필지", "합필")
+  if (
+    /(?:외\s*\d+\s*필지|[2-9]\s*필지|두\s*필지|세\s*필지|다필지|합필)/.test(opts.factContext) &&
+    /단일\s*(?:개발\s*)?필지/.test(line)
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
   }
   // 명도 시제 엄수: 원문이 '잔금 시 명도/인도'이고 '명도 완료'가 아닌데 LLM이 '명도 완료'로 앞당긴 경우 즉시 복원
   if (/잔금\s*시[^\n,/]*(?:명도|인도)/.test(opts.factContext) && !/명도\s*완료/.test(opts.factContext)) {

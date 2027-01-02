@@ -51,7 +51,8 @@ export type DealCardPublishContentCode =
   | 'BLIND_GUARD_VIOLATION'
   | 'BLIND_PRICE_BAND_INVALID'
   | 'ASKING_PRICE_CONFLICT_IN_COPY'
-  | 'DEALCARD_PLACEHOLDER_COPY';
+  | 'DEALCARD_PLACEHOLDER_COPY'
+  | 'DUPLICATE_DEALCARD_POINTS';
 
 export type DealCardPublishContentResult =
   | { ok: true }
@@ -166,6 +167,36 @@ export function evaluateDealCardPublishContent(
       status: 422,
       code: 'DEALCARD_PLACEHOLDER_COPY',
       error: '임시 문구(예: 서울시 핵심권역 · 우수 입지)가 남아 있어 발행할 수 없습니다. 지역과 장점 3줄을 실제 내용으로 바꿔 주세요.',
+    };
+  }
+
+  // Claude T1-01 (R6): Block publishing when 2+ non-empty points are identical
+  const seenPointKeys = new Set<string>();
+  const duplicateViolations: BlindViolation[] = [];
+  const rawPtsForDup = Array.isArray(card4.points) ? card4.points : [];
+  rawPtsForDup.forEach((p, idx) => {
+    const s = cleanStr(p);
+    if (!s) return;
+    const key = s.replace(/\s+/g, '');
+    if (seenPointKeys.has(key)) {
+      duplicateViolations.push({
+        pointIndex: idx,
+        pointText: s,
+        keyword: s,
+        reason: '같은 문장이 장점 2곳 이상에 중복되어 발행할 수 없습니다. 서로 다른 핵심 내용으로 수정해 주세요.',
+        severity: 'error',
+      });
+    } else {
+      seenPointKeys.add(key);
+    }
+  });
+  if (duplicateViolations.length > 0) {
+    return {
+      ok: false,
+      status: 422,
+      code: 'DUPLICATE_DEALCARD_POINTS',
+      error: duplicateViolations[0].reason,
+      violations: duplicateViolations,
     };
   }
 
