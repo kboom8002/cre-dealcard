@@ -118,8 +118,14 @@ export interface DealCardAiCopyResponse {
   };
   /** 7대 서브포스처 내부 분류 (디버그·텔레메트리) */
   subPosture?: string;
-  /** 중개사 편집기 전용 안내 (매수자 비노출 — 미검증 산식·역산 수익률 등) */
+  /** 중개사 편집기 전용 안내 (매수자 비노출 — 미검증 산식·역산 수익률·조합 재식별 등) */
   editorNotices?: Array<{ code: string; text: string }>;
+  /** 조합 재식별 위험 평가 (high일 때만 반환) */
+  reidentificationRisk?: {
+    riskLevel: 'low' | 'medium' | 'high';
+    exposedQuasiIdentifiers: string[];
+    recommendedGeneralizations: Array<'strip_floors' | 'strip_decade' | 'generalize_to_gu'>;
+  };
   enrichedMeta?: {
     matched: boolean;
     sourceBadges: string[];

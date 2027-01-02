@@ -551,6 +551,7 @@ export interface HybridMemoGenerationResult {
   source: "llm" | "fallback";
   fallbackReason?: "timeout" | "http_error" | "network_error" | "llm_fallback";
   warnings?: string[];
+  editorNotices?: Array<{ code: string; text: string }>;
   extractedPrivateEntities?: ExtractedPrivateEntities;
 }
 
@@ -688,13 +689,19 @@ export async function runHybridMemoGenerationWithMeta(
       const nextPointCandidates = Array.isArray(aiJson.result.pointCandidates)
         ? aiJson.result.pointCandidates
             .filter(
-              (c: unknown): c is { text: string; axis?: string; recommended?: boolean } =>
+              (c: unknown): c is { text: string; axis?: string; recommended?: boolean; allowedSlots?: unknown } =>
                 Boolean(c && typeof c === "object" && typeof (c as { text?: unknown }).text === "string"),
             )
-            .map((c: { text: string; axis?: string }) => ({
-              text: c.text.trim(),
-              ...(c.axis ? { axis: c.axis as NonNullable<Card4Data["pointCandidates"]>[number]["axis"] } : {}),
-            }))
+            .map((c: { text: string; axis?: string; allowedSlots?: unknown }) => {
+              const validSlots = Array.isArray(c.allowedSlots)
+                ? c.allowedSlots.filter((s): s is 0 | 1 | 2 => s === 0 || s === 1 || s === 2)
+                : [];
+              return {
+                text: c.text.trim(),
+                ...(c.axis ? { axis: c.axis as NonNullable<Card4Data["pointCandidates"]>[number]["axis"] } : {}),
+                ...(validSlots.length > 0 ? { allowedSlots: validSlots } : {}),
+              };
+            })
             .slice(0, 8)
         : undefined;
 
@@ -786,11 +793,24 @@ export async function runHybridMemoGenerationWithMeta(
           })
         : assembledCard4;
 
+      const editorNotices = Array.isArray(aiJson.editorNotices)
+        ? aiJson.editorNotices.filter(
+            (n: unknown): n is { code: string; text: string } =>
+              Boolean(
+                n &&
+                  typeof n === "object" &&
+                  typeof (n as { code?: unknown }).code === "string" &&
+                  typeof (n as { text?: unknown }).text === "string",
+              ),
+          )
+        : undefined;
+
       return {
         card4: reconciledCard4,
         source: apiSource,
         ...(apiSource === "fallback" ? { fallbackReason: "llm_fallback" as const } : {}),
         ...(warnings && warnings.length > 0 ? { warnings } : {}),
+        ...(editorNotices && editorNotices.length > 0 ? { editorNotices } : {}),
         ...(extractedPrivateEntities ? { extractedPrivateEntities } : {}),
       };
     }

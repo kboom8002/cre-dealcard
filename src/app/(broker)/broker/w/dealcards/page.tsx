@@ -214,6 +214,9 @@ function DealCardsWorkspaceInner() {
   const [areaBasisConflictById, setAreaBasisConflictById] = useState<
     Record<string, { manualLabel: string; ledgerLabel: string }>
   >({});
+  const [editorNoticesById, setEditorNoticesById] = useState<
+    Record<string, Array<{ code: string; text: string }>>
+  >({});
   const [isHydrated, setIsHydrated] = useState(false);
   const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -2624,9 +2627,13 @@ function DealCardsWorkspaceInner() {
           const {
             card4: generatedCard4,
             source: genSource,
+            editorNotices: nextEditorNotices,
             extractedPrivateEntities,
           } = await runHybridMemoGenerationWithMeta(rawText, EMPTY_CARD4);
           const newId = `bld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          if (nextEditorNotices && nextEditorNotices.length > 0) {
+            setEditorNoticesById((prev) => ({ ...prev, [newId]: nextEditorNotices }));
+          }
           const cardWithMeta: Card4Data = {
             ...generatedCard4,
             pairedMemoId: targetMemoOnly.id,
@@ -2767,8 +2774,13 @@ function DealCardsWorkspaceInner() {
         const {
           card4: rawGenerated,
           source: genSource,
+          editorNotices: nextEditorNotices,
           extractedPrivateEntities,
         } = await runHybridMemoGenerationWithMeta(rawText, baseForParse);
+        setEditorNoticesById((prev) => ({
+          ...prev,
+          [targetId]: nextEditorNotices ?? [],
+        }));
         const hasManualPriceToKeep = Boolean(
           !wasAwaiting &&
             prevCard4Snapshot.priceBand?.trim() &&
@@ -5318,6 +5330,11 @@ function DealCardsWorkspaceInner() {
         void handleOpenImTarget(href);
       }}
       areaBasisNotice={resolvedActiveId ? areaBasisConflictById[resolvedActiveId] ?? null : null}
+      editorNotices={resolvedActiveId ? editorNoticesById[resolvedActiveId] ?? [] : []}
+      onEditorNoticesChange={(next) => {
+        if (!resolvedActiveId) return;
+        setEditorNoticesById((prev) => ({ ...prev, [resolvedActiveId]: next }));
+      }}
       onSelectAreaBasis={(basis) => {
         if (!resolvedActiveId) return;
         const notice = areaBasisConflictById[resolvedActiveId];

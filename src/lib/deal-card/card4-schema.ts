@@ -46,6 +46,7 @@ export const DEAL_CARD_POINT_AXIS_LABELS: Readonly<Record<DealCardPointAxis, str
 export const Card4PointCandidateSchema = z.object({
   text: z.string().min(1),
   axis: DealCardPointAxisSchema.optional(),
+  allowedSlots: z.array(z.union([z.literal(0), z.literal(1), z.literal(2)])).optional(),
 });
 export type Card4PointCandidate = z.infer<typeof Card4PointCandidateSchema>;
 

@@ -1050,11 +1050,25 @@ export async function POST(req: NextRequest) {
       log.info('[deal-card/ai-copy] 생성 완료', metaPayload);
     }
 
+    const finalEditorNotices = [...factBook.editorNotices];
+    if (
+      factBook.reidentificationRisk.riskLevel === 'high' &&
+      !finalEditorNotices.some((n) => n.code === 'reidentification_high')
+    ) {
+      finalEditorNotices.push({
+        code: 'reidentification_high',
+        text: "동 단위·층수·연식이 함께 들어가 건물이 특정될 수 있어요. 지역을 '구 단위'로 넓히는 것을 권장합니다.",
+      });
+    }
+
     const body: DealCardAiCopyResponse = {
       ok: true,
       result,
       subPosture: factBook.subPosture,
-      ...(factBook.editorNotices.length > 0 ? { editorNotices: factBook.editorNotices } : {}),
+      ...(finalEditorNotices.length > 0 ? { editorNotices: finalEditorNotices } : {}),
+      ...(factBook.reidentificationRisk.riskLevel === 'high'
+        ? { reidentificationRisk: factBook.reidentificationRisk }
+        : {}),
       source,
       ...(publicEnrichment?.matched
         ? {

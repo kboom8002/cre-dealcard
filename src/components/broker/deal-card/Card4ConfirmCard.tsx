@@ -10,7 +10,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import {
   DEAL_CARD_POINT_AXIS_LABELS,
   reclusterDealCardPointsAsAxios,
@@ -163,6 +163,9 @@ export interface Card4ConfirmCardProps {
     ledgerLabel: string;
   } | null;
   onSelectAreaBasis?: (basis: 'manual' | 'ledger') => void;
+  /** 중개사 전용 확인 메모 (매수자 비노출 · 미검증 산식·재식별 위험 등) */
+  editorNotices?: ReadonlyArray<{ code: string; text: string }>;
+  onEditorNoticesChange?: (next: Array<{ code: string; text: string }>) => void;
   isSaving?: boolean;
   isDirty?: boolean;
   className?: string;
@@ -268,6 +271,8 @@ export function Card4ConfirmCard({
   headerActionsSlot,
   areaBasisNotice,
   onSelectAreaBasis,
+  editorNotices,
+  onEditorNoticesChange,
   className = '',
 }: Card4ConfirmCardProps) {
   const [aiHeadlineBusy, setAiHeadlineBusy] = useState(false);
@@ -276,6 +281,8 @@ export function Card4ConfirmCard({
   const [focusedPointIdx, setFocusedPointIdx] = useState<0 | 1 | 2 | null>(null);
   const [localExactAddress, setLocalExactAddress] = useState('');
   const [showAllStrengthTags, setShowAllStrengthTags] = useState(false);
+  const [showAllCandidates, setShowAllCandidates] = useState(false);
+  const [localEditorNotices, setLocalEditorNotices] = useState<Array<{ code: string; text: string }>>([]);
   const [publicSourceBadges, setPublicSourceBadges] = useState<string[]>([]);
   const [recentChanges, setRecentChanges] = useState<Card4RecentChangeEntry[]>([]);
   const [pendingUndoConfirm, setPendingUndoConfirm] = useState<{
@@ -624,6 +631,18 @@ export function Card4ConfirmCard({
         const nextHeadline = repairDealCardLine(data.result.headline, DEAL_CARD_HEADLINE_MAX);
         recentHeadlinesRef.current = [...recentHeadlinesRef.current.slice(-7), nextHeadline];
         applyHeadline(nextHeadline);
+        if (isMountedRef.current && Array.isArray(data.editorNotices)) {
+          const validNotices = data.editorNotices.filter(
+            (n: unknown): n is { code: string; text: string } =>
+              Boolean(
+                n &&
+                  typeof n === 'object' &&
+                  typeof (n as { code?: unknown }).code === 'string' &&
+                  typeof (n as { text?: unknown }).text === 'string',
+              ),
+          );
+          setActiveEditorNotices(validNotices);
+        }
         if (isMountedRef.current) {
           if (Array.isArray(data.warnings) && data.warnings.length > 0) {
             setAiFeedback(String(data.warnings[0]));
@@ -763,18 +782,32 @@ export function Card4ConfirmCard({
     [card4.pointCandidates, activePointKeys],
   );
 
+  const activeEditorNotices = editorNotices !== undefined ? editorNotices : localEditorNotices;
+  const setActiveEditorNotices = (next: Array<{ code: string; text: string }>) => {
+    if (onEditorNoticesChange) onEditorNoticesChange(next);
+    else setLocalEditorNotices(next);
+  };
+
   const handleSwapCandidatePoint = (
     candidate: Card4PointCandidate,
     slotIdx?: 0 | 1 | 2,
   ) => {
     const incomingText = repairDealCardLine(candidate.text);
     if (!incomingText) return;
+    const allowedSlots =
+      Array.isArray(candidate.allowedSlots) && candidate.allowedSlots.length > 0
+        ? candidate.allowedSlots
+        : null;
+    const fallbackSlot: 0 | 1 | 2 =
+      focusedPointIdx !== null
+        ? focusedPointIdx
+        : lastFocusedPointIdxRef.current ?? 2;
     const targetIdx: 0 | 1 | 2 =
       slotIdx !== undefined
         ? slotIdx
-        : focusedPointIdx !== null
-          ? focusedPointIdx
-          : lastFocusedPointIdxRef.current ?? 2;
+        : allowedSlots && !allowedSlots.includes(fallbackSlot)
+          ? allowedSlots[0]
+          : fallbackSlot;
 
     const replacedText = (card4.points[targetIdx] ?? '').trim();
     const rawPrevSlotText = card4.points[targetIdx] ?? '';
@@ -846,7 +879,7 @@ export function Card4ConfirmCard({
   };
 
   const mergeDedupCandidates = (
-    items: Array<{ text: string; axis?: Card4PointCandidate['axis'] }>,
+    items: Array<{ text: string; axis?: Card4PointCandidate['axis']; allowedSlots?: Array<0 | 1 | 2> }>,
   ): Card4PointCandidate[] => {
     const out: Card4PointCandidate[] = [];
     const seen = new Set<string>();
@@ -856,7 +889,11 @@ export function Card4ConfirmCard({
       const key = cleaned.replace(/\s+/g, '').trim();
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      out.push({ text: cleaned, ...(c.axis ? { axis: c.axis } : {}) });
+      out.push({
+        text: cleaned,
+        ...(c.axis ? { axis: c.axis } : {}),
+        ...(c.allowedSlots && c.allowedSlots.length > 0 ? { allowedSlots: c.allowedSlots } : {}),
+      });
       if (out.length >= 8) break;
     }
     return out;
@@ -949,13 +986,31 @@ export function Card4ConfirmCard({
                 (c: unknown): c is { text: string; axis?: Card4PointCandidate['axis'] } =>
                   Boolean(c && typeof c === 'object' && typeof (c as { text?: unknown }).text === 'string'),
               )
-              .map((c: { text: string; axis?: Card4PointCandidate['axis'] }) => ({
-                text: repairDealCardLine(c.text),
-                ...(c.axis ? { axis: c.axis } : {}),
-              }))
+              .map((c: { text: string; axis?: Card4PointCandidate['axis']; allowedSlots?: unknown }) => {
+                const validSlots = Array.isArray(c.allowedSlots)
+                  ? c.allowedSlots.filter((s): s is 0 | 1 | 2 => s === 0 || s === 1 || s === 2)
+                  : [];
+                return {
+                  text: repairDealCardLine(c.text),
+                  ...(c.axis ? { axis: c.axis } : {}),
+                  ...(validSlots.length > 0 ? { allowedSlots: validSlots } : {}),
+                };
+              })
               .filter((c: Card4PointCandidate) => c.text.length > 0)
               .slice(0, 8)
           : [];
+        if (isMountedRef.current && Array.isArray(data.editorNotices)) {
+          const validNotices = data.editorNotices.filter(
+            (n: unknown): n is { code: string; text: string } =>
+              Boolean(
+                n &&
+                  typeof n === 'object' &&
+                  typeof (n as { code?: unknown }).code === 'string' &&
+                  typeof (n as { text?: unknown }).text === 'string',
+              ),
+          );
+          setActiveEditorNotices(validNotices);
+        }
         const enrichedMeta = data.enrichedMeta as
           | {
               matched?: boolean;
@@ -2068,6 +2123,70 @@ export function Card4ConfirmCard({
           })}
         </div>
 
+        {/* Tier-3 dealNote 읽기 전용 확인행 (존재할 때만 1줄 노출, §7 없을 땐 0px) */}
+        {card4.dealNote && card4.dealNote.trim().length > 0 && (
+          <div
+            data-testid="card4-deal-note-readonly"
+            className="mt-2.5 flex items-start gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-sm text-[#334155]"
+          >
+            <Lock className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="font-semibold break-keep leading-snug">
+              <span className="font-bold text-[#0F172A]">고객 카드 하단 자동 고지:</span>{' '}
+              {card4.dealNote}
+            </p>
+          </div>
+        )}
+
+        {/* 중개사 전용 확인 메모 (기본 접힘 · 매수자 비노출 · 없을 땐 0px) */}
+        {activeEditorNotices.length > 0 && (
+          <details
+            data-testid="card4-editor-notices-toggle"
+            className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 text-[#334155]"
+          >
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 py-1.5 text-sm font-bold text-[#78350F] select-none">
+              <span>나만 보는 확인 메모 {activeEditorNotices.length}건</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div className="space-y-2 border-t border-amber-200/80 px-3 py-2.5">
+              {activeEditorNotices.map((notice, nIdx) => (
+                <div key={`${notice.code}-${nIdx}`} className="space-y-1.5">
+                  <p className="text-sm font-medium text-[#334155] leading-snug break-keep">
+                    {notice.text}
+                  </p>
+                  {notice.code === 'reidentification_high' &&
+                    card4.disclosurePolicy?.regionLevel !== 'gu' && (
+                      <button
+                        type="button"
+                        data-testid="card4-generalize-gu-btn"
+                        onClick={() => {
+                          const generalizedRegion =
+                            (card4.region || '')
+                              .trim()
+                              .replace(/\s+[가-힣0-9]+(?:동(?:\d+가)?|\d+가)\s*$/u, '')
+                              .trim() || card4.region;
+                          onChange({
+                            ...card4,
+                            region: generalizedRegion,
+                            disclosurePolicy: {
+                              ...card4.disclosurePolicy,
+                              regionLevel: 'gu',
+                            },
+                          });
+                          setActiveEditorNotices(
+                            activeEditorNotices.filter((item) => item.code !== 'reidentification_high'),
+                          );
+                        }}
+                        className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/60 text-sm font-bold text-[#78350F] cursor-pointer"
+                      >
+                        구 단위로 전환
+                      </button>
+                    )}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+
         {/* AI 예비 장점 후보 (3+개 양방향 스왑 트레이) */}
         {backupPointCandidates.length > 0 && (
           <FieldGroupWell
@@ -2089,7 +2208,7 @@ export function Card4ConfirmCard({
               위 장점 1~3번 중 바꿀 번호를 눌러 교체하세요
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {backupPointCandidates.map((cand, cIdx) => {
+              {(showAllCandidates ? backupPointCandidates : backupPointCandidates.slice(0, 3)).map((cand, cIdx) => {
                 const axisLabel = cand.axis ? DEAL_CARD_POINT_AXIS_LABELS[cand.axis] : '추천 후보';
                 return (
                   <div
@@ -2111,17 +2230,32 @@ export function Card4ConfirmCard({
                     <div className="flex flex-wrap gap-1.5">
                       {([0, 1, 2] as const).map((slot) => {
                         const isFocusedSlot = focusedPointIdx === slot;
+                        const slotAllowed =
+                          !Array.isArray(cand.allowedSlots) ||
+                          cand.allowedSlots.length === 0 ||
+                          cand.allowedSlots.includes(slot);
                         return (
                           <button
                             key={slot}
                             type="button"
                             data-testid={`card4-swap-candidate-${cIdx}-to-${slot}`}
+                            disabled={!slotAllowed}
+                            title={
+                              !slotAllowed
+                                ? '이 위치에 넣으면 필수 조건이나 항목 균형이 깨질 수 있어요'
+                                : undefined
+                            }
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => handleSwapCandidatePoint(cand, slot)}
-                            className={`min-h-[44px] px-3 py-1 rounded-md border text-sm font-bold transition cursor-pointer ${
-                              isFocusedSlot
-                                ? 'border-[#1E293B] bg-[#1E293B] text-white'
-                                : 'border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC]'
+                            onClick={() => {
+                              if (!slotAllowed) return;
+                              handleSwapCandidatePoint(cand, slot);
+                            }}
+                            className={`min-h-[44px] px-3 py-1 rounded-md border text-sm font-bold transition ${
+                              !slotAllowed
+                                ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : isFocusedSlot
+                                  ? 'border-[#1E293B] bg-[#1E293B] text-white cursor-pointer'
+                                  : 'border-[#CBD5E1] bg-white text-[#1D1D1F] hover:bg-[#F8FAFC] cursor-pointer'
                             }`}
                           >
                             {slot + 1}번
@@ -2133,6 +2267,18 @@ export function Card4ConfirmCard({
                 );
               })}
             </div>
+            {backupPointCandidates.length > 3 && (
+              <button
+                type="button"
+                data-testid="card4-ai-candidates-more-btn"
+                onClick={() => setShowAllCandidates((prev) => !prev)}
+                className="min-h-[44px] w-full rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] cursor-pointer"
+              >
+                {showAllCandidates
+                  ? '접기 ▴'
+                  : `후보 ${backupPointCandidates.length - 3}개 더 보기 ▾`}
+              </button>
+            )}
           </FieldGroupWell>
         )}
 

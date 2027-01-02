@@ -83,6 +83,8 @@ export interface DealCardEditorColumnProps {
   onOpenImTarget?: (href: string) => void;
   areaBasisNotice?: { manualLabel: string; ledgerLabel: string } | null;
   onSelectAreaBasis?: (basis: "manual" | "ledger") => void;
+  editorNotices?: ReadonlyArray<{ code: string; text: string }>;
+  onEditorNoticesChange?: (next: Array<{ code: string; text: string }>) => void;
   linkedImSummary?: LinkedImSpecSummary | null;
   justRefilledTick?: number;
 }
@@ -142,6 +144,8 @@ export function DealCardEditorColumn({
   onOpenImTarget,
   areaBasisNotice = null,
   onSelectAreaBasis,
+  editorNotices,
+  onEditorNoticesChange,
   linkedImSummary = null,
   justRefilledTick = 0,
 }: DealCardEditorColumnProps) {
@@ -679,6 +683,8 @@ export function DealCardEditorColumn({
           onPreviewPoint={onPreviewPoint}
           areaBasisNotice={areaBasisNotice}
           onSelectAreaBasis={onSelectAreaBasis}
+          editorNotices={editorNotices}
+          onEditorNoticesChange={onEditorNoticesChange}
         />
 
         {!isAwaitingMemoGeneration && activeItem && (() => {
