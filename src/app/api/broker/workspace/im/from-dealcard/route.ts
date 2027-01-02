@@ -817,6 +817,14 @@ export async function POST(req: NextRequest) {
     { timeoutMs: 18000 },
   );
 
+  const reserveHighlights = Array.isArray(pointsRes.reservePoints)
+    ? pointsRes.reservePoints
+        .filter((pt) => Boolean(pt?.title?.trim() || pt?.body?.trim()))
+        .map((pt) => ({
+          title: stripLotNumberForPublicCopy(pt.title || ""),
+          body: stripLotNumberForPublicCopy(pt.body || ""),
+        }))
+    : [];
   const tones = ["amber", "sky", "mint"] as const;
   const axiosHighlights = resolveCanonicalAxiosHighlights(
     pointsRes.points.slice(0, 3).map((pt, idx) => ({
@@ -1204,6 +1212,7 @@ export async function POST(req: NextRequest) {
       imItem,
       ledgerLookupApplied: ledgerApplied,
       highlightsSource: pointsRes.source,
+      ...(reserveHighlights.length > 0 ? { reserveHighlights } : {}),
       redirectHref: `/broker/w/im?buildingId=${encodeURIComponent(canonicalBuildingId)}`,
     });
   } catch (err: unknown) {

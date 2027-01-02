@@ -208,6 +208,8 @@ export interface ImEditorPanelsProps {
   postitStyles: Record<"amber" | "sky" | "mint", ImPostitStyle>;
   isAiPointsBusy: boolean;
   onReclusterImAxios: () => void;
+  reserveHighlights?: ReadonlyArray<{ title: string; body: string }>;
+  onSwapReserveHighlight?: (reserveIdx: number, slotIdx: 0 | 1 | 2) => void;
   isBrokerSectionOpen: boolean;
   onToggleBrokerSection: () => void;
   onMarkBrokerSectionTouched: () => void;
@@ -392,6 +394,8 @@ export function ImEditorPanels({
   postitStyles,
   isAiPointsBusy,
   onReclusterImAxios,
+  reserveHighlights = [],
+  onSwapReserveHighlight,
   isBrokerSectionOpen,
   onToggleBrokerSection,
   onMarkBrokerSectionTouched,
@@ -3312,6 +3316,49 @@ export function ImEditorPanels({
               );
             })}
           </div>
+
+          {reserveHighlights.length > 0 && onSwapReserveHighlight && (
+            <details
+              data-testid="im-reserve-highlights-tray"
+              className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2"
+            >
+              <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-[#1E293B] select-none">
+                <span>다른 추천 문구 보기 ({reserveHighlights.length})</span>
+                <span aria-hidden="true">▾</span>
+              </summary>
+              <div className="space-y-2.5 border-t border-[#E2E8F0] pt-2.5 pb-1">
+                {reserveHighlights.map((resItem, rIdx) => (
+                  <div
+                    key={`${resItem.title}-${rIdx}`}
+                    data-testid={`im-reserve-highlight-${rIdx}`}
+                    className="rounded-lg border border-[#CBD5E1] bg-white p-3 space-y-2"
+                  >
+                    <p className="text-sm font-extrabold text-[#0F172A] break-keep leading-snug">
+                      {resItem.title}
+                    </p>
+                    {resItem.body && (
+                      <p className="text-sm font-medium text-[#475569] break-keep leading-relaxed">
+                        {resItem.body}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {([0, 1, 2] as const).map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          data-testid={`im-swap-reserve-${rIdx}-to-${slot}`}
+                          onClick={() => onSwapReserveHighlight(rIdx, slot)}
+                          className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#EBF3FF] hover:border-[#60A5FA] hover:text-[#1D4ED8] px-3 py-1.5 text-sm font-bold text-[#1E293B] transition-colors cursor-pointer"
+                        >
+                          {slot + 1}번 교체
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
 
           <FieldGroupWell className="space-y-3">
             <button

@@ -747,6 +747,9 @@ function ImWorkspaceInner() {
         ? DEFAULT_IM_AXIOS_HIGHLIGHTS
         : BLANK_IM_HIGHLIGHTS.map((h) => ({ ...h, bullets: [...(h.bullets || [])] })))
   );
+  const [reserveHighlights, setReserveHighlights] = useState<
+    Array<{ title: string; body: string }>
+  >([]);
   const [disclosurePolicy, setDisclosurePolicy] = useState<ImDisclosurePolicy>(() =>
     resolveImDisclosurePolicy(undefined)
   );
@@ -863,6 +866,7 @@ function ImWorkspaceInner() {
     setFieldSources(item.fieldSources || {});
     setPostureMismatchWarning(false);
     setHighlightRevertMap({});
+    setReserveHighlights([]);
     if (item.publishedBaseline) {
       publishedBaselineByIdRef.current[item.id] = item.publishedBaseline;
     } else if (
@@ -2804,6 +2808,16 @@ function ImWorkspaceInner() {
           if (syncedServerHighlights) {
             setAxiosHighlights(syncedServerHighlights);
           }
+          if (Array.isArray(data?.reserveHighlights) && data.reserveHighlights.length > 0) {
+            setReserveHighlights(
+              data.reserveHighlights
+                .filter((p: any) => p && (String(p.title || "").trim() || String(p.body || "").trim()))
+                .map((p: any) => ({
+                  title: String(p.title || "").trim(),
+                  body: String(p.body || "").trim(),
+                }))
+            );
+          }
           setBottomSheetBuildingId(data.buildingId);
           setIsBottomSheetOpen(true);
         }
@@ -3718,6 +3732,16 @@ function ImWorkspaceInner() {
                         : "amber",
               }))
             : reqHighlights;
+        if (Array.isArray(data?.reserveHighlights) && data.reserveHighlights.length > 0) {
+          setReserveHighlights(
+            data.reserveHighlights
+              .filter((p: any) => p && (String(p.title || "").trim() || String(p.body || "").trim()))
+              .map((p: any) => ({
+                title: String(p.title || "").trim(),
+                body: String(p.body || "").trim(),
+              }))
+          );
+        }
         setItems((prev) => {
           const nextItems = prev.map((it) =>
             it.id === targetId
@@ -4098,6 +4122,18 @@ function ImWorkspaceInner() {
             brief: p.body,
             tone: tones[idx] || "amber",
           }));
+        if (Array.isArray(data.result.reservePoints) && data.result.reservePoints.length > 0) {
+          setReserveHighlights(
+            data.result.reservePoints
+              .filter((p: any) => p && (String(p.title || "").trim() || String(p.body || "").trim()))
+              .map((p: any) => ({
+                title: String(p.title || "").trim(),
+                body: String(p.body || "").trim(),
+              }))
+          );
+        } else {
+          setReserveHighlights([]);
+        }
         commitGeneratedHighlights(nextHighlights, "AI가 장점 3가지를 작성했어요");
         return;
       }
@@ -5858,6 +5894,44 @@ function ImWorkspaceInner() {
             onFocusHighlightCard={(cardIdx) =>
               sync.focusEditorUnit(`im-unit-highlight-${cardIdx}`)
             }
+            reserveHighlights={reserveHighlights}
+            onSwapReserveHighlight={(reserveIdx, slotIdx) => {
+              const incoming = reserveHighlights[reserveIdx];
+              if (!incoming) return;
+              const targetId = currentItem?.id || selectedIdRef.current;
+              const prevSlot = axiosHighlights[slotIdx];
+              const nextHighlights = axiosHighlights.map((h, i) =>
+                i === slotIdx
+                  ? {
+                      ...h,
+                      headline: incoming.title,
+                      brief: incoming.body,
+                      staleAcknowledgement: undefined,
+                    }
+                  : h
+              );
+              const nextReserves = [...reserveHighlights];
+              if (prevSlot && (prevSlot.headline?.trim() || prevSlot.brief?.trim())) {
+                nextReserves[reserveIdx] = {
+                  title: prevSlot.headline?.trim() || "",
+                  body: prevSlot.brief?.trim() || "",
+                };
+              } else {
+                nextReserves.splice(reserveIdx, 1);
+              }
+              setAxiosHighlights(nextHighlights);
+              setReserveHighlights(nextReserves);
+              syncCurrentItemPatch({ axiosHighlights: nextHighlights }, targetId);
+              showUndoToast({
+                message: `핵심 장점 ${slotIdx + 1}번을 다른 추천 문구로 바꿨어요`,
+                variant: "success",
+                onUndo: () => {
+                  setAxiosHighlights(axiosHighlights);
+                  setReserveHighlights(reserveHighlights);
+                  syncCurrentItemPatch({ axiosHighlights }, targetId);
+                },
+              });
+            }}
             publishedBaseline={activeBaseline}
             fieldDiffs={publishedFieldDiffs}
             exportEditionScope={exportEditionScope}

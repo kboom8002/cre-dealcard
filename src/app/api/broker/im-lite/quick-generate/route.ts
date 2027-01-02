@@ -632,6 +632,7 @@ export async function POST(req: NextRequest) {
   // 3-LLM 3/3 합의: quick-generate의 하드코딩 우회로를 철거하고 gpt-6.2-sol 단일 IM 수석팀장 생성기(generateImPointsWithSsotFallback)로 통합
   // 중개인이 직접 상세 본문(brief)까지 수동 편집해 제출한 경우에만 수동 편집본을 우선 보존한다.
   let activeDefaultPoints: [string, string, string] = defaultPoints;
+  let generatedReserveHighlights: Array<{ title: string; body: string }> = [];
   const rawSubmittedAxios = Array.isArray(body.axiosHighlights)
     ? body.axiosHighlights
     : Array.isArray(body.axios_highlights)
@@ -828,6 +829,14 @@ export async function POST(req: NextRequest) {
           tone: idx === 1 ? 'sky' : idx === 2 ? 'mint' : 'amber',
         }));
         delete body.axios_highlights;
+      }
+      if (Array.isArray(solImPoints.reservePoints) && solImPoints.reservePoints.length > 0) {
+        generatedReserveHighlights = solImPoints.reservePoints
+          .filter((pt) => Boolean(pt?.title?.trim() || pt?.body?.trim()))
+          .map((pt) => ({
+            title: String(pt.title || '').trim(),
+            body: String(pt.body || '').trim(),
+          }));
       }
     } catch {
       // 비치명적 장애 시 activeDefaultPoints(완결 경어체 결정론 폴백) 유지
@@ -1577,6 +1586,9 @@ export async function POST(req: NextRequest) {
       : {}),
     ...(Array.isArray(normalizedAxiosHighlights) && normalizedAxiosHighlights.length > 0
       ? { axiosHighlights: normalizedAxiosHighlights }
+      : {}),
+    ...(generatedReserveHighlights.length > 0
+      ? { reserveHighlights: generatedReserveHighlights }
       : {}),
     publishStatus: effectiveStatus,
     status: 'succeeded',

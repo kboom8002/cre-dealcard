@@ -49,7 +49,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       source: out.source,
-      result: { points: out.points },
+      result: {
+        points: out.points,
+        ...(out.reservePoints && out.reservePoints.length > 0
+          ? { reservePoints: out.reservePoints }
+          : {}),
+      },
       ...(out.warnings.length > 0 ? { warnings: out.warnings } : {}),
     });
   } catch (err: unknown) {
